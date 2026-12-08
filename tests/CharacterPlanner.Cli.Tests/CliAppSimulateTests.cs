@@ -136,6 +136,9 @@ public sealed partial class CliAppTests
     [InlineData("""{"coverSeconds":61}""", "'coverSeconds'")]
     [InlineData("""{"peekHitPercent":101}""", "'peekHitPercent'")]
     [InlineData("""{"peekSeconds":2}""", "needs 'peekSeconds' and 'coverSeconds' together")]
+    [InlineData("""{"openSeconds":2}""", "or 'openSeconds' and 'coverSeconds'")]
+    [InlineData("""{"openSeconds":0.05}""", "'openSeconds'")]
+    [InlineData("""{"openSeconds":2,"peekSeconds":2,"coverSeconds":1}""", "takes 'peekSeconds' or 'openSeconds', not both")]
     [InlineData("""{"peekHitPercent":25}""", "'peekHitPercent' needs a cover cycle")]
     [InlineData("""{"peekSeconds":2,"coverSeconds":1,"includeIncoming":true}""", "with 'includeIncoming' needs 'peekHitPercent'")]
     [InlineData("""{"enemiesAtOnce":1}""", "'enemiesAtOnce'")]
@@ -202,6 +205,18 @@ public sealed partial class CliAppTests
             WriteSimulateOptions("""{"peekSeconds":3,"coverSeconds":1}"""), "--context", context);
         Assert.Equal(CliApp.InvalidInput, refused.ExitCode);
         Assert.Contains(Diagnostics(refused, false), diagnostic => diagnostic.Code == "cover-cycle-unsupported");
+    }
+
+    [Fact]
+    public async Task AnOpenCoverCycleRunsAndSaysSo()
+    {
+        // ADR 0049: leaving cover to shoot, starting behind it, under enemy fire with no peek hit share.
+        var (build, context) = await WriteDivisionWeaponBuildAsync();
+        var run = await RunAsync("build", "simulate", CommittedDivision, build, "--options",
+            WriteSimulateOptions("""{"seed":3,"mode":"random","iterations":3,"driveSimpleBuffs":true,"includeIncoming":true,"openSeconds":3,"coverSeconds":1}"""), "--context", context);
+        Assert.Equal(CliApp.Success, run.ExitCode);
+        Assert.Contains(run.Json.GetProperty("result").GetProperty("limitations").EnumerateArray(),
+            note => note.GetString()!.StartsWith("Assumed cover cycle, leaving cover to shoot: 1 s behind cover, then 3 s in the open", StringComparison.Ordinal));
     }
 
     [Fact]

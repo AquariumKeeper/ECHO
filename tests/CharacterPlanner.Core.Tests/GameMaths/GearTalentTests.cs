@@ -395,7 +395,7 @@ public sealed class GearTalentTests
 
         var (challenger, _) = NamedHostBuild("Provocator", "gear_talent_challenger");
         Close("Challenger inactive", Stats(challenger).Of("damage_resistance"), 0);
-        Close("Challenger active", Stats(challenger, Context(("challenger_active", "true"))).Of("damage_resistance"), 0.25);
+        Close("Challenger active", Stats(challenger, Context(("challenger_active", "true"))).Of("damage_resistance"), 0.35); // build 6644249 (was 0.25)
 
         var (impervious, _) = NamedHostBuild("Nurse's Kneepads", "gear_talent_impervious");
         var resolved = Resolve(impervious);
@@ -421,7 +421,9 @@ public sealed class GearTalentTests
         CloseTo(Stats(quickstep, primary).Of("movement_speed"), 0, 1e-12);
 
         var waveform = Build().WithEquipment("holster", "holster_waveform").WithTalentSelection("holster", "talent", "gear_talent_alternating_current");
-        CloseTo(Stats(waveform, Context(("alternating_current_stacks", "10"))).Of("skill_damage") - Stats(waveform).Of("skill_damage"), 0.25, 1e-12);
+        // Alternating Current's stacks sit in each skill's own first bracket (R216): rigger_skill_bonus, not skill_damage.
+        CloseTo(Stats(waveform, Context(("alternating_current_stacks", "10"))).Of("rigger_skill_bonus") - Stats(waveform).Of("rigger_skill_bonus"), 0.25, 1e-12);
+        CloseTo(Stats(waveform, Context(("alternating_current_stacks", "10"))).Of("skill_damage") - Stats(waveform).Of("skill_damage"), 0, 1e-12);
 
         var empathic = Build().WithEquipment("chest", "chest_n_5_11_tactical_chest")
             .WithTalentSelection("chest", "talent", "gear_talent_empathic_resolve")

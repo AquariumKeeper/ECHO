@@ -220,11 +220,11 @@ public sealed class WeaponStatTests
     {
         var b = WeaponBuild("weapon_talent_pakhan", "primary_weapon")
             .WithModSelection("primary_weapon", "magazine", "weapon_mod_magazine_pakhan_magazine");
-        foreach (var stacks in new[] { 0, 1, 4 })
+        foreach (var stacks in new[] { 0, 1, 3 })
         {
             var r = Stats(b, Context(("weapon_slot", "primary_weapon"), ("pakhan_stacks", stacks.ToString(CultureInfo.InvariantCulture))));
             CloseTo(r.Of("magazine_size"), 20, 1e-12);
-            CloseTo(r.Of("equipped_weapon_magazine_size"), Math.Floor((r.Of("weapon_magazine_size") * (1 + (.75 * stacks))) + 20), 1e-12);
+            CloseTo(r.Of("equipped_weapon_magazine_size"), Math.Floor((r.Of("weapon_magazine_size") * (1 + (1.25 * stacks))) + 20), 1e-12); // build 6644249: 125% a stack, up to 3 (was 75%, up to 4)
         }
         b = WeaponBuild("weapon_talent_lucky_shot", "primary_weapon")
             .WithEquipment("primary_weapon", "primary_weapon_classic_m1a")

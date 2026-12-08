@@ -9,7 +9,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// Pack-defined burn and bleed ticks (P01). A shot every second arms the status and the next hit applies it, so the
 /// first application is at 1 s. Each tick deals the pack's tick stat to the target's pools.
 /// </summary>
-public sealed class StatusDamageTests
+public sealed partial class StatusDamageTests
 {
     private static ImmutableDictionary<string, string> Context => ImmutableDictionary<string, string>.Empty.Add(GamePack.WeaponSlotSelector, "primary_weapon");
     private static DummyFightOptions Options => new() { Duration = 5, Mode = SimulationMode.Random, Iterations = 1, DriveSimpleBuffs = true, CaptureFirstFightEvents = true };
@@ -721,7 +721,7 @@ public sealed class StatusDamageTests
         Assert.True(both.TimedTriggerUptime["tag"].Seconds > 0);
         Assert.Equal(alone.TimedTriggerUptime["tag"].Seconds, both.TimedTriggerUptime["tag"].Seconds);
         Assert.Equal(alone.WeaponDps.Mean, both.WeaponDps.Mean);
-        Assert.Contains(both.Limitations, note => note.StartsWith("This fight has no skills, so these never react to a skill's hit or kill", StringComparison.Ordinal));
+        Assert.Contains(both.Limitations, note => note.StartsWith("This fight has no skills, so these never react to a skill's use, hit or kill", StringComparison.Ordinal));
         Assert.DoesNotContain(alone.Limitations, note => note.StartsWith("This fight has no skills", StringComparison.Ordinal));
         // A rule that only clears on a skill event is no reason to refuse either, and it's named too.
         var clearing = Run(Killing(weapon with { ConsumeOn = "skill_hit" }), options);
@@ -933,6 +933,49 @@ public sealed class StatusDamageTests
         // 2 s x 1.5 = 3 s from 1 s; each tick is 100 x 1.5.
         Assert.Equal([1.5, 2, 2.5, 3, 3.5], Times(result, DummyEventKind.BurnTick));
         Assert.All(result.FirstFightEvents.Where(e => e.Kind == DummyEventKind.BurnTick), e => Assert.Equal(150, e.Damage));
+    }
+
+    [Fact]
+    public void AStatussDurationBonusAddsInsideItsFactor()
+    {
+        // ADR 0043 (Trauma Specialist): a bleed's bonus of 0.5 beside 0.5 status effects makes the factor 2, not 1.5 x 1.5: a 2 s bleed from
+        // 1 s lasts to 5 s. A burn, with no bonus of its own, keeps 1.5.
+        var damage = new SimStatusDamageDefinition[]
+        {
+            new() { Status = "burning", Tick = "burn_tick", Period = .5 },
+            new() { Status = "bleeding", Tick = "bleed_tick", Period = .5, DurationBonus = "bleed_bonus" }
+        };
+        (string, string)[] changes = [("equipped_weapon_magazine_size", "2"), ("equipped_weapon_reload_time", "10"), ("status_effects", "0.5"), ("bleed_bonus", "0.5")];
+        var bleed = Run(Fixture(damage, status: "bleeding", changes: changes), Options with { Duration = 8 });
+        Assert.Equal([1.5, 2, 2.5, 3, 3.5, 4, 4.5], Times(bleed, DummyEventKind.BleedTick));
+        var burn = Run(Fixture(damage, changes: changes), Options with { Duration = 8 });
+        Assert.Equal([1.5, 2, 2.5, 3, 3.5], Times(burn, DummyEventKind.BurnTick));
+        // Without the row's bonus the bleed is 3 s, as before.
+        var plain = Run(Fixture(status: "bleeding", changes: changes), Options with { Duration = 8 });
+        Assert.Equal([1.5, 2, 2.5, 3, 3.5], Times(plain, DummyEventKind.BleedTick));
+        // A bonus that would leave no duration is refused.
+        Assert.Equal("weapon-stat-invalid", Assert.Throws<SimulationException>(() =>
+            Run(Fixture(damage, status: "bleeding", changes: [.. changes, ("bleed_bonus", "-2")]))).Code);
+    }
+
+    [Fact]
+    public void ADurationBonusATriggeredStateRaisesReachesTheStatus()
+    {
+        // The bonus comes only from a buff on from the first shot, so the weapon's stats are read again with it: the burn applied at 1 s lasts
+        // 2 s x (1 + 1) to 5 s. Without the buff it's 2 s.
+        var damage = new SimStatusDamageDefinition[] { new() { Status = "burning", Tick = "burn_tick", Period = .5, DurationBonus = "burn_bonus" } };
+        var (pack, build) = Fixture(damage, changes: [("equipped_weapon_magazine_size", "2"), ("equipped_weapon_reload_time", "10"), ("burn_bonus", "0")]);
+        GamePack With(SimTriggerDefinition[] extra) => pack.Pack with
+        {
+            Selectors = [.. pack.Pack.Selectors, new() { ID = "bonus", Name = "Bonus", Values = ["true"] }],
+            Talents = [pack.Pack.Talents[0] with { Modifiers = [new() { Stat = "burn_bonus", Op = ModifierOps.Flat, Value = new(1), RequiresContext = ImmutableDictionary<string, string>.Empty.Add("bonus", "true") }] }],
+            Simulation = pack.Pack.Simulation with { Triggers = [.. pack.Pack.Simulation.Triggers, .. extra] }
+        };
+        var boosted = Run((Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(With([new() { Talent = "test", Key = "bonus", On = "shot", Kind = "buff", Duration = 100 }])).Compiled), build),
+            Options with { Duration = 8 });
+        Assert.Equal([1.5, 2, 2.5, 3, 3.5, 4, 4.5], Times(boosted, DummyEventKind.BurnTick));
+        var plain = Run((Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(With([])).Compiled), build), Options with { Duration = 8 });
+        Assert.Equal([1.5, 2, 2.5], Times(plain, DummyEventKind.BurnTick));
     }
 
     [Fact]

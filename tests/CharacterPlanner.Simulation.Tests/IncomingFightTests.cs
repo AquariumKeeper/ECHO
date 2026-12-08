@@ -1220,6 +1220,8 @@ public sealed partial class IncomingFightTests
         Assert.Equal(2, result.Kills);
         Assert.DoesNotContain(Times(result, DummyEventKind.Shot), at => at > 2);
         Assert.Equal(2, result.TimeToKill!.Mean, 9);
+        // A kill of an enemy never reached leaves nothing out of the trace.
+        Assert.False(result.TraceTruncated);
     }
 
     [Fact]
@@ -2976,12 +2978,14 @@ public sealed partial class IncomingFightTests
 
     [Theory]
     [InlineData(3, false, false, 0)]
-    [InlineData(4, false, false, 0.5)]
-    [InlineData(4, true, false, 1)]
-    [InlineData(4, false, true, 0.7)]
-    [InlineData(4, true, true, 1.4)]
+    [InlineData(4, false, false, 1.4)]
+    [InlineData(4, true, false, 7.0 / 3)]
+    [InlineData(4, false, true, 2)]
+    [InlineData(4, true, true, 10.0 / 3)]
     public void CommittedFoundryQueuesUseSetThresholdAndUpgradeProperties(int pieces, bool chest, bool backpack, double expected)
     {
+        // Build 6644249: a 10-damage hit at 1 s and 2 s each queues 35% over 5 s (50% with Process Refinery, over 3 s with Improved
+        // Materials), so by 2.5 s the queues have run 2 s in all: 0.7 a second for 1.4, or 2 1/3, 2 and 3 1/3.
         var files = Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "packs", "division-2"))
             .ToDictionary(path => Path.GetFileName(path), path => (ReadOnlyMemory<byte>)File.ReadAllBytes(path));
         var original = Assert.IsType<CompiledPackExpressions>(PackValidator.Load(files).Compiled);
@@ -3311,6 +3315,39 @@ public sealed partial class IncomingFightTests
 
     // ADR 0014: a skill dealing 5 an impact, 15 while the talent's buff from a kill is on, on a 1 s cooldown. A 30-health target dies to
     // the third shot, at 2 s, which turns the buff on for the rest of the fight.
+    [Fact]
+    public void AHitOnBonusArmorAloneTakesAnArmorPassOffUntilTheNextPass()
+    {
+        // ADR 0050: armor 10 behind 1000 bonus armor, so every enemy hit lands on bonus armor alone and armor stays full. The talent's 10 extra
+        // damage is gated on an armor pass every 0.5 s: a hit takes it off at once, and it's back at the next pass after the hit. Without the
+        // pass it never goes.
+        var (original, _) = Fixture(changes: [("estimated_bonus_armor", "1000"), ("character_health", "1000"), ("enemy_target_hit_damage", "1")]);
+        GamePack Rules(bool passes) => original.Pack with
+        {
+            Selectors = [.. original.Pack.Selectors, new() { ID = "full_armor", Name = "At full armor", Values = ["true"] }, new() { ID = "passed", Name = "Passed", Values = ["true"], Default = "true" }],
+            Talents = [.. original.Pack.Talents.Select(talent => talent with
+            {
+                Modifiers = [.. talent.Modifiers.Select(modifier => modifier with { RequiresContext = ImmutableDictionary<string, string>.Empty.Add("passed", "true") })]
+            })],
+            Simulation = original.Pack.Simulation with { ArmorPasses = passes ? [new() { Talent = "test", Key = "passed", Every = 0.5 }] : [] }
+        };
+        var options = Options with { Duration = 20, DriveSimpleBuffs = true };
+        var with = Run(Recompile(Rules(passes: true)), options);
+        var hits = with.FirstFightEvents.Where(e => e.Kind == DummyEventKind.EnemyHit && e.Damage > 0).Select(e => e.Time).ToArray();
+        Assert.NotEmpty(hits);
+        Assert.DoesNotContain(with.FirstFightEvents, e => e.Kind == DummyEventKind.ArmorBreak);
+        var shots = with.FirstFightEvents.Where(e => e.Kind == DummyEventKind.Shot).ToArray();
+        // Each shot deals 20 with the pass on, 10 off: off exactly when a hit came after the last pass before the shot.
+        foreach (var shot in shots)
+        {
+            var lastPass = Math.Floor(shot.Time / 0.5 + 1e-9) * 0.5;
+            var off = hits.Any(hit => hit <= shot.Time + 1e-9 && Math.Floor(hit / 0.5 + 1e-9) * 0.5 >= lastPass - 1e-9);
+            Assert.True(shot.Damage == (off ? 10 : 20), $"{shot.Time}: {shot.Damage}, hits {string.Join(", ", hits)}");
+        }
+        Assert.Contains(shots, shot => shot.Damage == 10);
+        Assert.All(Run(Recompile(Rules(passes: false)), options).FirstFightEvents.Where(e => e.Kind == DummyEventKind.Shot), shot => Assert.Equal(20, shot.Damage));
+    }
+
     private static (CompiledPackExpressions Pack, BuildSnapshot Build) SkillUseFixture(string health = "30")
     {
         var (original, build) = IncomingSkillFixture(impact: "5 + buff_damage", cooldown: "1",
@@ -3385,6 +3422,11 @@ public sealed partial class IncomingFightTests
         string Refusal(DummyFightOptions options) => Assert.Throws<SimulationException>(() => Run(SkillUseFixture(), options)).Code;
         // A key the build's rules don't drive, a slot with no damaging skill, and a fight with no skills are refused.
         Assert.Equal("skill-use-unsupported", Refusal(SkillUseOptions(("damage_slot", new() { When = SkillUseCondition.KeyOn, Key = "enemy_hit_rate" }))));
+        // Nor full armor, which a driven fight follows under enemy fire (ADR 0050): nothing marks the moment armor fills.
+        var (plain, plainBuild) = SkillUseFixture();
+        var armored = Recompile(plain.Pack with { Selectors = [.. plain.Pack.Selectors, new() { ID = DummyFightOptions.FullArmorInput, Name = "At full armor", Values = ["true"] }] });
+        Assert.Equal("skill-use-unsupported", Assert.Throws<SimulationException>(() => Run((armored.Pack, plainBuild),
+            SkillUseOptions(("damage_slot", new() { When = SkillUseCondition.KeyOn, Key = DummyFightOptions.FullArmorInput })) with { IncludeIncoming = true })).Code);
         Assert.Equal("skill-use-unsupported", Refusal(SkillUseOptions(("other_slot", new() { When = SkillUseCondition.AfterSeconds, Seconds = 1 }))));
         Assert.Equal("skill-use-unsupported", Refusal(SkillUseOptions(("damage_slot", new() { When = SkillUseCondition.AfterSeconds, Seconds = 1 })) with { IncludeSkills = false }));
         // A key needs talent triggers.

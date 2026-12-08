@@ -428,7 +428,8 @@ public sealed class GearTalentAssumptionTests
         // Gear core 15% + Watch 10% remain additive; Gunslinger and Vigilance share the TWD pool.
         CloseTo(s.Of("weapon_damage"), .25, 1e-12);
         CloseTo(s.Of("total_weapon_damage"), .48, 1e-12);
-        CloseTo(s.Of("weapon_damage_multiplier"), 1.15, 1e-12);
+        CloseTo(s.Of("weapon_damage_multiplier"), 1, 1e-12);
+        CloseTo(s.Of("projectile_weapon_damage_multiplier"), 1.15, 1e-12); // Flatline: bullets only (R174's first batch).
         CloseTo(s.Of("equipped_weapon_damage"), s.Of("weapon_base_damage") * 1.25 * 1.15 * 1.48, 1e-8);
         foreach (var id in new[] { "gear_talent_gunslinger", "gear_talent_vigilance" })
         {

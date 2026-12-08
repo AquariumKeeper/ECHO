@@ -100,6 +100,10 @@ public sealed class SimulationUptimeReportTests
         };
         var report = SimulationUptimeReport.From(Fight() with { TimedTriggerUptime = readings }, pack);
         Assert.Equal(["Ready to repair (Primary)", "Ready to repair (Secondary)", "B key@unknown"], Assert.Single(report.Sections).Rows.Select(row => row.Label));
+        // A bonus for the skill used (ADR 0045) reports each skill slot's copy the same way.
+        var skillPack = pack with { ActiveSkillSlots = [new() { ID = "skill_slot_1", Name = "Skill 1" }] };
+        var bonus = SimulationUptimeReport.From(Fight() with { TimedTriggerUptime = ImmutableDictionary<string, TimedTriggerUptime>.Empty.Add("a_key@skill_slot_1", new(2, 0.2, null)) }, skillPack);
+        Assert.Equal(["Ready to repair (Skill 1)"], Assert.Single(bonus.Sections).Rows.Select(row => row.Label));
     }
 
     [Fact]

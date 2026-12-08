@@ -39,7 +39,10 @@ public sealed class SkillDamageScheduleTests
     }
 
     // The impacts of a fight in which cooldowns are cut at the given times, before any event at or after each.
-    private static double[] Shortened(SkillDamageSchedule schedule, double duration, params (double At, double Share, double Seconds)[] cuts)
+    private static double[] Shortened(SkillDamageSchedule schedule, double duration, params (double At, double Share, double Seconds)[] cuts) =>
+        Shortened(schedule, duration, false, cuts);
+
+    private static double[] Shortened(SkillDamageSchedule schedule, double duration, bool runningOnly, params (double At, double Share, double Seconds)[] cuts)
     {
         // As in a fight that drives buffs, each use is read as it deploys, so the ones to come aren't made yet.
         var stream = schedule.Fights(duration, [], TestContext.Current.CancellationToken).NewFight();
@@ -52,7 +55,7 @@ public sealed class SkillDamageScheduleTests
             if (pending.Count > 0 && (next is null || pending.Peek().At < next.Time))
             {
                 var cut = pending.Dequeue();
-                stream.Shorten(cut.At, cut.Share, cut.Seconds);
+                stream.Shorten(cut.At, cut.Share, cut.Seconds, runningOnly: runningOnly);
                 continue;
             }
             if (next is null) { break; }
@@ -116,6 +119,43 @@ public sealed class SkillDamageScheduleTests
         // After the use, a reset is now; a share is of the cooldown, not of the cooldown and the use.
         Assert.Equal([0d, 5, 17, 29], Shortened(Schedule(fromEnd: true, cooldown: 10), 30, (5, 1, 0)));
         Assert.Equal([0d, 7, 19], Shortened(Schedule(fromEnd: true, cooldown: 10), 30, (5, 0.5, 0)));
+    }
+
+    [Fact]
+    public void ACutToRunningCooldownsOnlyLeavesAUseStillOut()
+    {
+        // ADR 0056 (Overclock): 10 s from the end of a 2 s use. A cut during the use, before its cooldown starts, does nothing; one after
+        // it takes its seconds.
+        Assert.Equal([0d, 12, 24], Shortened(Schedule(fromEnd: true, cooldown: 10), 30, runningOnly: true, (1, 0, 4)));
+        Assert.Equal([0d, 8, 20], Shortened(Schedule(fromEnd: true, cooldown: 10), 30, runningOnly: true, (5, 0, 4)));
+        // The cut at the moment the cooldown starts isn't on a running one either.
+        Assert.Equal([0d, 12, 24], Shortened(Schedule(fromEnd: true, cooldown: 10), 30, runningOnly: true, (2, 0, 4)));
+        // A cooldown from the use runs from it, so the cut takes.
+        Assert.Equal([0d, 6, 16], Shortened(Schedule(cooldown: 10), 25, runningOnly: true, (1, 0, 4)));
+        // Without it, the use still out has its cooldown to come cut.
+        Assert.Equal([0d, 8, 20], Shortened(Schedule(fromEnd: true, cooldown: 10), 30, (1, 0, 4)));
+    }
+
+    [Fact]
+    public void ALastWindowIsTheUsesStartAndItsWindowsEnd()
+    {
+        var schedule = Schedule(fromEnd: true, cooldown: 10, window: 2);
+        var stream = schedule.Fights(30, [], TestContext.Current.CancellationToken).NewFight();
+        stream.Read = (slot, _) => schedule.For(slot);
+        Assert.True(double.IsNaN(stream.LastWindow(0).From));
+        stream.Deploy();
+        Assert.Equal((0d, 2d), (stream.LastWindow(0).From, stream.LastWindow(0).WindowEnd));
+        Assert.True(double.IsNaN(stream.LastWindow(0).EndedAt));
+        // Ended early, it ends then.
+        stream.EndEarly(0, 0, 1.5);
+        Assert.Equal(1.5, stream.LastWindow(0).EndedAt);
+        // So does a stocked skill's charge, whose cooldown doesn't move.
+        var stocked = Stocked(3);
+        var charges = stocked.Fights(30, [], TestContext.Current.CancellationToken).NewFight();
+        charges.Read = (slot, _) => stocked.For(slot);
+        charges.Deploy();
+        charges.EndEarly(0, 0, 0.5);
+        Assert.Equal(0.5, charges.LastWindow(0).EndedAt);
     }
 
     [Fact]

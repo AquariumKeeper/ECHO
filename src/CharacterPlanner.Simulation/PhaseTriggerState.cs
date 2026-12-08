@@ -11,15 +11,18 @@ public sealed class PhaseTriggerState
 {
     internal static readonly ImmutableHashSet<string> Kinds = ImmutableHashSet.Create(StringComparer.Ordinal, "magazine", "cycle");
     private readonly ImmutableArray<SimTriggerDefinition> rules;
+    // Each rule's phases, scaled by its stat once the fight has read it (ADR 0041).
+    private readonly ImmutableArray<SimPhase>[] scaled;
 
     public PhaseTriggerState(IEnumerable<SimTriggerDefinition> rules)
     {
         ArgumentNullException.ThrowIfNull(rules);
         this.rules = [.. rules];
+        scaled = [.. this.rules.Select(rule => rule.Phases)];
         var keys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var rule in this.rules)
         {
-            var rest = rule with { Talent = "", Key = "", Kind = "", Phases = [], Also = [], Percent = false };
+            var rest = rule with { Talent = "", Key = "", Kind = "", Phases = [], Also = [], Percent = false, ScaleStat = rule.Kind == "cycle" ? "" : rule.ScaleStat };
             if (!Kinds.Contains(rule.Kind) || rule.Key.Length == 0 || rule.Talent.Length == 0 ||
                 !rule.Also.IsEmpty || rest != new SimTriggerDefinition() || rule.Kind == "cycle" && rule.Percent ||
                 rule.Percent && !rule.Phases.IsEmpty || !rule.Percent && rule.Phases.IsEmpty)
@@ -29,6 +32,37 @@ public sealed class PhaseTriggerState
             { throw new SimulationException("trigger-phase-invalid", "Magazine phases must end at one full magazine"); }
             if (!keys.Add(rule.Key)) { throw new SimulationException("trigger-key-conflict", "Phase keys require one owner"); }
         }
+    }
+
+    /// <summary>
+    /// ADR 0041: each cycle rule with a scaleStat takes its boundaries as multiples of the stat's value, read as the fight starts. Before this its
+    /// boundaries are the rule's own, which only suits a read at the fight's start.
+    /// </summary>
+    public void Scale(IReadOnlyDictionary<string, double> stats)
+    {
+        ArgumentNullException.ThrowIfNull(stats);
+        for (var index = 0; index < rules.Length; index++)
+        {
+            var rule = rules[index];
+            if (rule.ScaleStat.Length == 0) { continue; }
+            if (!stats.TryGetValue(rule.ScaleStat, out var factor) || !double.IsFinite(factor) || factor <= 0 || factor * rule.Phases[^1].Until > 600)
+            { throw new SimulationException("trigger-unsupported", $"scaleStat {rule.ScaleStat} needs a value above 0, and a cycle of up to 600 seconds"); }
+            scaled[index] = [.. rule.Phases.Select(phase => phase with { Until = phase.Until * factor })];
+        }
+    }
+
+    /// <summary>The value a cycle's key shows at this time, or null when no cycle rule here drives the key.</summary>
+    public string? CycleValue(string key, double time)
+    {
+        if (!double.IsFinite(time) || time < 0) { throw new ArgumentOutOfRangeException(nameof(time)); }
+        for (var index = 0; index < rules.Length; index++)
+        {
+            if (rules[index].Kind != "cycle" || rules[index].Key != key) { continue; }
+            var phases = scaled[index];
+            var cycle = CycleAt(time, phases[^1].Until);
+            return phases.First(phase => time < Boundary(phases, cycle, phase.Until)).Value;
+        }
+        return null;
     }
 
     public MagazinePhaseState TrackMagazine(double capacity) => new(rules, capacity);
@@ -41,8 +75,9 @@ public sealed class PhaseTriggerState
             !double.IsFinite(remaining) || remaining < 0 || remaining > capacity || remaining != Math.Floor(remaining))
         { throw new ArgumentOutOfRangeException(nameof(remaining), "Magazine readings require whole rounds within a positive whole capacity"); }
         var result = assumptions.ToBuilder();
-        foreach (var rule in rules)
+        for (var index = 0; index < rules.Length; index++)
         {
+            var rule = rules[index];
             var fired = capacity - remaining;
             if (rule.Percent)
             {
@@ -52,8 +87,9 @@ public sealed class PhaseTriggerState
             }
             if (rule.Kind == "cycle")
             {
-                var cycle = CycleAt(time, rule.Phases[^1].Until);
-                result[rule.Key] = rule.Phases.First(phase => time < Boundary(rule, cycle, phase.Until)).Value;
+                var phases = scaled[index];
+                var cycle = CycleAt(time, phases[^1].Until);
+                result[rule.Key] = phases.First(phase => time < Boundary(phases, cycle, phase.Until)).Value;
             }
             else
             {
@@ -68,10 +104,10 @@ public sealed class PhaseTriggerState
     {
         if (!double.IsFinite(time) || time < 0) { throw new ArgumentOutOfRangeException(nameof(time)); }
         double? next = null;
-        foreach (var rule in rules.Where(rule => rule.Kind == "cycle"))
+        foreach (var phases in Enumerable.Range(0, rules.Length).Where(index => rules[index].Kind == "cycle").Select(index => scaled[index]))
         {
-            var cycle = CycleAt(time, rule.Phases[^1].Until);
-            var boundary = rule.Phases.Select(phase => Boundary(rule, cycle, phase.Until)).FirstOrDefault(at => at > time);
+            var cycle = CycleAt(time, phases[^1].Until);
+            var boundary = phases.Select(phase => Boundary(phases, cycle, phase.Until)).FirstOrDefault(at => at > time);
             if (!double.IsFinite(boundary) || boundary <= time)
             { throw new SimulationException("time-not-advancing", "Cycle boundaries cannot advance time"); }
             next = next is null ? boundary : Math.Min(next.Value, boundary);
@@ -87,17 +123,19 @@ public sealed class PhaseTriggerState
         if (!double.IsFinite(duration) || duration < 0) { throw new ArgumentOutOfRangeException(nameof(duration)); }
         cancellationToken.ThrowIfCancellationRequested();
         var result = ImmutableDictionary.CreateBuilder<string, ImmutableDictionary<string, double>>(StringComparer.Ordinal);
-        foreach (var rule in rules.Where(rule => rule.Kind == "cycle"))
+        foreach (var index in Enumerable.Range(0, rules.Length).Where(index => rules[index].Kind == "cycle"))
         {
+            var rule = rules[index];
+            var phases = scaled[index];
             cancellationToken.ThrowIfCancellationRequested();
-            var cycle = CycleAt(duration, rule.Phases[^1].Until);
+            var cycle = CycleAt(duration, phases[^1].Until);
             var values = ImmutableDictionary.CreateBuilder<string, double>(StringComparer.Ordinal);
             var previous = 0d;
-            foreach (var phase in rule.Phases)
+            foreach (var phase in phases)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var start = cycle * rule.Phases[^1].Until + previous;
-                var end = Boundary(rule, cycle, phase.Until);
+                var start = cycle * phases[^1].Until + previous;
+                var end = Boundary(phases, cycle, phase.Until);
                 var seconds = cycle * (phase.Until - previous) + Math.Max(0, Math.Min(duration, end) - start);
                 values[phase.Value] = values.GetValueOrDefault(phase.Value) + seconds;
                 previous = phase.Until;
@@ -120,8 +158,8 @@ public sealed class PhaseTriggerState
         return cycle;
     }
 
-    private static double Boundary(SimTriggerDefinition rule, double cycle, double until) =>
-        until == rule.Phases[^1].Until ? (cycle + 1) * until : cycle * rule.Phases[^1].Until + until;
+    private static double Boundary(ImmutableArray<SimPhase> phases, double cycle, double until) =>
+        until == phases[^1].Until ? (cycle + 1) * until : cycle * phases[^1].Until + until;
 
     internal void ValidatePack(CompiledPackExpressions pack)
     {

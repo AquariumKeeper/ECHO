@@ -134,8 +134,8 @@ public sealed partial class WeaponTalentTests
     }
 
     /// <summary>
-    /// G49: Gangland Hit adds 20% weapon damage while active plus 5% per other mark, up to 3; a missing or invalid
-    /// mark count keeps the base 20%.
+    /// G49: Gangland Hit adds 25% weapon damage while active (build 6644249; 20% before) plus 5% per other mark, up to 3; a missing or invalid
+    /// mark count keeps the base 25%.
     /// </summary>
     [Fact]
     public void G49GanglandHitMarksAndActiveFlag()
@@ -149,7 +149,7 @@ public sealed partial class WeaponTalentTests
             foreach (var marks in new[] { 0, 1, 2, 3 })
             {
                 var what = $"{name} on {slot} with {marks} other marks";
-                var bonus = .20 + (.05 * marks);
+                var bonus = .25 + (.05 * marks);
                 var active = Resolve(b, On(slot, ("gangland_hit_active", "true"), ("gangland_hit_other_marks", Count(marks))));
                 Near(Delta(active, baseline, "weapon_damage_multiplier"), bonus, 1e-12, what);
                 HasContribution(active, "weapon_damage_multiplier", talentId, bonus, what);
@@ -157,16 +157,16 @@ public sealed partial class WeaponTalentTests
             }
             ExpectInactiveFlag(b, slot, "gangland_hit_active", "weapon_damage_multiplier", baseline, $"{name} on {slot}", ("gangland_hit_other_marks", "3"));
             var missingMarks = Resolve(b, On(slot, ("gangland_hit_active", "true")));
-            Near(Delta(missingMarks, baseline, "weapon_damage_multiplier"), .20, 1e-12, $"{name} on {slot} without marks");
+            Near(Delta(missingMarks, baseline, "weapon_damage_multiplier"), .25, 1e-12, $"{name} on {slot} without marks");
             foreach (var invalid in new[] { "-1", "1.5", "4", "NaN" })
             {
                 var what = $"{name} on {slot} with marks {invalid}";
                 var result = Resolve(b, On(slot, ("gangland_hit_active", "true"), ("gangland_hit_other_marks", invalid)));
                 ExpectInvalidContext(result, "gangland_hit_other_marks", what);
-                Near(Delta(result, baseline, "weapon_damage_multiplier"), .20, 1e-12, what);
+                Near(Delta(result, baseline, "weapon_damage_multiplier"), .25, 1e-12, what);
             }
         }
-        G49ExpectOwnerSlotEffects(name, "weapon_damage_multiplier", [("gangland_hit_active", "true"), ("gangland_hit_other_marks", "3")], .35);
+        G49ExpectOwnerSlotEffects(name, "weapon_damage_multiplier", [("gangland_hit_active", "true"), ("gangland_hit_other_marks", "3")], .40);
     }
 
     /// <summary>G49: Gangland Hit's multiplier compounds with Glass Cannon's.</summary>
@@ -178,9 +178,9 @@ public sealed partial class WeaponTalentTests
         var baseline = Resolve(b, On("primary_weapon"));
         Near(baseline.Calculation.Stats.Of("weapon_damage_multiplier"), 1.25, 1e-12, "Glass Cannon multiplier");
         var active = Resolve(b, On("primary_weapon", ("gangland_hit_active", "true"), ("gangland_hit_other_marks", "3")));
-        Near(active.Calculation.Stats.Of("weapon_damage_multiplier"), 1.25 * 1.35, 1e-12, "composed multiplier");
-        HasContribution(active, "weapon_damage_multiplier", ganglandId, .35, "Gangland Hit in multiplier composition");
-        Near(active.Calculation.Stats.Of("equipped_weapon_damage"), baseline.Calculation.Stats.Of("equipped_weapon_damage") * 1.35, 1e-8, "weapon damage preview");
+        Near(active.Calculation.Stats.Of("weapon_damage_multiplier"), 1.25 * 1.40, 1e-12, "composed multiplier");
+        HasContribution(active, "weapon_damage_multiplier", ganglandId, .40, "Gangland Hit in multiplier composition");
+        Near(active.Calculation.Stats.Of("equipped_weapon_damage"), baseline.Calculation.Stats.Of("equipped_weapon_damage") * 1.40, 1e-8, "weapon damage preview");
     }
 
     /// <summary>G49: an asserted talent adding weapon damage and rate of fire, leaving the weapon's base RPM alone.</summary>
@@ -214,9 +214,9 @@ public sealed partial class WeaponTalentTests
     [Fact]
     public void G49FasterThanReloadingBuff() => G49Buff("Faster Than Reloading", "faster_than_reloading_active", .50, .20);
 
-    /// <summary>G49: Perturb adds 30% weapon damage and 25% rate of fire while active.</summary>
+    /// <summary>G49: Perturb adds 30% weapon damage and 30% rate of fire while active (build 6644249; 25% before).</summary>
     [Fact]
-    public void G49PerturbBuff() => G49Buff("Perturb", "perturb_active", .30, .25);
+    public void G49PerturbBuff() => G49Buff("Perturb", "perturb_active", .30, .30);
 
     /// <summary>G49: the stack inputs run from 0 to their caps in steps of 1, defaulting to 0.</summary>
     [Fact]
@@ -241,7 +241,7 @@ public sealed partial class WeaponTalentTests
             ("Payment in Kind", "primary_weapon", "critical_hit_damage", "payment_in_kind_stacks", "100", 2),
             ("Big Game Hunter", "primary_weapon", "headshot_damage", "big_game_hunter_stacks", "25", 1.5),
             ("Cover Shooter", "primary_weapon", "weapon_damage", "cover_shooter_stacks", "100", 1),
-            ("Gangland Hit", "primary_weapon", "weapon_damage_multiplier", "gangland_hit_other_marks", "3", .35),
+            ("Gangland Hit", "primary_weapon", "weapon_damage_multiplier", "gangland_hit_other_marks", "3", .40),
             ("Faster Than Reloading", "sidearm", "weapon_damage", "faster_than_reloading_active", "true", .50),
             ("Perturb", "primary_weapon", "weapon_damage", "perturb_active", "true", .30),
         ];

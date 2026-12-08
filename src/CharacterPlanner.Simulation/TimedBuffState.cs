@@ -12,7 +12,17 @@ namespace CharacterPlanner.Simulation;
 /// for that long) or "skill_cooldown" (a share of each cooldown). A cooldown grant with a <paramref name="HoldDelay"/> is held while
 /// no cooldown runs, and lands that long after one starts (Skilled).
 /// </summary>
-public sealed record TriggerGrant(string Kind, double Share, double Duration, double Time, double HoldDelay = 0);
+public sealed record TriggerGrant(string Kind, double Share, double Duration, double Time, double HoldDelay = 0)
+{
+    /// <summary>For a <c>rounds</c> grant (ADR 0043), the rule's key, whose rounds the fight adds to the weapon in hand.</summary>
+    public string Key { get; init; } = "";
+    /// <summary>For a <c>rounds</c> grant, the rule's cap in full magazines (0: none).</summary>
+    public long MaxMagazines { get; init; }
+    /// <summary>For a cooldown grant naming one skill (ADR 0053), that skill; empty for every skill's.</summary>
+    public string Skill { get; init; } = "";
+    /// <summary>The talent whose rule made the grant, so a hold can follow its weapon (ADR 0053).</summary>
+    public string Talent { get; init; } = "";
+}
 
 /// <summary>Integrated true/nonzero seconds and, for stack keys, the integral of the live stack count.</summary>
 public sealed record TimedTriggerDuration(double Seconds, double? StackSeconds);
@@ -38,6 +48,8 @@ public sealed class TriggerGates
 public sealed class EnemyMarks
 {
     internal Dictionary<int, double> Deadlines { get; } = [];
+    // When each buff's run now on this enemy started (ADR 0046), for the share of a stretch it covers.
+    internal Dictionary<int, double> Since { get; } = [];
     internal Dictionary<string, List<double>> Stacks { get; } = new(StringComparer.Ordinal);
 }
 
@@ -45,7 +57,7 @@ public sealed class EnemyMarks
 public sealed class TimedBuffState
 {
     private readonly ImmutableArray<SimTriggerDefinition> rules;
-    // Each rule's stack cap: its max, or a share of its weapon's magazine (maxMagazine).
+    // Each rule's stack cap: its max, a gear talent's higher one (maxWith), or a share of its weapon's magazine (maxMagazine).
     private readonly long[] caps;
     // Whether any rule reads another key's state (whileKey), so each event takes a snapshot first.
     private readonly bool gated;
@@ -58,6 +70,8 @@ public sealed class TimedBuffState
     private readonly int[] unlockGains;
     private IReadOnlySet<string>? heldNow;
     private readonly double[] lastTriggered;
+    // When each buff's run started, from off: the held enemy's, for one held on each enemy (ADR 0046).
+    private readonly double[] onSince;
     // When each forcing stacks rule was last spent by its consumeOn: a forced shot's own hit spends it, and that shot's headshot_kill
     // doesn't arm it again, as the source's kill path only disarms a talent it finds armed (Determined, R135). A shot's events share
     // its time and no two shots do, so the time names the shot. Null without such a rule, so other fights copy nothing per event.
@@ -79,8 +93,22 @@ public sealed class TimedBuffState
     private readonly double[] holsteredSince;
     // The primed rules (ADR 0019), which Prime alone moves: a deadline of +Infinity while the weapon is in hand, its readiness time while away.
     private readonly int[] primed;
+    // The buff that spends each stacks key (ADR 0040), by the key.
+    private readonly Dictionary<string, int> spenders = new(StringComparer.Ordinal);
+    // The buffs refilling as their time runs out (ADR 0040), and the deadline each last did at.
+    private readonly int[] ending;
+    private readonly int[] limits;
+    // Each limited buff's holders, the first to gain it first.
+    private readonly Dictionary<int, List<EnemyMarks>> holders = [];
+    private readonly double[] endsTaken;
+    // Each firing rule's stretch (ADR 0038): its first and latest shots, and the gains it has had. Null without such a rule.
+    private readonly Stretch[]? firing;
     private readonly long[][] alsoCounted;
     private readonly Dictionary<string, List<double>> stacks = new(StringComparer.Ordinal);
+    // ADR 0052: where each losing key's loss ticks run from, for a rule whose clock starts as its stacks rise from 0.
+    private readonly Dictionary<string, double> lossOrigins = new(StringComparer.Ordinal);
+    // ADR 0043: each rounds key and since when it's been on (NaN while off). The fight counts the rounds and says when the weapon in hand has some.
+    private readonly Dictionary<string, double> roundsSince = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<int>> pools = new(StringComparer.Ordinal);
     // Every event some rule gains, resets or consumes on; any other event changes nothing.
     private readonly HashSet<string> events = new(StringComparer.Ordinal);
@@ -103,19 +131,24 @@ public sealed class TimedBuffState
     /// <summary>The fight's chance stream, a draw in [0, 1) each call, for rules with a <see cref="SimTriggerDefinition.Chance"/>.</summary>
     internal Func<double>? Roll { get; set; }
 
+    /// <param name="gearTalents">The build's gear talents as the fight starts, which raise a maxWith cap. Without them every cap is
+    /// the rule's max, which only suits a read before any event.</param>
     public TimedBuffState(IEnumerable<SimTriggerDefinition> rules, IReadOnlyDictionary<string, double>? magazines = null,
-        IReadOnlyDictionary<string, double>? durations = null)
+        IReadOnlyDictionary<string, double>? durations = null, IReadOnlySet<string>? gearTalents = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         this.rules = [.. rules.Select(rule => rule.DurationStat.Length == 0 || durations is null ? rule : rule with { Duration = StatDuration(rule, durations), DurationStat = "" })
-            .Select(rule => rule.GrantAmountStat.Length == 0 || durations is null ? rule : rule with { GrantAmount = StatGrant(rule, durations), GrantAmountStat = "" })];
+            .Select(rule => rule.GrantAmountStat.Length == 0 || durations is null ? rule : rule with { GrantAmount = StatGrant(rule, durations), GrantAmountStat = "" })
+            .Select(rule => rule.EveryStat.Length == 0 || durations is null ? rule : rule with { Every = StatEvery(rule, durations), EveryStat = "" })];
         gated = this.rules.Any(rule => rule.WhileKey.Length > 0);
+        statusLengthFactors = [.. this.rules.Select(rule => rule.DurationBonusStat.Length == 0 ? 1 : durations is null ? double.NaN : StatusLengthFactor(rule, durations))];
         onEnemy = [.. Enumerable.Range(0, this.rules.Length).Where(index => (this.rules[index].ConsumeOn == "target_death" || this.rules[index].ResetOn == "target_death") && this.rules[index].Kind is "buff" or "stacks")];
         caps = new long[this.rules.Length];
         deadlines = new double[this.rules.Length];
         starts = Enumerable.Repeat(double.NegativeInfinity, this.rules.Length).ToArray();
         unlockGains = [.. Enumerable.Range(0, this.rules.Length).Where(index => this.rules[index].GainAtLockoutEnd)];
         lastTriggered = Enumerable.Repeat(double.NegativeInfinity, this.rules.Length).ToArray();
+        onSince = new double[this.rules.Length];
         spentForcing = this.rules.Any(rule => rule.Kind == "stacks" && rule.ForceHeadshot && rule.ConsumeOn.Length > 0)
             ? Enumerable.Repeat(double.NegativeInfinity, this.rules.Length).ToArray() : null;
         var groups = this.rules.Select((rule, index) => (rule, index)).Where(pair => pair.rule.EveryGroup.Length > 0)
@@ -130,12 +163,14 @@ public sealed class TimedBuffState
         lastCounted = Enumerable.Repeat(double.NegativeInfinity, this.rules.Length).ToArray();
         holsteredSince = Enumerable.Repeat(double.NaN, this.rules.Length).ToArray();
         primed = [.. Enumerable.Range(0, this.rules.Length).Where(index => this.rules[index].PrimeHolstered > 0)];
+        firing = this.rules.Any(rule => rule.FiringEvery > 0) ? Enumerable.Repeat(new Stretch(double.NegativeInfinity, double.NegativeInfinity, 0, 0), this.rules.Length).ToArray() : null;
         alsoCounted = this.rules.Select(rule => new long[rule.Also.Length]).ToArray();
         for (var index = 0; index < this.rules.Length; index++)
         {
             var rule = this.rules[index];
             var isStack = rule.Kind == "stacks";
             var isBuff = rule.Kind == "buff";
+            var isRounds = rule.Kind == "rounds";
             var rest = rule with
             {
                 Talent = "",
@@ -159,6 +194,8 @@ public sealed class TimedBuffState
                 Refill = false,
                 // A skill_out buff's refill on swaps (ADR 0033) is the fight's to apply.
                 RefillOnSwap = false,
+                SpendsStacks = isBuff ? "" : rule.SpendsStacks,
+                RefillAtEnd = isBuff ? false : rule.RefillAtEnd,
                 RefillBoth = false,
                 // The fight decides what sharing copies means; here a shared rule is an ordinary rule.
                 ShareCopies = false,
@@ -191,37 +228,69 @@ public sealed class TimedBuffState
                 // A primed rule's readiness comes from Prime alone: nothing else may move its deadline or act when it fires.
                 PrimeHolstered = rule.Kind == "ready" && rule.On.Length == 0 && rule.Also.IsDefaultOrEmpty && rule.Every == 0 && rule.Duration == 0 &&
                     rule.DurationStat.Length == 0 && rule.ResetOn.Length == 0 && rule.AlsoResetOn.Length == 0 && rule.ConsumeOn.Length == 0 && rule.CancelOn.Length == 0 &&
-                    rule.Grant.Length == 0 && !rule.Refill && rule.Count == 0 && rule.WhileKey.Length == 0 && rule.WhileArmorBelow == 0 && rule.WhileStatAtLeast is null ? 0 : rule.PrimeHolstered,
+                    rule.Grant.Length == 0 && !rule.Refill && rule.Count == 0 && rule.WhileKey.Length == 0 && rule.WhileArmorBelow == 0 && !rule.HasStatGate ? 0 : rule.PrimeHolstered,
                 // Only buff and ready rules grant on firing; stacks grant on clearing (clearGrant).
                 Grant = rule.Kind is "buff" or "ready" ? "" : rule.Grant,
                 GrantAmount = rule.Kind is "buff" or "ready" ? 0 : rule.GrantAmount,
                 GrantDuration = rule.Kind is "buff" or "ready" ? 0 : rule.GrantDuration,
                 GrantInstances = rule.Kind is "buff" or "ready" ? "" : rule.GrantInstances,
                 GrantHoldDelay = rule.Kind is "buff" or "ready" ? 0 : rule.GrantHoldDelay,
+                // A cooldown grant may name its skill (ADR 0053); the fight finds the skill's slots.
+                GrantSkill = rule.Kind is "buff" or "ready" && rule.Grant is "skill_cooldown" or "skill_cooldown_seconds" ? "" : rule.GrantSkill,
                 // Buff and ready rules may be gated by another key or the player's armor (Clutch), and take a stat's duration.
-                WhileKey = rule.Kind is "buff" or "ready" ? "" : rule.WhileKey,
-                WhileFull = rule.Kind is "buff" or "ready" ? false : rule.WhileFull,
+                WhileKey = rule.Kind is "buff" or "ready" or "rounds" || isStack && rule.GainWhileHolstered == 0 ? "" : rule.WhileKey,
+                WhileValue = rule.WhileKey.Length > 0 && rule.On.Length > 0 && !rule.WhileFull && (rule.Kind is "buff" or "ready" || isStack && rule.GainWhileHolstered == 0) ? "" : rule.WhileValue,
+                NoRenew = isBuff ? false : rule.NoRenew,
+                LimitStat = rule.MarksEnemy ? "" : rule.LimitStat,
+                LimitBlocks = rule.MarksEnemy && rule.LimitStat.Length > 0 ? false : rule.LimitBlocks,
+                WhileFull = rule.Kind is "buff" or "ready" || isStack && rule.GainWhileHolstered == 0 ? false : rule.WhileFull,
                 WhileArmorBelow = rule.Kind is "buff" or "ready" ? 0 : rule.WhileArmorBelow,
                 WhileStatAtLeast = rule.Kind is "buff" or "ready" ? null : rule.WhileStatAtLeast,
-                DurationStat = rule.Kind is "buff" or "ready" && rule.Duration == 0 ? "" : rule.DurationStat,
+                WhileStatBelow = rule.Kind is "buff" or "ready" ? null : rule.WhileStatBelow,
+                DurationStat = (rule.Kind is "buff" or "ready" || isStack && rule.On.Length > 0 && rule.GainWhileHolstered == 0) && rule.Duration == 0 ? "" : rule.DurationStat,
+                // ADR 0044: read as the fight starts; until then its cooldown is unset.
+                EveryStat = rule.Kind is "buff" or "ready" && rule.On.Length > 0 && rule.Every == 0 && rule.EveryGroup.Length == 0 && !rule.EveryPerType && !rule.CooldownFromEnd ? "" : rule.EveryStat,
+                WhileOtherSkillCooling = rule.Kind is "buff" or "ready" && rule.On == "skill_use" && rule.Also.IsDefaultOrEmpty ? false : rule.WhileOtherSkillCooling,
+                // ADR 0052: a marked death's gain per skill, read from the fight through SkillsReached.
+                GainPerSkill = isStack && rule.On == "target_death" && rule.WhileKey.Length > 0 && rule.WhileValue.Length == 0 ? [] : rule.GainPerSkill,
+                ForSkillUsed = rule.ForSkillUsedFits ? false : rule.ForSkillUsed,
+                // ADR 0046: read from the event's newly-on statuses, the roll's flag and the status's run.
+                WhileNewlyOn = isBuff && rule.NewlyOnFits ? "" : rule.WhileNewlyOn,
+                // ADR 0055: read from the event's applied statuses, whatever put them on.
+                WhileAnyNewlyOn = isBuff && rule.AnyNewlyOnFits ? [] : rule.WhileAnyNewlyOn,
+                DurationFromStatus = isBuff && rule.NewlyOnFits ? false : rule.DurationFromStatus,
+                DurationBonusStat = isBuff && rule.NewlyOnFits ? "" : rule.DurationBonusStat,
+                BlockedBy = isBuff && rule.NewlyOnFits ? "" : rule.BlockedBy,
                 // A grant's stat is read as the fight starts; until then its amount is unset.
                 GrantAmountStat = rule.Kind is "buff" or "ready" && rule.Grant is not ("" or "armor_kit_refund") && rule.GrantAmount == 0 ? "" : rule.GrantAmountStat,
                 ActiveAfter = rule.Kind is "buff" or "ready" && rule.On.Length > 0 && double.IsFinite(rule.ActiveAfter) && rule.ActiveAfter is >= 0 and <= SimTriggerDefinition.MaximumActiveAfter ? 0 : rule.ActiveAfter,
                 MaxMagazine = isStack ? 0 : rule.MaxMagazine,
+                MaxWith = isStack ? null : rule.MaxWith,
+                Loss = [],
+                LossEvery = isStack ? 0 : rule.LossEvery,
+                LossFromRise = isStack ? false : rule.LossFromRise,
+                FiringEvery = isStack ? 0 : rule.FiringEvery,
+                // A rounds rule's cap goes with its grant.
+                MaxMagazines = rule.Kind == "rounds" ? 0 : rule.MaxMagazines,
                 // A buff or stacks rule on an event may need the enemy within a range (Close & Personal's kill within 7 m).
                 // Up to 50 m, as a blast's or a spread's reach. Every gain of the rule, an also's included, reads the event's enemy.
                 Within = rule.Kind is "buff" or "stacks" && rule.On.Length > 0 && double.IsFinite(rule.Within) && rule.Within is >= 0 and <= SimBlastDefinition.MaximumWithin ? 0 : rule.Within,
-                Chance = rule.Kind is "buff" or "ready" && rule.On.Length > 0 ? 1 : rule.Chance,
+                // ADR 0059: or farther than a range (Precision Strike's kills beyond 20 m), never with within.
+                Beyond = rule.Kind is "buff" or "stacks" && rule.On.Length > 0 && double.IsFinite(rule.Beyond) && rule.Beyond is >= 0 and <= SimBlastDefinition.MaximumWithin &&
+                    (rule.Beyond == 0 || rule.Within == 0) ? 0 : rule.Beyond,
+                // Without a distance the fight has dropped such a rule already (ADR 0039).
+                AssumeWithoutDistance = rule.Kind is "buff" or "stacks" && rule.On.Length > 0 && (rule.Within > 0 || rule.Beyond > 0) ? false : rule.AssumeWithoutDistance,
+                Chance = rule.Kind is "buff" or "ready" or "rounds" && rule.On.Length > 0 ? 1 : rule.Chance,
                 // The fight has already dropped a rule whose requirements its context doesn't meet.
-                RequiresContext = rule.Kind is "buff" or "ready" or "stacks" && rule.On.Length > 0 ? null : rule.RequiresContext
+                RequiresContext = rule.Kind is "buff" or "ready" or "stacks" or "rounds" && rule.On.Length > 0 ? null : rule.RequiresContext
             };
-            if (rule.Kind is not ("buff" or "stacks" or "ready" or "lockout") || rule.Key.Length == 0 || rule.Talent.Length == 0 ||
+            if (rule.Kind is not ("buff" or "stacks" or "ready" or "lockout" or "rounds") || rule.Key.Length == 0 || rule.Talent.Length == 0 || !rule.RoundsFits ||
                 rule.On.Length == 0 && rule.GainWhileHolstered == 0 && rule.PrimeHolstered == 0 && !(isStack && (rule.ResetOn == "target_death" || rule.ConsumeOn == "target_death")) ||
                 !double.IsFinite(rule.PrimeHolstered) || rule.PrimeHolstered < 0 || rule.PrimeHolstered > SimTriggerDefinition.MaximumPrimeHolstered ||
                 !double.IsFinite(rule.GainWhileHolstered) || rule.GainWhileHolstered < 0 ||
                 !double.IsFinite(rule.Duration) || rule.Duration < 0 || !rule.Phases.IsEmpty || rest != new SimTriggerDefinition() ||
                 !double.IsFinite(rule.Every) || rule.Every < 0 || rule.Count < 0 || rule.EveryGroup.Length > 0 && (rule.Every <= 0 || rule.Kind == "lockout") ||
-                !rule.LockoutFieldsFit ||
+                !rule.LockoutFieldsFit || !rule.LossFits || !rule.FiringFits || !rule.MaxWithFits || !rule.SpendsStacksFits || !rule.RefillAtEndFits || !rule.NoRenewFits || rule.WhileValue.Length > 0 && rule.WhileArmorBelow > 0 ||
                 (rule.DifferentTypes || rule.EveryPerType) && (rule.Kind is not ("buff" or "stacks") || rule.On.Length == 0 || rule.WeaponTypes.IsDefaultOrEmpty) ||
                 rule.EveryPerType && (rule.Every <= 0 || rule.EveryGroup.Length > 0 || rule.CooldownFromEnd) ||
                 rule.WhileStatus.Length > 0 && rule.WhileStatus != "any" && !StatusTriggerState.Names.Contains(rule.WhileStatus) ||
@@ -256,9 +325,11 @@ public sealed class TimedBuffState
                 !double.IsFinite(rule.MaxMagazine) || rule.MaxMagazine is < 0 or > 1 ||
                 !double.IsFinite(rule.WhileArmorBelow) || rule.WhileArmorBelow is < 0 or > 1 || rule.WhileFull && rule.WhileKey.Length == 0 ||
                 (rule.WhileKey.Length > 0 || rule.WhileArmorBelow > 0) && rule.On.Length == 0 || rule.WhileKey.Length > 0 && rule.WhileKey == rule.Key ||
-                rule.WhileStatAtLeast is { } statGate && (rule.On.Length == 0 || statGate.Stat.Length == 0 || !double.IsFinite(statGate.Value) || rule.WhileKey.Length > 0 || rule.WhileArmorBelow > 0))
+                rule.WhileStatAtLeast is { } statGate && (rule.On.Length == 0 || statGate.Stat.Length == 0 || !double.IsFinite(statGate.Value) || rule.WhileKey.Length > 0 || rule.WhileArmorBelow > 0) ||
+                rule.WhileStatBelow is { } belowGate && (rule.On.Length == 0 || belowGate.Stat.Length == 0 || !double.IsFinite(belowGate.Value) || rule.WhileKey.Length > 0 || rule.WhileArmorBelow > 0 ||
+                    rule.WhileStatAtLeast is not null))
             { throw new SimulationException("trigger-unsupported", "Only buffs, ready/lockout booleans and bounded stacks are supported"); }
-            caps[index] = rule.Max;
+            caps[index] = rule.MaxIn(gearTalents);
             if (rule.PrimeHolstered > 0) { deadlines[index] = double.PositiveInfinity; }
             if (rule.MaxMagazine > 0 && magazines is not null)
             {
@@ -268,8 +339,14 @@ public sealed class TimedBuffState
                 caps[index] = share >= rule.Max ? rule.Max : Math.Max(1, (long)share);
             }
             events.UnionWith(rule.Also.Select(gain => gain.On).Append(rule.On).Concat(rule.OtherEvents).Where(name => name.Length > 0));
-            if (rule.WhileStatAtLeast is not null) { statEvents.UnionWith(rule.Also.Select(gain => gain.On).Append(rule.On)); }
-            if (isStack)
+            if (rule.HasStatGate) { statEvents.UnionWith(rule.Also.Select(gain => gain.On).Append(rule.On)); }
+            if (isRounds)
+            {
+                if (booleanOwners.ContainsKey(rule.Key) || stacks.ContainsKey(rule.Key))
+                { throw new SimulationException("trigger-key-conflict", "A rounds key cannot also be another rule's"); }
+                roundsSince.TryAdd(rule.Key, double.NaN);
+            }
+            else if (isStack)
             {
                 // Several stacks rules may gain into one key when they shape the stacks alike (Chemical Agent's enemy and player parts):
                 // an event's gains then add up in one count.
@@ -287,7 +364,7 @@ public sealed class TimedBuffState
             }
             else
             {
-                if (stacks.ContainsKey(rule.Key)) { throw new SimulationException("trigger-key-conflict", "A key cannot be both boolean and stack state"); }
+                if (stacks.ContainsKey(rule.Key) || roundsSince.ContainsKey(rule.Key)) { throw new SimulationException("trigger-key-conflict", "A key cannot be both boolean and stack state"); }
                 if (!booleanOwners.TryGetValue(rule.Key, out var owners)) { booleanOwners[rule.Key] = owners = []; }
                 if (owners.Count > 0 && this.rules[owners[0]].Kind != rule.Kind)
                 { throw new SimulationException("trigger-key-conflict", "Shared boolean keys must use the same rule kind"); }
@@ -296,6 +373,42 @@ public sealed class TimedBuffState
         }
         if (banks.Keys.Any(key => stacks.ContainsKey(key) || booleanOwners.ContainsKey(key)))
         { throw new SimulationException("trigger-key-conflict", "A bank key cannot also be a rule's key"); }
+        for (var index = 0; index < this.rules.Length; index++)
+        {
+            var rule = this.rules[index];
+            if (rule.SpendsStacks.Length == 0) { continue; }
+            if (!spenders.TryAdd(rule.SpendsStacks, index) || booleanOwners[rule.Key].Count > 1 || !this.rules.Where(other => other.Key == rule.SpendsStacks).All(rule.CanSpend))
+            { throw new SimulationException("trigger-unsupported", "A buff spending stacks needs a key of its own, and plain stacks of its talent that no other rule spends"); }
+        }
+        ending = [.. Enumerable.Range(0, this.rules.Length).Where(index => this.rules[index].RefillAtEnd)];
+        // ADR 0042: each limited buff's cap across enemies, and the enemies holding it in the order they gained it.
+        limits = new int[this.rules.Length];
+        for (var index = 0; index < this.rules.Length; index++)
+        {
+            var stat = this.rules[index].LimitStat;
+            if (stat.Length == 0 || durations is null) { limits[index] = int.MaxValue; continue; }
+            if (!durations.TryGetValue(stat, out var cap) || !double.IsFinite(cap) || Math.Round(cap, MidpointRounding.AwayFromZero) is < 1 or > 1000)
+            { throw new SimulationException("trigger-unsupported", $"limitStat {stat} needs a value from 1 to 1000"); }
+            limits[index] = (int)Math.Round(cap, MidpointRounding.AwayFromZero);
+        }
+        endsTaken = new double[this.rules.Length];
+    }
+
+    /// <summary>When the next buff that refills at its end (ADR 0040) runs out of time; one a reset ended first has none.</summary>
+    public double? NextEnd => ending.Where(index => deadlines[index] > 0 && deadlines[index] != endsTaken[index] && double.IsFinite(deadlines[index])).Select(index => (double?)deadlines[index]).Min();
+
+    /// <summary>Takes the ends due by <paramref name="time"/>; true when there were any.</summary>
+    public bool TakeEnds(double time)
+    {
+        CheckTime(time);
+        var taken = false;
+        foreach (var index in ending)
+        {
+            if (deadlines[index] == endsTaken[index] || deadlines[index] > time) { continue; }
+            endsTaken[index] = deadlines[index];
+            taken |= deadlines[index] > 0;
+        }
+        return taken;
     }
 
     /// <summary>
@@ -423,18 +536,32 @@ public sealed class TimedBuffState
             measuredAt[key] = Math.Max(time, clock);
             var until = rule.Duration == 0 ? double.PositiveInfinity : time + rule.Duration;
             if (!(until > time)) { throw new SimulationException("trigger-time-invalid", "A mark's expiry cannot advance time"); }
-            stacks[key] = Gained(rule, [.. stacks[key].Where(expiry => expiry > time)], caps[index], Math.Max(1, rule.Gain), until, out _);
+            var origins = new Dictionary<string, double>(StringComparer.Ordinal);
+            stacks[key] = Gained(rule, [.. stacks[key].Where(expiry => expiry > time)], caps[index], Math.Max(1, rule.Gain), time, until, out _, LossOrigin(rule, stacks[key], time, origins));
+            foreach (var (originKey, origin) in origins) { lossOrigins[originKey] = origin; }
         }
         finally { HoldEnemy(shot, time); }
         return true;
     }
 
-    // A stacks rule's gain on live stacks: emptied when a purging rule is full, else decayed, or refreshed and capped.
-    private static List<double> Gained(SimTriggerDefinition rule, List<double> values, long cap, long gain, double until, out bool purged)
+    // Where a losing rule's ticks run from at a gain on these stacks: the fight's start, or (ADR 0052) the gain that raised them from 0,
+    // this one if none is live, which later gains keep. A new origin goes in the event's staged updates, committed with its stacks.
+    private double LossOrigin(SimTriggerDefinition rule, List<double> values, double time, Dictionary<string, double> staged)
+    {
+        if (!rule.LossFromRise) { return 0; }
+        if (!values.Any(expiry => expiry > time)) { return staged[rule.Key] = time; }
+        // Nothing else gains a losing key's stacks, so live ones came from a rise this clock saw.
+        return staged.TryGetValue(rule.Key, out var origin) ? origin : lossOrigins[rule.Key];
+    }
+
+    // A stacks rule's gain on live stacks: emptied when a purging rule is full, else lost by the second (from the loss's origin), decayed,
+    // or refreshed and capped.
+    private static List<double> Gained(SimTriggerDefinition rule, List<double> values, long cap, long gain, double time, double until, out bool purged, double lossOrigin = 0)
     {
         purged = rule.Purge && values.Count >= cap;
         if (purged) { return []; }
         var gained = (int)Math.Min(cap, gain);
+        if (!rule.Loss.IsDefaultOrEmpty) { return Losing(rule, (int)Math.Min(cap, values.Count + gained), time, lossOrigin); }
         if (rule.Decay > 0)
         {
             var count = Math.Min((int)cap, values.Count + gained);
@@ -457,10 +584,111 @@ public sealed class TimedBuffState
         return values;
     }
 
+    // Shot times are sums of intervals, so a gap of a period, or a shot due right at one, can come out a hair off it. A firing rule's losses
+    // come this much after their ticks, so a shot at a tick reads the stacks, and keeps them, as it stops the loss.
+    private const double FiringSlack = 1e-9;
+
+    // Gap is how long after its latest shot the stretch goes on: the period, or the weapon's fire interval if that's longer.
+    private readonly record struct Stretch(double First, double Last, long Gains, double Gap);
+
+    /// <summary>
+    /// The weapon that just fired can't fire again for this long (ADR 0038): a firing rule's stretch goes on through it, and its loss waits
+    /// for it, where it's longer than the rule's period (a weapon under 60 RPM). A shot that moved no firing rule changes nothing.
+    /// </summary>
+    public void KeepFiring(double time, double interval)
+    {
+        if (firing is null) { return; }
+        if (!double.IsFinite(interval) || interval < 0) { throw new ArgumentOutOfRangeException(nameof(interval)); }
+        CheckTime(time);
+        for (var index = 0; index < rules.Length; index++)
+        {
+            var rule = rules[index];
+            if (rule.FiringEvery == 0 || firing[index].Last != time || interval <= rule.FiringEvery) { continue; }
+            firing[index] = firing[index] with { Gap = interval };
+            // The shot's event measured the key up to now, and its stacks are all live.
+            if (interval > rule.LossEvery) { stacks[rule.Key] = Losing(rule, stacks[rule.Key].Count, time, time + interval - rule.LossEvery); }
+        }
+    }
+
+    // Each of a losing rule's stacks (ADR 0038) goes at one of the loss's ticks, whole multiples of its period from the origin (the fight's
+    // start, or a firing rule's last shot), unless a gain comes first, which lays them all out again. The amount a tick takes is read from
+    // the count it finds.
+    private static List<double> Losing(SimTriggerDefinition rule, int count, double time, double origin)
+    {
+        var tick = Math.Floor((time - origin) / rule.LossEvery);
+        if (!(origin + (tick + count + 1) * rule.LossEvery > origin + (tick + count) * rule.LossEvery)) { throw new SimulationException("trigger-time-invalid", "A stack loss cannot advance time"); }
+        while (tick < 1 || origin + tick * rule.LossEvery <= time) { tick++; }
+        var late = rule.FiringEvery > 0 ? FiringSlack : 0;
+        var values = new List<double>(count);
+        for (; values.Count < count; tick++)
+        {
+            var left = count - values.Count;
+            var amount = rule.Loss.Last(row => row.Above < left).Amount;
+            values.AddRange(Enumerable.Repeat(origin + tick * rule.LossEvery + late, (int)Math.Min(amount, left)));
+        }
+        return values;
+    }
+
+    /// <summary>Whether a key of a buff held on each enemy is on for <paramref name="marks"/>' enemy at this time (ADR 0042); a read.</summary>
+    public bool HoldsOn(EnemyMarks marks, string key, double time)
+    {
+        ArgumentNullException.ThrowIfNull(marks);
+        return onEnemy.Any(index => rules[index].Key == key && rules[index].Kind == "buff" &&
+            (ReferenceEquals(marks, held) ? starts[index] <= time && time < deadlines[index] : marks.Deadlines.GetValueOrDefault(index) > time));
+    }
+
+    /// <summary>Whether a key of a buff held on each enemy is on at this time for the enemy held now (ADR 0046); a read.</summary>
+    public bool HoldsOnHeld(string key, double time) => HoldsOn(held, key, time);
+
+    /// <summary>
+    /// How much of [<paramref name="from"/>, <paramref name="to"/>) a key of a buff held on each enemy is on for the enemy held now, from its current run
+    /// (ADR 0046: a skill's burn rate taking the debuff over part of a stretch). A read.
+    /// </summary>
+    public double OnSpan(string key, double from, double to)
+    {
+        var span = 0d;
+        foreach (var index in onEnemy)
+        {
+            if (rules[index].Key != key || rules[index].Kind != "buff") { continue; }
+            // A window opening later than the run's gain (a lockout's end) starts there.
+            span = Math.Max(span, Math.Min(to, deadlines[index]) - Math.Max(from, Math.Max(onSince[index], starts[index])));
+        }
+        return Math.Max(0, span);
+    }
+
+    /// <summary>Whether any rule is held on each enemy, so another enemy's state can differ from the one being shot.</summary>
+    public bool HoldsEnemies => !onEnemy.IsEmpty;
+
+    /// <summary>
+    /// ADR 0041: the keys of rules held on each enemy as they stand on <paramref name="marks"/>' enemy at this time (null: an enemy nothing has
+    /// marked), over <paramref name="context"/>, the state of the enemy being shot. A key another rule holds for the player stays on. A read.
+    /// </summary>
+    public ImmutableDictionary<string, string> OnEnemy(ImmutableDictionary<string, string> context, EnemyMarks? marks, double time)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (ReferenceEquals(marks, held)) { return context; }
+        var result = context.ToBuilder();
+        foreach (var key in onEnemy.Select(index => rules[index].Key).Distinct(StringComparer.Ordinal))
+        {
+            if (HiddenKeys.Contains(key)) { result.Remove(key); continue; }
+            if (stacks.ContainsKey(key))
+            {
+                result[key] = (marks?.Stacks.GetValueOrDefault(key) ?? []).Count(expiry => time < expiry).ToString(CultureInfo.InvariantCulture);
+                continue;
+            }
+            var owners = booleanOwners[key];
+            var on = owners.Any(index => onEnemy.Contains(index) ? marks?.Deadlines.GetValueOrDefault(index) > time : On(index, time));
+            if (on) { result[key] = "true"; } else { result.Remove(key); }
+        }
+        return result.ToImmutable();
+    }
+
     /// <summary>The enemy whose marks these rules now read and write. Uptime is settled here, so it counts the enemy being shot.</summary>
     public void HoldEnemy(EnemyMarks marks, double time)
     {
         ArgumentNullException.ThrowIfNull(marks);
+        // The enemy held already: its stored marks are stale until it's let go, so reading them back would undo what it gained or lost since.
+        if (ReferenceEquals(marks, held)) { return; }
         var at = Math.Max(time, clock);
         foreach (var index in onEnemy)
         {
@@ -487,6 +715,8 @@ public sealed class TimedBuffState
             }
             held.Deadlines[index] = deadlines[index];
             deadlines[index] = deadline;
+            held.Since[index] = onSince[index];
+            onSince[index] = marks.Since.GetValueOrDefault(index);
         }
         held = marks;
     }
@@ -539,6 +769,49 @@ public sealed class TimedBuffState
     /// </summary>
     public Func<string, double, bool>? PlayerStatusOn { get; set; }
 
+    /// <summary>
+    /// A key something outside these rules holds on for the enemy being shot (a zone mark's, ADR 0036), or null for none: a gate reads it
+    /// on beside the rules' own (ADR 0038). The simulator sets it as the fight starts.
+    /// </summary>
+    public Func<double, string?>? MarkedKey { get; set; }
+
+    /// <summary>The value a cycle's key shows at a time (ADR 0041), or null when no cycle drives it; the simulator sets it as the fight starts.</summary>
+    public Func<string, double, string?>? CycleValue { get; set; }
+
+    /// <summary>Whether another slot's skill, or the shield, has a running cooldown at this time (ADR 0044), for whileOtherSkillCooling; unset, none has.</summary>
+    public Func<double, bool>? OtherSkillCooling { get; set; }
+    /// <summary>
+    /// How many of these skills' damage reached the enemy held now at or after a time (ADR 0052: Camaraderie's contributors); unset, none.
+    /// </summary>
+    public Func<ImmutableArray<string>, double, int>? SkillsReached { get; set; }
+
+    /// <summary>
+    /// Keys a status's factor reads on each enemy (ADR 0046: takenFactor): they stay off in <see cref="Context"/>, <see cref="Gates"/> and
+    /// <see cref="OnEnemy"/>, so the player's state, and the ticks and skill rates read from it, never take them; <see cref="HoldsOn"/> and
+    /// <see cref="OnSpan"/> read them. The simulator sets them as the fight starts.
+    /// </summary>
+    public IReadOnlySet<string> HiddenKeys { get; set; } = ImmutableHashSet<string>.Empty;
+
+    /// <summary>
+    /// The statuses the player's bullet or second newly put on the enemy shot, for the status_applied the simulator fires for them (ADR 0046:
+    /// whileNewlyOn); null for any other status_applied, which such a rule doesn't hear.
+    /// </summary>
+    public IReadOnlyList<string>? NewlyOnStatuses { get; set; }
+    /// <summary>
+    /// The statuses a status_applied event newly put on the enemy shot, from any source (ADR 0055): the bullet's or second's, a roll's, a skill's
+    /// control status or its own status. Rules with whileAnyNewlyOn hear only events that set it.
+    /// </summary>
+    public IReadOnlyList<string>? AppliedStatuses { get; set; }
+
+    /// <summary>Whether an applyNow rule of this talent holds its flag at this time (ADR 0046: blockedBy); unset, none does.</summary>
+    public Func<string, double, bool>? RollBlocked { get; set; }
+
+    /// <summary>How long a status has left to run on the enemy shot at this time, or null when it isn't on (ADR 0046: durationFromStatus).</summary>
+    public Func<string, double, double?>? StatusLeft { get; set; }
+
+    // ADR 0046: one plus each durationFromStatus rule's durationBonusStat at the fight's start; NaN without the build's stats.
+    private readonly double[] statusLengthFactors;
+
     // A rule's status on the player: the one it names, or with "any" one not in its exceptions (R122).
     private bool PlayerStatusCounts(SimTriggerDefinition rule, double time) => PlayerStatusOn is { } on &&
         (rule.WhilePlayerStatus != "any" || rule.AnyStatusExcept.IsDefaultOrEmpty ? on(rule.WhilePlayerStatus, time) :
@@ -570,9 +843,13 @@ public sealed class TimedBuffState
         var gates = gated ? Gates(time) : null;
         // Stage all per-rule changes so failed expiry validation cannot commit counts or clears.
         var nextDeadlines = (double[])deadlines.Clone();
+        // ADR 0042: the limited buffs this event gains on the enemy held, and whether each was on for it just before (a renewal).
+        List<(int Index, bool Renewal)>? limitedGains = null;
         var nextStarts = unlockGains.Length == 0 ? starts : (double[])starts.Clone();
+        double[]? nextSince = null;
         var nextLast = (double[])lastTriggered.Clone();
         var nextSpent = (double[]?)spentForcing?.Clone();
+        var nextFiring = (Stretch[]?)firing?.Clone();
         var nextLocked = (double[])lockedUntil.Clone();
         var bankUpdates = new Dictionary<string, long>(StringComparer.Ordinal);
         var granted = new List<TriggerGrant>();
@@ -584,10 +861,13 @@ public sealed class TimedBuffState
         // Staged like the rest, so a failed event leaves the cooldowns as they were; a rule fires at most once an event.
         List<((int Rule, string Type) Key, double At)>? typeUpdates = null;
         var stackUpdates = new Dictionary<string, List<double>>(StringComparer.Ordinal);
+        var originUpdates = new Dictionary<string, double>(StringComparer.Ordinal);
         for (var index = 0; index < rules.Length; index++)
         {
             var rule = rules[index];
             if (eventOwners is not null && !eventOwners.Contains(rule.Talent)) { continue; }
+            // A skill slot's copy of a rule for the skill used (ADR 0045) hears only its own slot's use, which names it.
+            if (rule.ForSkillUsed && eventOwners?.Contains(rule.Talent) != true) { continue; }
             // Not yet active (Efficient's activation delay): no event gains, counts, clears or cancels it.
             if (time < rule.ActiveAfter) { continue; }
             // A weapon event from a weapon without one of the rule's tags, or with no weapon behind it (a skill or status kill),
@@ -602,6 +882,8 @@ public sealed class TimedBuffState
             {
                 // The cooldown starts as the bonus goes, only if one was up to spend.
                 if (rule.CooldownFromEnd && rule.ConsumeOn == eventName && time < nextDeadlines[index]) { nextLast[index] = time; }
+                // A reset that ends a buff spending stacks takes them with it (ADR 0040).
+                if (rule.SpendsStacks.Length > 0 && time < deadlines[index] && stacks.ContainsKey(rule.SpendsStacks)) { stackUpdates[rule.SpendsStacks] = []; }
                 nextDeadlines[index] = 0;
                 Array.Clear(nextAlso[index]);
                 if (rule.Kind == "stacks")
@@ -649,10 +931,21 @@ public sealed class TimedBuffState
             }
             // A ready rule cannot retrigger or request side effects during its cooldown, nor a bonus waiting to be spent.
             if ((rule.Kind == "ready" || rule.CooldownFromEnd) && time < nextDeadlines[index]) { continue; }
+            // Nor a buff that isn't renewed while on (ADR 0041).
+            if (rule.NoRenew && nextStarts[index] <= time && time < nextDeadlines[index]) { continue; }
+            // ADR 0052: at a blocking limit an enemy not holding the buff gains nothing while that many others hold it.
+            if (rule.LimitBlocks && limits[index] != int.MaxValue && !(nextStarts[index] <= time && time < nextDeadlines[index]) &&
+                holders.TryGetValue(index, out var holding) && holding.Count(marks => !ReferenceEquals(marks, this.held) && marks.Deadlines.GetValueOrDefault(index) > time) >= limits[index])
+            { continue; }
             // The forced shot that spent it can't arm it again: a forced headshot kill ends disarmed (R135).
             if (nextSpent is not null && nextSpent[index] == time) { continue; }
+            // Stacks being spent gain nothing while the buff spending them is on, and it starts only from off and with some (ADR 0040).
+            if (rule.Kind == "stacks" && spenders.TryGetValue(rule.Key, out var spender) && time < deadlines[spender]) { continue; }
+            if (rule.SpendsStacks.Length > 0 && (time < deadlines[index] || !stacks.GetValueOrDefault(rule.SpendsStacks, []).Any(expiry => expiry > time))) { continue; }
             // An enemy out of the rule's range gains it nothing (Close & Personal); a range of 0 is none.
             if (rule.Within > 0 && distance > rule.Within) { continue; }
+            // Nor one no farther than a rule's beyond, or of unknown distance (ADR 0059).
+            if (rule.Beyond > 0 && !(distance > rule.Beyond)) { continue; }
             var gain = rule.On == eventName ? Math.Max(1, rule.Gain) : 0;
             var alternate = -1;
             if (rule.On != eventName)
@@ -678,17 +971,34 @@ public sealed class TimedBuffState
                 !(rule.WhileStatus != "any" ? activeStatuses.Contains(rule.WhileStatus) :
                     rule.AnyStatusExcept.IsDefaultOrEmpty ? activeStatuses.Count > 0 : activeStatuses.Any(status => !rule.AnyStatusExcept.Contains(status))))) { continue; }
             if (rule.WhilePlayerStatus.Length > 0 && !PlayerStatusCounts(rule, time)) { continue; }
+            // ADR 0046: only the player's own status_applied for statuses newly on, with this one among them, while no roll's flag is up.
+            if (rule.WhileNewlyOn.Length > 0 && (rule.On != eventName || NewlyOnStatuses?.Contains(rule.WhileNewlyOn) != true ||
+                rule.BlockedBy.Length > 0 && RollBlocked?.Invoke(rule.BlockedBy, time) == true)) { continue; }
+            // ADR 0055: any of the rule's statuses among those this application newly put on, whatever its source.
+            if (!rule.WhileAnyNewlyOn.IsDefaultOrEmpty && (rule.On != eventName || AppliedStatuses?.Any(rule.WhileAnyNewlyOn.Contains) != true)) { continue; }
             // Either gate opens a rule that has both (Clutch: low armor, or the post-kill flag); a closed rule neither counts nor fires.
-            if ((rule.WhileKey.Length > 0 || rule.WhileArmorBelow > 0) &&
+            // A cycle's value (ADR 0041) is read at the event; with no cycle driving the key, the gate is shut.
+            if (rule.WhileValue.Length > 0) { if (CycleValue?.Invoke(rule.WhileKey, time) != rule.WhileValue) { continue; } }
+            else if ((rule.WhileKey.Length > 0 || rule.WhileArmorBelow > 0) &&
                 !(rule.WhileKey.Length > 0 && gates!.Open(rule.WhileKey, rule.WhileFull) || rule.WhileArmorBelow > 0 && (armorShare ?? 1) < rule.WhileArmorBelow))
             { continue; }
             if (rule.WhileStatAtLeast is { } statGate && !(stats?.GetValueOrDefault(statGate.Stat) >= statGate.Value)) { continue; }
+            if (rule.WhileStatBelow is { } belowGate && !(stats?.GetValueOrDefault(belowGate.Stat) < belowGate.Value)) { continue; }
+            // ADR 0044: another skill must be cooling at the use; without the fight's skills to ask, none is.
+            if (rule.WhileOtherSkillCooling && OtherSkillCooling?.Invoke(time) != true) { continue; }
             // A chance is drawn only for an event that passes the gates; a failed draw neither counts nor fires.
             if (rule.Chance < 1 && (Roll ?? throw new SimulationException("trigger-chance-unsupported", "A rule with a chance needs the fight's chance stream"))() >= rule.Chance) { continue; }
             if (alternate >= 0 && rule.Also[alternate].Count > 0)
             {
                 if (++nextAlso[index][alternate] < rule.Also[alternate].Count) { continue; }
                 nextAlso[index][alternate] = 0;
+            }
+            // ADR 0052: a marked death gains one more for each listed skill whose damage reached the enemy since its mark's run began. The
+            // validator lets only one buff held on each enemy hold the key; a mark that isn't on adds nothing.
+            if (!rule.GainPerSkill.IsDefaultOrEmpty && rule.On == eventName)
+            {
+                var mark = onEnemy.FirstOrDefault(entry => rules[entry].Key == rule.WhileKey && rules[entry].Kind == "buff", -1);
+                if (mark >= 0 && On(mark, time) && SkillsReached is { } reached) { gain += reached(rule.GainPerSkill, onSince[mark]); }
             }
             if (rule.Count > 0)
             {
@@ -698,22 +1008,41 @@ public sealed class TimedBuffState
                 if (++nextCounted[index] < rule.Count) { continue; }
             }
             nextCounted[index] = 0;
-            var until = rule.Duration == 0 ? double.PositiveInfinity : time + rule.Duration;
-            if (rule.Duration > 0 && (!double.IsFinite(until) || until <= time))
+            var until = rule.DurationFromStatus ? time + StatusLength(index, time) : rule.Duration == 0 ? double.PositiveInfinity : time + rule.Duration;
+            if ((rule.Duration > 0 || rule.DurationFromStatus) && (!double.IsFinite(until) || until <= time))
             { throw new SimulationException("trigger-time-invalid", "Trigger expiry cannot advance time"); }
             nextLast[index] = time;
             if (rule.EveryPerType) { (typeUpdates ??= []).Add(((index, type!), time)); }
+            // A rounds rule's firing is a grant the fight applies to the weapon in hand (ADR 0043); it holds no state here.
+            if (rule.Kind == "rounds") { granted.Add(new("rounds", 1, 0, time) { Key = rule.Key, MaxMagazines = rule.MaxMagazines }); continue; }
             refill |= rule.Refill;
             refillBoth |= rule.Refill && rule.RefillBoth;
             // A buff or ready rule's grant comes with each firing (a ready rule on cooldown never gets here).
-            if (rule.Grant.Length > 0) { granted.Add(new(rule.Grant, rule.GrantAmount, rule.GrantDuration, time, rule.GrantHoldDelay)); }
+            if (rule.Grant.Length > 0) { granted.Add(new(rule.Grant, rule.GrantAmount, rule.GrantDuration, time, rule.GrantHoldDelay) { Skill = rule.GrantSkill, Talent = rule.Talent }); }
             if (rule.Kind != "stacks")
             {
+                // A run from off starts here (ADR 0046); a renewal keeps its start.
+                if (!(nextStarts[index] <= time && time < nextDeadlines[index])) { (nextSince ??= (double[])onSince.Clone())[index] = time; }
+                if (limits[index] != int.MaxValue) { (limitedGains ??= []).Add((index, nextStarts[index] <= time && time < nextDeadlines[index])); }
                 nextDeadlines[index] = until;
+                // The stacks it spends stay for its time, and go with it.
+                if (rule.SpendsStacks.Length > 0) { stackUpdates[rule.SpendsStacks] = [.. stacks[rule.SpendsStacks].Where(expiry => expiry > time).Select(_ => until)]; }
                 if (rule.GainAtLockoutEnd) { nextStarts[index] = double.NegativeInfinity; }
                 continue;
             }
-            stackUpdates[rule.Key] = Gained(rule, [.. stackUpdates.GetValueOrDefault(rule.Key, stacks[rule.Key]).Where(expiry => expiry > time)], caps[index], gain, until, out var purged);
+            var held = stackUpdates.GetValueOrDefault(rule.Key, stacks[rule.Key]);
+            if (rule.FiringEvery > 0)
+            {
+                // A stretch of firing gains by its time.
+                var stretch = nextFiring![index];
+                var continues = time - stretch.Last <= stretch.Gap + FiringSlack;
+                var due = continues ? (long)Math.Floor((time - stretch.First + FiringSlack) / rule.FiringEvery) + 1 : 1;
+                var live = held.Count(expiry => expiry > time);
+                nextFiring[index] = continues ? new(stretch.First, time, due, rule.FiringEvery) : new(time, time, 1, rule.FiringEvery);
+                stackUpdates[rule.Key] = Losing(rule, (int)Math.Min(caps[index], live + gain * (continues ? due - stretch.Gains : 1)), time, time);
+                continue;
+            }
+            stackUpdates[rule.Key] = Gained(rule, [.. held.Where(expiry => expiry > time)], caps[index], gain, time, until, out var purged, LossOrigin(rule, held, time, originUpdates));
             if (purged) { Array.Clear(nextAlso[index]); }
         }
         // Pool caps apply after all gains from this event, using only live stacks.
@@ -748,8 +1077,10 @@ public sealed class TimedBuffState
         Advance(time);
         nextDeadlines.CopyTo(deadlines, 0);
         if (!ReferenceEquals(nextStarts, starts)) { nextStarts.CopyTo(starts, 0); }
+        nextSince?.CopyTo(onSince, 0);
         nextLast.CopyTo(lastTriggered, 0);
         nextSpent?.CopyTo(spentForcing!, 0);
+        nextFiring?.CopyTo(firing!, 0);
         nextLocked.CopyTo(lockedUntil, 0);
         foreach (var (key, value) in bankUpdates) { banks[key] = value; }
         grants.AddRange(granted);
@@ -757,9 +1088,64 @@ public sealed class TimedBuffState
         nextLastCounted.CopyTo(lastCounted, 0);
         for (var index = 0; index < nextAlso.Length; index++) { nextAlso[index].CopyTo(alsoCounted[index], 0); }
         foreach (var (key, values) in stackUpdates) { stacks[key] = values; }
+        foreach (var (key, origin) in originUpdates) { lossOrigins[key] = origin; }
         RefillsBoth = refillBoth;
         foreach (var (key, at) in typeUpdates ?? []) { lastByType[key] = at; }
+        // ADR 0042: a limited buff gained on an enemy not holding it takes it off the one that gained it first when the cap is reached (R181). A
+        // renewal keeps its place; a gain after the enemy's own ran out, or after another took it off, is a new one.
+        foreach (var (index, renewal) in limitedGains ?? [])
+        {
+            if (!holders.TryGetValue(index, out var list)) { holders[index] = list = []; }
+            list.RemoveAll(marks => !ReferenceEquals(marks, held) && !(marks.Deadlines.GetValueOrDefault(index) > time));
+            var at = list.FindIndex(marks => ReferenceEquals(marks, held));
+            if (at >= 0 && renewal) { continue; }
+            if (at >= 0) { list.RemoveAt(at); }
+            while (list.Count >= limits[index])
+            {
+                list[0].Deadlines[index] = 0;
+                list.RemoveAt(0);
+            }
+            list.Add(held);
+        }
         return refill;
+    }
+
+    // A skill slot's copy of a rule for the skill used is keyed "key@slot" (ADR 0045); its key in a skill's read is the part before.
+    private static string SkillBase(string key) => key.IndexOf('@', StringComparison.Ordinal) is var at and >= 0 ? key[..at] : key;
+
+    /// <summary>
+    /// A skill slot's read (ADR 0045): the state with each bonus for the skill used that this slot holds now on, as its plain key. A read.
+    /// </summary>
+    public ImmutableDictionary<string, string> SkillContext(ImmutableDictionary<string, string> state, string skillSlot, double time)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        foreach (var (key, owners) in booleanOwners)
+        {
+            if (!rules[owners[0]].ForSkillUsed || !key.EndsWith("@" + skillSlot, StringComparison.Ordinal)) { continue; }
+            if (owners.Any(index => On(index, time))) { state = state.SetItem(SkillBase(key), "true"); }
+        }
+        return state;
+    }
+
+    /// <summary>When a key's buff now on ends, or null when it's off. A read.</summary>
+    public double? EndOf(string key, double time) =>
+        booleanOwners.TryGetValue(key, out var owners) && owners.Any(index => On(index, time)) ? owners.Max(index => deadlines[index]) : null;
+
+    /// <summary>The rounds keys (ADR 0043), which the fight turns on and off.</summary>
+    public IEnumerable<string> RoundsKeys => roundsSince.Keys;
+
+    /// <summary>
+    /// Whether the weapon in hand has rounds of this key from now (ADR 0043): its key is on while it does, in <see cref="Context"/>,
+    /// <see cref="Gates"/> and <see cref="Measure"/>. A read's clock: it doesn't move the event clock.
+    /// </summary>
+    public void SetRounds(string key, bool on, double time)
+    {
+        CheckTime(time);
+        if (!roundsSince.TryGetValue(key, out var since)) { throw new ArgumentException("Unknown rounds key", nameof(key)); }
+        if (on == !double.IsNaN(since)) { return; }
+        if (on) { roundsSince[key] = time; return; }
+        activeSeconds[key] = activeSeconds.GetValueOrDefault(key) + Math.Max(0, time - since);
+        roundsSince[key] = double.NaN;
     }
 
     /// <summary>Grants from stacks cleared since the last call, in event order; the caller applies them to the player or shield.</summary>
@@ -783,12 +1169,30 @@ public sealed class TimedBuffState
         var result = assumptions.ToBuilder();
         foreach (var (key, owners) in booleanOwners)
         {
+            // A bonus for the skill used (ADR 0045) is off in the player's state, the user's setting too; only its slot's skill read has it.
+            if (rules[owners[0]].ForSkillUsed)
+            {
+                result.Remove(key);
+                result.Remove(SkillBase(key));
+                continue;
+            }
+            // A status's factor reads it on each enemy (ADR 0046), never the player's state.
+            if (HiddenKeys.Contains(key))
+            {
+                result.Remove(key);
+                continue;
+            }
             if (owners.Any(index => On(index, time))) { result[key] = "true"; }
             else { result.Remove(key); }
         }
         foreach (var (key, values) in stacks)
         { result[key] = values.Count(expiry => time < expiry).ToString(CultureInfo.InvariantCulture); }
         foreach (var (key, value) in banks) { result[key] = value.ToString(CultureInfo.InvariantCulture); }
+        foreach (var (key, since) in roundsSince)
+        {
+            if (double.IsNaN(since)) { result.Remove(key); }
+            else { result[key] = "true"; }
+        }
         return result.ToImmutable();
     }
 
@@ -798,6 +1202,30 @@ public sealed class TimedBuffState
         if (rule.Grant is "" or "armor_kit_refund" || rule.GrantAmount != 0 || !stats.TryGetValue(rule.GrantAmountStat, out var amount) || !double.IsFinite(amount) || amount <= 0 || amount > most)
         { throw new SimulationException("trigger-unsupported", $"grantAmountStat {rule.GrantAmountStat} needs a rule without a grantAmount and a value above 0 up to {most}"); }
         return amount;
+    }
+
+    // ADR 0046: a durationFromStatus rule lasts its status's run on the enemy shot, times one plus its bonus.
+    private double StatusLength(int index, double time)
+    {
+        var rule = rules[index];
+        var left = StatusLeft?.Invoke(rule.WhileNewlyOn, time) ??
+            throw new SimulationException("trigger-time-invalid", $"durationFromStatus needs {rule.WhileNewlyOn} running on the enemy");
+        if (double.IsNaN(statusLengthFactors[index])) { throw new SimulationException("trigger-unsupported", $"durationBonusStat {rule.DurationBonusStat} needs the build's stats"); }
+        return left * statusLengthFactors[index];
+    }
+
+    private static double StatusLengthFactor(SimTriggerDefinition rule, IReadOnlyDictionary<string, double> stats)
+    {
+        if (!stats.TryGetValue(rule.DurationBonusStat, out var bonus) || !double.IsFinite(bonus) || bonus < 0 || bonus > 10)
+        { throw new SimulationException("trigger-unsupported", $"durationBonusStat {rule.DurationBonusStat} needs a value from 0 to 10"); }
+        return 1 + bonus;
+    }
+
+    private static double StatEvery(SimTriggerDefinition rule, IReadOnlyDictionary<string, double> stats)
+    {
+        if (rule.Every != 0 || !stats.TryGetValue(rule.EveryStat, out var every) || !double.IsFinite(every) || every <= 0 || every > 600)
+        { throw new SimulationException("trigger-unsupported", $"everyStat {rule.EveryStat} needs a rule without an every and a value above 0 up to 600"); }
+        return every;
     }
 
     private static double StatDuration(SimTriggerDefinition rule, IReadOnlyDictionary<string, double> durations)
@@ -815,7 +1243,7 @@ public sealed class TimedBuffState
         var active = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
         var full = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
         foreach (var (key, owners) in booleanOwners)
-        { if (owners.Any(index => On(index, time))) { active.Add(key); } }
+        { if (!rules[owners[0]].ForSkillUsed && !HiddenKeys.Contains(key) && owners.Any(index => On(index, time))) { active.Add(key); } }
         for (var index = 0; index < rules.Length; index++)
         {
             if (rules[index].Kind != "stacks") { continue; }
@@ -823,6 +1251,8 @@ public sealed class TimedBuffState
             if (live > 0) { active.Add(rules[index].Key); }
             if (live >= caps[index]) { full.Add(rules[index].Key); }
         }
+        if (MarkedKey?.Invoke(time) is { Length: > 0 } marked) { active.Add(marked); }
+        foreach (var (key, since) in roundsSince) { if (!double.IsNaN(since)) { active.Add(key); } }
         return new(active.ToImmutable(), full.ToImmutable());
     }
 
@@ -843,7 +1273,7 @@ public sealed class TimedBuffState
         foreach (var rule in rules)
         {
             if (!pack.Pack.Simulation.Triggers.Contains(rule) || !(rule.Kind != "stacks" ? TriggerInputs.IsTrueOnly(pack.Pack.Selectors.FirstOrDefault(selector => selector.ID == rule.Key))
-                : pack.Pack.NumericContextInputs.Any(input => input.ID == rule.Key && input.Min == 0 && input.Step == 1 && input.Max >= rule.Max)))
+                : pack.Pack.NumericContextInputs.Any(input => input.ID == rule.Key && input.Min == 0 && input.Step == 1 && input.Max >= rule.HighestMax)))
             { throw new SimulationException("trigger-pack-mismatch", "Rules and driven boolean/numeric inputs must belong to the resolved pack"); }
             // A bank holds the rule's live stacks at the cap, which can be up to the rule's own max.
             if (rule.Bank.Length > 0 && !pack.Pack.NumericContextInputs.Any(input => input.ID == rule.Bank && input.Min == 0 && input.Step == 1 && input.Max >= rule.Max))
@@ -864,6 +1294,8 @@ public sealed class TimedBuffState
             result[key] = new(activeSeconds.GetValueOrDefault(key) + StackActiveInterval(key, values, time),
                 stackSeconds.GetValueOrDefault(key) + StackInterval(key, values, time));
         }
+        foreach (var (key, since) in roundsSince)
+        { result[key] = new(activeSeconds.GetValueOrDefault(key) + (double.IsNaN(since) ? 0 : Math.Max(0, time - since)), null); }
         return result.ToImmutable();
     }
 

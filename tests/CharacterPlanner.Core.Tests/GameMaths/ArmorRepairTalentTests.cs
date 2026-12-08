@@ -77,7 +77,7 @@ public sealed class ArmorRepairTalentTests
             ("gear_talent_unbreakable", "", "armor_repair_on_depletion_percent", "unbreakable_ready", "true", .95),
             ("gear_talent_perfect_unbreakable", "Zero F's", "armor_repair_on_depletion_percent", "unbreakable_ready", "true", 1),
             ("gear_talent_entrench", "", "armor_repair_on_headshot_percent", "entrench_ready", "true", .2),
-            ("gear_talent_perfect_entrench", "Bober", "armor_repair_on_headshot_percent", "entrench_ready", "true", .2),
+            ("gear_talent_perfect_entrench", "Bober", "armor_repair_on_headshot_percent", "entrench_ready", "true", .3), // the source's 30% (R215, r216)
             ("gear_talent_clutch", "", "missing_armor_repair_on_crit_percent", "clutch_repair_state", "low_armor", .025),
             ("gear_talent_perfect_clutch", "Devil's Due", "missing_armor_repair_on_crit_percent", "clutch_repair_state", "low_armor", .025),
         })

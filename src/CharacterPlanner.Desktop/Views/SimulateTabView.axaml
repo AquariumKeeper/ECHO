@@ -37,7 +37,7 @@
         <TextBlock Grid.Row="10" Text="Peek time (s)" VerticalAlignment="Center" />
         <TextBox Grid.Row="10" Grid.Column="1" Name="PeekSecondsBox" Text="{Binding PeekSeconds}" PlaceholderText="none"
                  AutomationProperties.Name="Peek time (s)"
-                 ToolTip.Tip="A cover cycle: seconds peeking from cover to shoot in each cycle. Set this and the cover time, or neither" />
+                 ToolTip.Tip="A cover cycle: seconds peeking from cover to shoot in each cycle, or, with Leave cover to shoot, seconds in the open. Set this and the cover time, or neither" />
         <TextBlock Grid.Row="11" Text="Cover time (s)" VerticalAlignment="Center" />
         <TextBox Grid.Row="11" Grid.Column="1" Name="CoverSecondsBox" Text="{Binding CoverSeconds}" PlaceholderText="none"
                  AutomationProperties.Name="Cover time (s)"
@@ -45,7 +45,7 @@
         <TextBlock Grid.Row="12" Text="Hit chance while peeking (% of normal)" VerticalAlignment="Center" />
         <TextBox Grid.Row="12" Grid.Column="1" Name="PeekHitPercentBox" Text="{Binding PeekHitPercent}" PlaceholderText="none"
                  AutomationProperties.Name="Hit chance while peeking (% of normal)"
-                 ToolTip.Tip="The share of the normal enemy hit chance that lands while peeking. Needed with incoming fire, with no default: this is your assumption" />
+                 ToolTip.Tip="The share of the normal enemy hit chance that lands while peeking. Needed with incoming fire, with no default: this is your assumption. Not used when leaving cover to shoot" />
         <TextBlock Grid.Row="13" Text="Enemies at once" VerticalAlignment="Center" />
         <TextBox Grid.Row="13" Grid.Column="1" Name="EnemiesAtOnceBox" Text="{Binding EnemiesAtOnce}" PlaceholderText="one at a time"
                  AutomationProperties.Name="Enemies at once"
@@ -94,7 +94,8 @@
         <RadioButton Name="RandomFightsButton" GroupName="SimulateMode" Content="Random fights" IsChecked="{Binding RandomFights}" />
         <RadioButton Name="AverageFightButton" GroupName="SimulateMode" Content="Average fight" IsChecked="{Binding AverageFight}" />
       </StackPanel>
-      <CheckBox Name="IncomingBox" Content="{x:Static vm:SimulateViewModel.IncomingLabel}" IsChecked="{Binding Incoming}" />
+      <CheckBox Name="IncomingBox" Content="{x:Static vm:SimulateViewModel.IncomingLabel}" IsChecked="{Binding Incoming}"
+                ToolTip.Tip="Enemies fire back. With talent triggers, At full armor then follows your armor; without enemy fire your armor stays full, so At full armor is on for the whole fight" />
       <CheckBox Content="Drive talent triggers" IsChecked="{Binding DriveBuffs}" />
       <CheckBox Content="Include damaging skills" IsChecked="{Binding IncludeSkills}" />
       <ItemsControl Name="SkillUseRows" ItemsSource="{Binding SkillUses}" IsVisible="{Binding IncludeSkills}" Margin="24,0,0,0">
@@ -115,6 +116,8 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
       <CheckBox Content="Include frontal shield" IsChecked="{Binding IncludeShield}" />
+      <CheckBox Name="LeaveCoverBox" Content="Leave cover to shoot" IsChecked="{Binding LeaveCover}"
+                ToolTip.Tip="With a cover cycle: the peek time is spent in the open, shooting, where enemy fire lands at its normal chance and in-cover effects are off; the fight starts behind cover. Gear like Umbra Initiative builds stacks this way" />
       <CheckBox Name="EnemiesShrinkBox" Content="Enemies run out" IsChecked="{Binding EnemiesShrink}"
                 ToolTip.Tip="With Enemies at once: Targets to clear says how many enemies there are in all. The next joins until none are left, then fire falls with each kill" />
       <CheckBox Name="CaptureEventsBox" Content="Capture first-fight events" IsChecked="{Binding CaptureEvents}" />

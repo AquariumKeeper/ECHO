@@ -82,7 +82,7 @@ public sealed class SwapTalentTests
 
     /// <summary>
     /// G401: Finisher and Busy Little Bee buff the agent while their pistol is holstered, once their assumption is
-    /// set, and not while the pistol is out.
+    /// set; Finisher not while the pistol is out, and Busy Little Bee on both weapons (R221).
     /// </summary>
     [Fact]
     public void G401SwapTalentsApplyWhileHolstered()
@@ -102,8 +102,9 @@ public sealed class SwapTalentTests
         var rifle = Stats(bee, Division.Weapon("primary_weapon")).Of("weapon_damage_multiplier");
         var stacked = Stats(bee, Context(("weapon_slot", "primary_weapon"), ("busy_little_bee_stacks", "5"))).Of("weapon_damage_multiplier");
         CloseTo(stacked / rifle, 2, 1e-12);
+        // R221: the bonus reaches the Bee in hand too (R219: both weapons' bullets).
         var own = Stats(bee, Context(("weapon_slot", "sidearm"), ("busy_little_bee_stacks", "5"))).Of("weapon_damage_multiplier");
-        Assert.True(own == Stats(bee, Division.Weapon("sidearm")).Of("weapon_damage_multiplier"), "Busy Little Bee's stacks don't apply to itself");
+        CloseTo(own / Stats(bee, Division.Weapon("sidearm")).Of("weapon_damage_multiplier"), 2, 1e-12);
     }
 
     /// <summary>G46: Overclock and its perfect version add reload speed only while active, with provenance, and follow the talent's selection.</summary>
@@ -149,31 +150,31 @@ public sealed class SwapTalentTests
             {
                 var classBuild = b.WithEquipment("primary_weapon", WeaponWithTag(tag, "primary_weapon").ID);
                 var want = isMid ? mid : close;
-                CloseTo(Stats(classBuild, Division.Weapon("primary_weapon")).Of("weapon_damage_multiplier"), 1, 1e-12);
+                CloseTo(Stats(classBuild, Division.Weapon("primary_weapon")).Of("projectile_weapon_damage_multiplier"), 1, 1e-12);
                 foreach (var flag in new[] { "false", "invalid" })
                 {
-                    CloseTo(Stats(classBuild, Context(("weapon_slot", "primary_weapon"), ("versatile_active", flag))).Of("weapon_damage_multiplier"), 1, 1e-12);
+                    CloseTo(Stats(classBuild, Context(("weapon_slot", "primary_weapon"), ("versatile_active", flag))).Of("projectile_weapon_damage_multiplier"), 1, 1e-12);
                 }
                 var active = Resolve(classBuild, Context(("weapon_slot", "primary_weapon"), ("versatile_active", "true")));
                 var inactive = Stats(classBuild, Division.Weapon("primary_weapon"));
-                CloseTo(active.Calculation.Stats.Of("weapon_damage_multiplier"), 1 + want, 1e-12);
-                HasContribution(active, "weapon_damage_multiplier", id, want);
+                CloseTo(active.Calculation.Stats.Of("projectile_weapon_damage_multiplier"), 1 + want, 1e-12);
+                HasContribution(active, "projectile_weapon_damage_multiplier", id, want);
                 Assert.True(Math.Abs(active.Calculation.Stats.Of("equipped_weapon_damage") - (inactive.Of("equipped_weapon_damage") * (1 + want))) <= 1e-8,
                     $"{id} preview did not include selected class bonus for {tag}: got {active.Calculation.Stats.Of("equipped_weapon_damage")} want {inactive.Of("equipped_weapon_damage") * (1 + want)}");
                 var cleared = ClearTalent(classBuild, "backpack", id);
-                CloseTo(Stats(cleared, Context(("weapon_slot", "primary_weapon"), ("versatile_active", "true"))).Of("weapon_damage_multiplier"), 1, 1e-12);
+                CloseTo(Stats(cleared, Context(("weapon_slot", "primary_weapon"), ("versatile_active", "true"))).Of("projectile_weapon_damage_multiplier"), 1, 1e-12);
                 var reselected = SelectTalent(cleared, "backpack", id);
-                CloseTo(Stats(reselected, Context(("weapon_slot", "primary_weapon"), ("versatile_active", "true"))).Of("weapon_damage_multiplier"), 1 + want, 1e-12);
+                CloseTo(Stats(reselected, Context(("weapon_slot", "primary_weapon"), ("versatile_active", "true"))).Of("projectile_weapon_damage_multiplier"), 1 + want, 1e-12);
             }
 
             var pistolBuild = b.WithEquipment("sidearm", WeaponWithTag("weapon_type_pistol", "sidearm").ID);
-            CloseTo(Stats(pistolBuild, Context(("weapon_slot", "sidearm"), ("versatile_active", "true"))).Of("weapon_damage_multiplier"), 1, 1e-12);
-            CloseTo(Stats(b, Context(("versatile_active", "true"))).Of("weapon_damage_multiplier"), 1, 1e-12);
+            CloseTo(Stats(pistolBuild, Context(("weapon_slot", "sidearm"), ("versatile_active", "true"))).Of("projectile_weapon_damage_multiplier"), 1, 1e-12);
+            CloseTo(Stats(b, Context(("versatile_active", "true"))).Of("projectile_weapon_damage_multiplier"), 1, 1e-12);
 
             var mixed = b.WithEquipment("primary_weapon", WeaponWithTag("weapon_type_assault_rifle", "primary_weapon").ID)
                 .WithEquipment("secondary_weapon", WeaponWithTag("weapon_type_shotgun", "secondary_weapon").ID);
-            CloseTo(Stats(mixed, Context(("weapon_slot", "primary_weapon"), ("versatile_active", "true"))).Of("weapon_damage_multiplier"), 1 + mid, 1e-12);
-            CloseTo(Stats(mixed, Context(("weapon_slot", "secondary_weapon"), ("versatile_active", "true"))).Of("weapon_damage_multiplier"), 1 + close, 1e-12);
+            CloseTo(Stats(mixed, Context(("weapon_slot", "primary_weapon"), ("versatile_active", "true"))).Of("projectile_weapon_damage_multiplier"), 1 + mid, 1e-12);
+            CloseTo(Stats(mixed, Context(("weapon_slot", "secondary_weapon"), ("versatile_active", "true"))).Of("projectile_weapon_damage_multiplier"), 1 + close, 1e-12);
         }
     }
 
@@ -245,12 +246,12 @@ public sealed class SwapTalentTests
     {
         var b = GearBuild("gear_talent_perfect_versatile");
         var active = Stats(b, Context(("weapon_slot", "primary_weapon"), ("versatile_active", "true")));
-        CloseTo(active.Of("weapon_damage_multiplier"), 1.2, 1e-12);
+        CloseTo(active.Of("projectile_weapon_damage_multiplier"), 1.2, 1e-12);
         var decoded = ShareCode.Decode(ShareCode.Encode(b));
         var serialized = Encoding.UTF8.GetString(BuildDocument.Encode(decoded));
         Assert.True(!serialized.Contains("versatile_active", StringComparison.Ordinal) && !serialized.Contains("overclock_active", StringComparison.Ordinal)
             && !serialized.Contains("back_and_forth_swap_to_active", StringComparison.Ordinal), $"combat assumptions leaked into decoded build: {serialized}");
-        CloseTo(Stats(decoded, Division.Weapon("primary_weapon")).Of("weapon_damage_multiplier"), 1, 1e-12);
+        CloseTo(Stats(decoded, Division.Weapon("primary_weapon")).Of("projectile_weapon_damage_multiplier"), 1, 1e-12);
         Assert.True(active.Of("equipped_weapon_damage") > 0, "active build has no weapon preview");
     }
 }

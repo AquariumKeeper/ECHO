@@ -176,6 +176,7 @@ internal static partial class CliApp
                         options = options with { TargetDistances = [.. value.EnumerateArray().Select(entry => Number(entry, name, 0, DummyFightOptions.MaximumDistance))] };
                         break;
                     case "peekSeconds": options = options with { PeekSeconds = Number(value, name, DummyFightOptions.MinimumCoverPhase, DummyFightOptions.MaximumCoverPhase) }; break;
+                    case "openSeconds": options = options with { OpenSeconds = Number(value, name, DummyFightOptions.MinimumCoverPhase, DummyFightOptions.MaximumCoverPhase) }; break;
                     case "coverSeconds": options = options with { CoverSeconds = Number(value, name, DummyFightOptions.MinimumCoverPhase, DummyFightOptions.MaximumCoverPhase) }; break;
                     // A percentage of the normal enemy hit chance, as the desktop's "Hit chance while peeking" field takes it.
                     case "peekHitPercent": options = options with { PeekHitShare = Number(value, name, 0, 100) / 100 }; break;
@@ -219,9 +220,11 @@ internal static partial class CliApp
             if (!targets && !options.TargetDistances.IsDefaultOrEmpty) { throw Invalid("'targetDistances' applies only with targets"); }
             if ((options.ArmorKits is null) != (options.ArmorKitAtPercent is null))
             { throw Invalid("Armor kits need 'armorKits' and 'armorKitAtPercent' together"); }
-            if ((options.PeekSeconds is null) != (options.CoverSeconds is null))
-            { throw Invalid("A cover cycle needs 'peekSeconds' and 'coverSeconds' together"); }
-            if (options.PeekHitShare is not null && options.PeekSeconds is null)
+            if (options.PeekSeconds is not null && options.OpenSeconds is not null)
+            { throw Invalid("A cover cycle takes 'peekSeconds' or 'openSeconds', not both"); }
+            if (options.HasCoverCycle != (options.CoverSeconds is not null))
+            { throw Invalid("A cover cycle needs 'peekSeconds' and 'coverSeconds' together, or 'openSeconds' and 'coverSeconds'"); }
+            if (options.PeekHitShare is not null && !options.HasCoverCycle)
             { throw Invalid("'peekHitPercent' needs a cover cycle"); }
             if (options.IncludeIncoming && options.PeekSeconds is not null && options.PeekHitShare is null)
             { throw Invalid("A cover cycle with 'includeIncoming' needs 'peekHitPercent'"); }

@@ -461,8 +461,18 @@ only to an id that exists in the same collection.
 
 - `triggers` are v1's `simTriggers`. Every field is kept. `kind` is restricted to
   `buff`, `stacks`, `status`, `magazine`, `distance`, `pellets`, `ready`,
-  `lockout`, `cycle`, `target`, `count` and `bonus_armor`. Event names are restricted to the simulator's
+  `lockout`, `cycle`, `target`, `count`, `bonus_armor` and `rounds`. Event names are restricted to the simulator's
   event list.
+- `kind: "rounds"` is new on 2026-11-26 (ADR 0043: Ongoing Directive's Hollow-Point), on a true-only selector key no other kind of
+  rule holds, with an event (`target_death` included) and no other field than `talent`, `key`, `on`, `whileKey`, `whileStatus`,
+  `anyStatusExcept`, `every`, `chance` and `maxMagazines`. Each firing adds the full magazine of the weapon in hand, as its state resolves it then,
+  to that weapon's rounds, a count apart from its magazine, uncapped unless `maxMagazines` (new on 2026-11-28, 1 to 100) caps them at that many of those
+  magazines: a firing then tops them up to the cap, never past it, and takes none away. A round the firing shot fires doesn't count against
+  the cap, as it's already gone: a kill by a round leaves the cap's worth after it. While the weapon in hand has rounds the key is on (a driven
+  key, so modifiers' `requires` and other rules' `whileKey` read it): each shot from it fires one in place of a magazine round,
+  spent after the shot's own events, so the shot firing the last is still one; an empty magazine fires its rounds before it reloads,
+  and in a rotation neither swaps away nor reloads on its draw while it holds some. Reloads, swaps and refills leave the rounds. A build
+  holds one rounds key, and a weapon with no magazine refuses the fight.
 - `kind: "bonus_armor"` is new on 2026-11-17 (ADR 0021: Hackstep Protocol's damage bonus), on a numeric input with a min of 0, and
   no other field than `talent` and `key`. In a fight under enemy fire the key reads the player's bonus armor, from any source, as a
   percentage of max armor, floored to the input's step, at each refresh of the fight's state; past the input's max it reads the max.
@@ -484,6 +494,8 @@ only to an id that exists in the same collection.
 - The event `status_applied` fires when a status goes on a target that didn't have it. Refreshing a running status extends it and doesn't fire this (R59), so a shot that keeps a bleed up fires it once.
 - `everyGroup` is new on 2026-11-07, on `buff`, `stacks` and `ready` rules with an `every` above 0. Rules naming the same group share their cooldown: one fires only if no rule in its group fired within the `every`, and when two answer one event, the first in the pack fires. A group has rules from two or more talents in the pack, all with the same `every`, and none with `cooldownFromEnd`. A fight holds only the build's rules, so it may hold one of a group, which keeps its own `every`.
 - `whileStatAtLeast` is new on 2026-11-06, on `buff` and `ready` rules with an event and no other gate: `{ "stat": "skill_tier", "value": 6 }`. The rule fires only while that stat is at the value or above, resolved as the build stood before the event, so stacks count but the event's own don't, nor those of the bullet's other events. A rule on a swap reads the weapon it belongs to as held. A closed rule neither counts nor fires, and its `every` doesn't start. A rule with this on a selected talent is checked against a shield before the fight, as a set talent's is, unless the stat can't reach the value with every other rule in the fight at its height.
+- `whileStatBelow` is new on 2026-12-06 (ADR 0058: Combat Medic), the complement of `whileStatAtLeast`, with its shape and on the same
+  rules: the rule fires only while the stat is below the value, resolved the same way, before the event. A rule takes one stat gate.
 - `area` is new on 2026-11-13 (ADR 0016), optional, on a `simulation.skills` rule with an `impact`. It names the output with a
   radius in metres, up to 50 (`radius_meters`, which already reads the skill's overcharged tier). Each impact then also lands, at
   full damage and on each enemy's own pools, on every living enemy in the group within that radius of the enemy being shot, on the
@@ -561,7 +573,7 @@ only to an id that exists in the same collection.
   one pool of `count` × `health`, by what it deals the enemy (after its armor and health factors, without what a redirect moves);
   the hit that spends the last is still whole. It stays a body hit for events, talents and counts. Its draw comes only for a body hit
   that may land on a zone, so other fights' rolls don't move. An Average fight takes the mean. `key` (optional) is a selector with
-  only the value "true", not `in_cover`, that no trigger or headshot cycle holds and no trigger's or skill's `requires` reads: in fights driving keys it reads "true" while the enemy being shot is
+  only the value "true", not `in_cover`, that no headshot cycle and no trigger holds (but a buff on each enemy, from 2026-11-24) and no trigger's or skill's `requires` reads: in fights driving keys it reads "true" while the enemy being shot is
   marked, whatever health its zones have left, and otherwise as the user set it. Fight output gains `zoneHits`, the zone hits a
   fight, only where a skill marks zones. A hive's charges (`chargeSkills`) don't reach a use marking zones.
 - `areaFromPlayer` is new on 2026-11-22 (ADR 0035), optional, on a `controlStatus` rule with an `area` and no impact, rate or
@@ -584,6 +596,45 @@ only to an id that exists in the same collection.
 - `refillOnSwap` is new on 2026-11-22 (ADR 0033), optional, on a `skill_out` buff alone: while the buff is on, each weapon swap
   refills the weapon put away to a full magazine (never fewer rounds than it holds), with no reload event, after the swap's
   events (the Precision Smart Cover). Its key may be held by no other rule. Fights without a weapon rotation never swap.
+  From 2026-11-25 (ADR 0040: On Point) it also goes on a `stacks` rule with an event and `weaponTags`, without `requires` or
+  `assumeWithoutDistance`: each swap from a weapon carrying one of the tags refills it so, whatever the count, while the talent is active with that weapon in hand. The rule's gates (`whileKey`, statuses, chance) don't hold that refill.
+- `spendsStacks` is new on 2026-11-25 (ADR 0040: On Point), optional, on a `buff` with an event and a duration: the key of its talent's `stacks` rule.
+  The buff starts only with a live stack and from off (a further event while it's on changes nothing). While it's on the stacks stay as they are and gain none; they
+  go as it ends, by its time or by a reset. The buff's key is its own, and it takes no `also`, `every`, `everyGroup`, `count`, `chance`, `whileKey`, `requires`, `within`, `refreshOn`,
+  `cancelOn`, `consumeOn`, `cooldownFromEnd`, `activeAfter`, `shareCopies` or `target_death` reset. The stacks are one rule's, with no `duration`, `durationStat`, `refresh`, `decay`, `fromFirstGain`,
+  `refreshOn`, `pool`, `bank`, `loss`, `gainWhileHolstered`, `purge`, `consumeOn`, `clearGrant`, `count`, `requires`, `within`, `shareCopies` or `target_death` reset, gained on none of the buff's events, and
+  reset only by events that reset the buff too. One buff spends a key.
+- `scaleStat` is new on 2026-11-25 (ADR 0041: True Patriot), optional, on a `cycle` rule: a stat whose value as the fight starts multiplies the phases'
+  boundaries, so phases until 1, 2 and 3 change every 2 s at 2 (Waving the Flag's 1 s at 1). It must be above 0, and the cycle no longer than 600 s.
+- `whileValue` is new on 2026-11-25 (ADR 0041), optional, on a `buff`, `ready` or `stacks` rule with an event and no `whileFull` or `gainWhileHolstered`: its `whileKey` is then one
+  `cycle` rule's key, of the same talent, and the rule gains only while the cycle shows this value (one of its phases') at the event; it takes no `whileArmorBelow`. Where no cycle drives the key, the gate is shut.
+  A skill can't be held (`skillUse` `key`) on a cycle's key, which is never off (from 2026-11-26).
+- `noRenew` is new on 2026-11-25 (ADR 0041), optional, on a `buff` with an event (not `skill_out` or `skill_charge`) and a duration, and no `refreshOn`, `cooldownFromEnd` or `gainAtLockoutEnd`: a gain while it's on changes nothing
+  (no new time, no grant, and with a `count` no counted event), so it runs from the gain that turned it on. Held on each enemy (a `target_death` reset), it's each enemy's own.
+- `limitStat` is new on 2026-11-26 (ADR 0042), optional, a declared stat, on a `buff` held on each enemy (a `target_death` reset or consume): at most the stat's value (read as the fight
+  starts, rounded half away from zero, 1 to 1000; a fight without the build's stats has no limit) of enemies hold it at once. A gain on an enemy not holding it, when that many do, takes it off the one that gained
+  it first; a renewal (a gain while the enemy's own is on) keeps its place, and a gain after it ran out, was consumed or was taken off is a new one. Only a gain counts: another event
+  on an enemy without it takes nobody's off. An enemy that died or whose buff ran out holds no place (Hostile Negotiations'
+  marks, R181).
+- `limitBlocks` is new on 2026-12-04 (ADR 0052: Camaraderie's marks), optional, `true` on a rule with `limitStat`: when that many
+  enemies hold the buff, a gain on an enemy not holding it is refused (it gains nothing, and its own gates and draws aren't reached),
+  and those holding it keep it. A renewal on an enemy holding it still counts; a place freed by a death or a run-out buff takes the
+  next gain.
+- A stat a fight's rule grants an armor repair from (`armor_repair` or `missing_armor_repair` with `grantAmountStat`), and the stats that read it, no longer refuse a fight under enemy fire
+  (`incoming-repair-unsupported`) from 2026-11-25 (ADR 0041), where the rule's gate can open (its cycle runs, or another rule of the fight drives its key): the rule repairs.
+- From 2026-11-25 (ADR 0041: True Patriot's Blue), in a fight with several enemies at once, an enemy's fire reads the keys of rules held on each enemy (a `target_death` reset or consume) as
+  they stand on that enemy, where it was the enemy being shot's: an enemy nothing has marked holds none. Keys a rule holds for the player are the same for all, a talent on both rotated weapons
+  reads its copy in hand's, and a pulse the user holds on (ADR 0036) is on for every enemy. A zone mark stays the enemy being shot's. One target with several attackers is one stream, read as the target's.
+- On a blast (`simulation.blasts`), from 2026-11-25 (ADR 0041: Full Flag), optional: `whileKeys`, distinct keys of buff, ready or stacks rules that must all be on for the event's
+  enemy as the event comes, read before the event's own rules (a kill's own gains or spends don't count; the killing bullet's do), and for a talent on both rotated weapons as its copy in hand's;
+  where a fight doesn't drive one of them, it never goes off. `amountFromVictim` (in place of `amount`, on a kill): each enemy reached takes the dead enemy's maximum health and armor, the armor
+  times `victimArmorShare` (a stat from 0 to 1, read for the dead enemy's own target profile as the fight starts, which refuses a value outside it; all of it without one). Such a blast needs
+  `whileKeys`, each held on each enemy (every rule on it cleared at `target_death`), so a fresh enemy can't set one off. An enemy the blast kills sets off its own blast the same way.
+  `receiverFactor` (a stat, on a blast that deals damage): it multiplies the damage on each enemy reached, read as the blast lands in that enemy's state: the keys held on it (its Red), its
+  target profile, and its distance's rules, as its own fire reads them; statuses and a zone mark stay the event enemy's. A value below 0 refuses the fight.
+- `refillAtEnd` is new on 2026-11-25 (ADR 0040: On Point), optional, on a `buff` with an event and a duration, without `cancelOn`, a lockout or `target_death`: as its time runs out, not as a
+  reset ends it, the weapon in hand is refilled (whichever weapon's talent the rule is), once nothing else is due by then: an event at that very moment, a shot or a swap among them, comes first. A reload
+  already running runs on, and it's no reload event.
 - The trigger event `skill_out` is new on 2026-11-22 (ADR 0032). An active skill whose `simulation.skills` rule has a `window` (not a
   charging, control or shield rule) may own one `buff` rule gaining on `skill_out` alone, with no `duration` or `durationStat`: the
   fight fires it as the skill deploys and holds its key until the use's window ends, or later when a charge lengthens the use
@@ -702,7 +753,7 @@ only to an id that exists in the same collection.
   covers gains, `also`, `resetOn`, `consumeOn` and `cancelOn`. A weapon event with no
   weapon behind it (a skill or status kill, a status applied on a second) doesn't
   reach the rule. Other events (`second`, `damaged`, `armor_break`,
-  `shield_break`, `pickup`, `skill_hit`) are unaffected. Tags must be distinct and
+  `shield_break`, `shield_hit`, `skill_repair`, `talent_repair`, `pickup`, `skill_hit`) are unaffected. Tags must be distinct and
   carried by some item in a weapon slot, for example `weapon_type_pistol` (R36:
   Resolved, Quick Draw, Concussion's marksman-rifle duration).
 - `forceHeadshot` (boolean) is new on 2026-11-01, optional, on `ready` rules whose
@@ -748,6 +799,15 @@ only to an id that exists in the same collection.
   Each distinct grant is held once; firing again while the same grant is held adds nothing. A cooldown that starts at
   the very moment of the event isn't running yet, so a use whose own impact kills holds the reset and
   takes it that delay later. Without the field, 0, nothing is held.
+- `grantSkill` is new on 2026-12-04 (ADR 0053: In Plain Sight's Decoy reset), optional, on a `skill_cooldown` or
+  `skill_cooldown_seconds` grant: a skill a simulation skill rule makes, not a shield, and without `grantHoldDelay` one
+  whose cooldown runs from its use's end and has no stock (a cooldown starting at a use isn't cut at that moment). The
+  grant reaches that skill's cooldown only. With it running it applies at once; otherwise (the skill out, or ready) it's
+  held, and lands `grantHoldDelay` (0: at once) after that skill's cooldown next starts, as it's known then (the Decoy's
+  at its use's end, sooner if it's spent, later if its use is lengthened). Firing again while it's held adds nothing.
+  Under a weapon rotation a held grant is dropped at the swap that puts away the weapon whose talent made it; a second
+  copy of the talent on the drawn weapon is its own, so only a rotation sharing the copies keeps it. A skill not in the
+  fight takes nothing.
 - `also` goes on a counted `status` rule from 2026-11-08 (R85: Ignited), optional: each listed event adds one
   to the rule's one count, beside its `on`, so weapon and skill kills count toward the same fourth. Each entry
   names another distinct simulator event, not `second`, `target_death` or `status_applied` (a rule would count
@@ -789,7 +849,8 @@ only to an id that exists in the same collection.
   stands. From 2026-11-14, a rule left out this way holds its key off for the fight, unless another
   rule of the build drives it: a stacks key reads 0, and a `buff` or `ready` key is unset. The talent
   then can't act there, so the user's own setting for that key, which still serves static
-  comparisons, no longer applies in the fight. A key some rule drives can't be required, since the fight decides once, at
+  comparisons, no longer applies in the fight. A rule on the key that steps aside (for want of kits, a rotation
+  or a distance) leaves the key and its bank to the user all the same. A key some rule drives can't be required, since the fight decides once, at
   its start; use `whileKey` for those. A selected talent's required selectors count as read, so the
   Assumptions tab shows them.
 - More R41 fields are new on 2026-11-02, optional, for Clutch:
@@ -800,7 +861,10 @@ only to an id that exists in the same collection.
     the rule fires only while the player's armor is strictly below that share of max
     armor, read at the event. Only fights with incoming fire track armor; elsewhere it is
     full, so the gate stays closed. With `whileKey`, **either** gate opens the rule (Clutch:
-    low armor, or its post-kill flag). A closed rule neither counts nor fires.
+    low armor, or its post-kill flag). A closed rule neither counts nor fires. At a repair's
+    event (`skill_repair`, `talent_repair`, `armor_kit`) it reads the armor before the
+    repair, from 2026-12-06 (ADR 0058), so a gate of 1 lets through only a repair made below
+    full armor.
   - `durationStat` (a stat ID) on `buff` and `ready` rules without a `duration`: the
     duration is that stat's value at the fight's start, above 0 up to 600 (Clutch's window,
     4 s plus 1 s per offensive core).
@@ -829,6 +893,31 @@ only to an id that exists in the same collection.
   `hit`, `crit`, `headshot`, `body_hit` or `unarmored_hit`. The status lands on the hit
   that triggers it, instead of arming so the next hit applies it (R38: Trauma's blind on
   the headshot and bleed on the body hit; Ignited, Sadist and Eyeless keep the next hit).
+- `applyNow` (boolean), `onStatuses` (statuses) and `chanceStat` (a stat) are new on 2026-11-27 (ADR 0046: Ember Engine's Spontaneous
+  Combustion), optional, on a `status` rule on `status_applied` with a duration, and no `count`, `every`, `within`, `whileKey`, `also` or
+  `applyOnHit`; `applyNow` and `onStatuses` go together. Each status in `onStatuses` (distinct, known, not `any` and not the rule's own) that
+  the player newly put on the enemy shot, by one bullet or whole second, draws once: with `chanceStat` its chance is that stat at the fight's
+  start (0 to 1; a fight refuses one outside), from a stream of its own; without, every draw succeeds. A skill's statuses, control ones included, never draw, nor do refreshes or
+  statuses put on other enemies. A successful draw puts the rule's status on that enemy at once, for its duration scaled as the player's
+  statuses are; where that status is already on, from a talent or a skill, or a skill's rate is its damage, it does nothing (neither extended
+  nor restarted). The draws come after the event's own `status_applied`; a status they put on starts its ticks, spreads as the player's do,
+  and fires `status_applied` once more for the other rules.
+- `blockFor` (seconds, 0 to 600) is new on 2026-11-27 (ADR 0046), optional, on an `applyNow` rule: each status it hears restarts a timer
+  of this length, a successful draw sets a flag, and the timer's end clears it. A buff whose `blockedBy` names the rule's talent doesn't
+  start while the flag is up (Ember Engine's 0.5 s).
+- `whileNewlyOn` (a status), `durationFromStatus` (boolean), `durationBonusStat` (a stat) and `blockedBy` (a talent) are new on 2026-11-27
+  (ADR 0046: Ember Engine's debuff), optional, on a `buff` on `status_applied` with no `also` or `whileStatus`. With `whileNewlyOn` the
+  buff fires only on the `status_applied` of the player's bullet or whole second whose newly-on statuses include that one (not `any`), never
+  on one an `applyNow` rule's status fires, nor a skill's or control use's; this event comes before the bullet's draws, so they don't block
+  it. `durationFromStatus` stands for its duration (no `duration` or `durationStat`): it lasts that status's run on the enemy from the event,
+  times one plus `durationBonusStat` at the fight's start (0 to 10). `blockedBy` names the talent of an `applyNow` rule with a `blockFor`.
+  Held on each enemy with `resetOn: target_death`; `noRenew` takes it.
+- `statusDamage[].takenFactor` (an object: `key`, a true-only selector, and `stat`) is new on 2026-11-28 (ADR 0046: Ember Engine's debuff),
+  optional. Its key may be held only by buffs reset on `target_death` (held on each enemy), none `forSkillUsed`; no rule's `whileKey` or `requires`,
+  no blast's `whileKeys` and no zone mark may name it, nor another status's factor; a fight refuses it held by a weapon talent's per-weapon copies. In a fight where a rule drives the key, the key stays off in the player's state (the user's setting too), so tick amounts and skill
+  rates are read without it; each tick of the status an enemy takes while that enemy holds the key is multiplied by the stat, read once with the
+  key on as the fight starts (0 to 100), and a skill's own rate of that status takes it over the part of each stretch the enemy holds the key
+  (from the key's current run there). Copies on other enemies take that enemy's key. A fight that doesn't drive the key reads the stat as set.
 - `gainWhileHolstered` (seconds) is new on 2026-11-02, optional, on `stacks` rules with
   `weaponTags` only. While the weapon in hand carries none of the tags, the rule gains 1
   stack on every tick of a free-running clock with that period (ticks at whole multiples
@@ -851,6 +940,12 @@ only to an id that exists in the same collection.
   still arm the next hit. With no living target, for example between targets, the
   second applies nothing and the interval doesn't start. An observer (no event)
   takes no `every`, and `every` can't be negative.
+- A status observer takes `fromSkill` (new on 2026-11-29, ADR 0047: Ortiz: Exuro's Heatstroke), the ID of a skill whose fight row applies
+  `burning` or `bleeding`, on that status: its key is on only while the enemy shot holds that skill's own status and while it deals, not while a
+  talent's of the same status runs there and the skill's waits (R63). The skill owns the status there from its application while no skill's own
+  was on, for as long as its own applications hold it; another skill applying meanwhile extends the status (R65 keeps the first rate) but not the
+  claim, so once the owner's would have lapsed, the next skill applying takes it. A talent's, a copy's (ADR 0015) or another skill's doesn't count.
+  Two observers sharing a key name the same status and skill; a count's key can't share one.
 - The event `reload_end` is new on 2026-11-01: a reload completing, for the reloaded
   weapon (so `weaponTags` read it). `reload` stays the reload's start. ShadeTech's
   event review maps On Empty, Frenzy and Overflowing to the source's reload-finished
@@ -880,10 +975,89 @@ only to an id that exists in the same collection.
   talent has been put away that long without a break, and drawing it spends it. A swap's `swap`, `swapped` and
   `swap_after_kill` rules read it as it stood before the draw (with `whileKey`), and then the draw spends it. The weapon that
   starts a fight away starts its time at 0. Without a weapon rotation nothing is ever away, so it never primes.
+- `loss` and `lossEvery` are new on 2026-11-24 (ADR 0038: Striker's Gamble, R169), optional and together, on a `stacks` rule:
+  `"lossEvery": 1, "loss": [{ "above": 0, "amount": 1 }, { "above": 50, "amount": 2 }, { "above": 100, "amount": 3 }]`. At every whole
+  multiple of `lossEvery` (0.1 to 600 seconds) from the fight's start, whatever was gained in between, the stacks lose the `amount` of
+  the last row whose `above` is below their count then (so 51 loses 2, 50 loses 1). A gain at that very moment comes after the loss.
+  The rows go up in order from `above` 0, with whole amounts of 1 or more. The stacks have no time of their own, so the rule takes no
+  `duration`, `durationStat`, `refresh`, `decay`, `fromFirstGain`, `refreshOn`, `pool` or `gainWhileHolstered`, and no
+  `target_death` reset or consume.
+- `lossFromRise` is new on 2026-12-04 (ADR 0052: Camaraderie's stacks), optional, `true` on a rule with `loss` and no `firingEvery`:
+  the ticks run from the gain that raised the stacks from 0, not the fight's start, so the first loss is `lossEvery` after it. Later
+  gains don't move them; once the stacks are back at 0 the clock stops, and the next gain starts it again.
+- `whileKey` (and `whileFull`) from 2026-11-24 (ADR 0038: Heartstopper) also go on a `stacks` rule with an event and no
+  `gainWhileHolstered`, `firingEvery` or blast's mark: it gains only while that key is on, read as it stood before the event, so a hit that turns its own
+  enemy's key on doesn't gain. For such gates a zones key is also on while a use's mark is on the enemy being shot.
+- A zones key (ADR 0036) may from 2026-11-24 also be the key of `buff` rules held on each enemy (a `target_death` reset or consume). The
+  mark and the buff then both turn it on, and it stays on throughout where the user set it, opening no gate by that.
+- `assumeWithoutDistance` also goes, from 2026-11-25 (ADR 0039), on a `buff` or `stacks` rule with an event and `within`: in a fight without a
+  distance the rule steps aside and its key reads the user's setting, and the result names the talent, where otherwise the range counts as met.
+  Every rule on the key assumes or none does, and no `whileKey` may name such a key. A key left to the user is no driven key: a skill can't be held on it.
+- `beyond` is new on 2026-12-07 (ADR 0059: Precision Strike's kills beyond 20 m), optional, on a `buff` or `stacks` rule with an event and no `within`:
+  the rule gains only when the event's enemy is farther than this many metres (above 0 up to 50) by the fight's distance, or the enemy's own. With no
+  distance the range is never met, and the result says so, unless the rule has `assumeWithoutDistance`, when it steps aside as with `within`.
+  From the same date a `spendsStacks` buff may have `within` (the first hit that close starts it), and the stacks it spends `within` or `beyond`;
+  both assume without a distance or neither does.
+- `durationStat` also goes, from 2026-11-25 (ADR 0039: Endless Hunger), on a `stacks` rule with an event, no `duration` and no
+  `gainWhileHolstered`: the stat's value at the fight's start, above 0 up to 600. `refreshOn`, `decay` and `fromFirstGain` on stacks still need a `duration`.
+- `skill_use` is a simulator event from 2026-11-26 (ADR 0044: Hard Wired's Feedback Loop): each deploy of a slot's skill in a fight with skills, each stock charge's included, to
+  every owner, gear talents too, after a holding skill's `skill_out`. Held or downed deploys send none. Only buff, stacks, ready, lockout and rounds rules hear it. A fight without skills
+  never has one, and the result names the rule's talent.
+- `shield_hit` is a simulator event from 2026-12-06 (ADR 0058: Protector): each enemy hit a raised shield takes with damage above 0 in a fight
+  under enemy fire with the shield, the breaking hit included and ahead of its `shield_break`. Blasts and statuses don't reach the shield, so
+  they send none. A fight without the shield never has one, and the result names the rule's talent; its key holds off.
+- `skill_repair` and `talent_repair` are simulator events from 2026-12-06 (ADR 0058: Empathic Resolve), in fights under enemy fire, to
+  every owner, to a player not down:
+  - `skill_repair`: each of a skill's repairs landing on the player, whether or not armor was full (a repair skill's, a live rate's
+    batch, the Leech Hive's at an impact);
+  - `talent_repair`: each repair a talent gives, once that event's grants are applied (an `armor_repair` or `missing_armor_repair`
+    grant, at once or the start of one spread over a duration), Makeshift Repairs' repair over time as it starts, and a set's repair (a
+    headshot cycle's armor step below full, a cover stack's repair).
+
+  Regeneration, kill and critical-hit repairs, and a revive send neither. A rule gaining on `talent_repair` can't grant an armor repair or refill (the
+  event can come in the middle of a shot).
+  Without enemy fire the player has no pools, so neither comes, and the result names the rule's talent; its key holds off. A fight
+  without skills names a `skill_repair` rule's talent too.
+- `revive` is a simulator event from 2026-12-06 (ADR 0058: Combat Medic): a skill's revive of the player (`simulation.skills` `revive`,
+  the Reviver Hive), once the player is up, to every owner. A stat gate on it reads the build before the revive. A fight with no
+  skill that revives, without skills or without enemy fire never has one, and the result names the rule's talent; its key holds off.
+- `downed` is a simulator event from 2026-12-06 (ADR 0058: Combat Medic): the player going down with a skill's revive on its way, to
+  every owner. Enemy fire reads the state at each attempt, so a key it turns on reaches the downed pool's hits. A down with no revive
+  ends the fight and sends none. Combat Medic's window, from the down to 5 s after the revive, is two rules on one key: a buff on
+  `downed` with `cancelOn: revive`, and a 5 s buff on `revive`. Fights without a reviving skill name the talent, as for `revive`.
+- `everyStat` is new on 2026-11-26 (ADR 0044), optional, on a `buff` or `ready` rule with an event, in place of `every`: the cooldown is the stat's value at the fight's start, above
+  0 up to 600. Never with `every`, `everyGroup`, `everyPerType` or `cooldownFromEnd`. As with `every`, a use its gates turn away doesn't start it.
+- `whileOtherSkillCooling` is new on 2026-11-26 (ADR 0044), optional, on a `buff` or `ready` rule on `skill_use`: the rule fires only while another slot's skill, or the shield in a
+  shield build, has a running cooldown at the use. The slot just used never counts; a skill out whose cooldown starts at its end isn't cooling, and a stocked skill is while a
+  charge is coming back. Read after the cooldown and before `chance`.
+- `gainPerSkill` is new on 2026-12-04 (ADR 0052: Camaraderie), optional, a list of distinct skills simulation skill rules make, on a
+  `stacks` rule on `target_death` whose `whileKey` is the key of a `buff` held on each enemy (the mark, the only rule on that key), with
+  no `whileValue`, no `also`, and no other rule on its own key. At a
+  marked death the gain is the rule's own plus one for each listed skill whose damage reached the dying enemy at or after the mark's
+  run began (with `noRenew`, its gain): its impacts, continuous damage and own status ticks on the enemy being shot, and its area or
+  extra targets' hits on others. Status copies ticking on an enemy the player has left carry no skill and don't count; an outright kill
+  gains nothing, as for any talent. In a driven dummy fight the result notes that a dummy never dies, so the stacks stay at 0.
+- `forSkillUsed` is new on 2026-11-27 (ADR 0045: Rigger's Tend and Befriend), optional, on a timed `buff` on `skill_use` with no `also` or
+  `whileOtherSkillCooling`, on a key no other kind of rule holds and no rule gates on: the bonus is the used skill's. A fight holds one copy
+  of the rule per skill slot (so `noRenew` holds per slot), gained by that slot's use after the use passes its gates and before its damage
+  is read, so the use's own damage takes it. Its key is off in the player's state, the user's setting too, and on only in that slot's skill
+  read (at its deploy and a live rate's batches). Once it has ended, before the next shot or skill event after its end, that slot's running uses
+  are read again in the state they deployed with, without it: their remaining impacts and rate amounts scale to the new plan's (a batch ending
+  as it ends was wholly inside it; one spanning it is scaled whole), and an Achilles zone mark takes its new factor. A skill use can't wait for its key. The result's
+  uptime gives each slot's copy as `key@slot`.
+- `firingEvery` (seconds, 0.1 to 600) is new on 2026-11-24 (ADR 0038: Throttle Control), optional, on a `stacks` rule on `shot` with a
+  `loss`: the rule gains by time spent firing, not by shots. Shots no further apart than `firingEvery`, or than the last shot's weapon's fire interval if that's longer, are one stretch of firing
+  (hit or miss, through a reload or swap that short; any weapon's for a gear talent, its own weapon's for a weapon talent), which gains its `gain` at its first shot and at each multiple of
+  `firingEvery` after that, counted at the shot that reaches it. Its `loss` ticks run from the last shot rather than the fight's
+  start (the first not before that fire interval is over), so `lossEvery` is at least `firingEvery`, and a shot just at a tick reads and keeps the stacks. It takes no `also`, `every`,
+  `count`, status gate, weapon tags or types, `within`, reset, consume, `purge` or `refill`; `requires` may gate it for a whole fight.
+- `maxWith` is new on 2026-11-24 (ADR 0038: Press the Advantage), optional, on a `stacks` rule without `maxMagazine` or `pool`:
+  `"maxWith": { "talent": "gear_talent_press_the_advantage", "max": 200 }`. In a fight whose build has that talent active as it starts,
+  the cap is this `max`, above the rule's own and up to the key's. The talent must be one some gear offers and no weapon does.
 - **Stacks rules sharing a key** (from 2026-11-15, ADR 0018: Chemical Agent's enemy and player parts): in a fight, several `stacks`
   rules of one talent may write one key when they shape the stacks alike: the same `max`, `duration`, `durationStat`, `refresh` and
   `decay`. None may reset, consume, purge or force a headshot, or have a pool, bank, clear grant, `refreshOn`, `gainWhileHolstered`,
-  `fromFirstGain` or `maxMagazine`, so two gaining in one event come out as one gain of their sum, in either order. Each gains its
+  `fromFirstGain`, `maxMagazine`, `maxWith` or `loss`, so two gaining in one event come out as one gain of their sum, in either order. Each gains its
   own way (its event, gain and gates) into one count. The validator holds one talent's rules on a key to that; a talent and its
   Perfect version may differ, since a build carries one. Rules that don't fit, or two talents' rules on one key, still refuse the
   fight.
@@ -904,7 +1078,7 @@ only to an id that exists in the same collection.
     weapon behind it, or a fight without a rotation, never meets it.
   - `everyPerType` (true), on such a rule with an `every` and no `everyGroup` or `cooldownFromEnd`: the cooldown runs apart for
     each type of the event's weapon, and a weapon without a type gains nothing.
-  - `assumeWithoutDistance` (true), on a `distance` rule with phases (bands): a fight without a distance doesn't refuse the rule.
+  - `assumeWithoutDistance` (true), on a `distance` rule with phases (bands), or from 2026-11-25 (ADR 0039: Hunter's Fury) with `within`: a fight without a distance doesn't refuse the rule.
     It steps aside, its key reads the user's setting or the selector's `default`, and the result names the talent; it's still checked as with a distance. With
     a distance it reads as before.
   - Without a rotation, a `differentTypes` rule has no second weapon to compare, so it steps aside like a swap rule.
@@ -998,6 +1172,215 @@ only to an id that exists in the same collection.
   with no `simulation.skills` rule, and `why` one line of up to 200 characters. In a fight with skills a listed skill steps aside:
   it's never used, with no cooldown, a skill use condition on its slot is dropped, and the result's notes give each skill's name
   and `why`. A selected skill with no rule that isn't listed still refuses the fight (`skill-rule-required`).
+- `simulation.alternations` is new on 2026-11-25 (ADR 0039: Virtuoso's Symphony), optional, with at most one entry:
+  `{ "talent", "range", "threshold", "lockout" }`. In fights with talent triggers and a distance, each of the player's kills the talent hears
+  (a weapon's, skill's, status's or talent's; some gear or a set carries the talent, no weapon) fires the event `kill_far` if the enemy is more than `range` metres away (above 0 up to 100), else `kill_near`.
+  A kill on the other side from the last one adds one to a count; the last side starts as near, and the count never expires. The kill that brings it to the `threshold` stat (a whole
+  number from 1 to 100 as the fight starts, or the fight is refused) fires `alternation` instead and empties the count, and for
+  `lockout` seconds (0 to 600) after it kills do nothing. Only `buff` rules of that talent hear these events, after the kill's
+  own rules: their `on` and any `also` are among these events, they take no `weaponTags` or `requires`, every rule on their key is such a buff, and no `whileKey` names it. Without a distance there are none: such rules step aside, their keys read the user's settings, and the result names the talent.
+- `simulation.pools` is new on 2026-11-29 (ADR 0048: Aces & Eights' Dead Man's Hand), optional: a list of `{ "talent", "key", "weaponTags",
+  "count", "skipAfterGrant", "rolls": [{ "weight", "shots" }], "max", "duration" }`, one a talent, one a build, in driven fights. `key` is a
+  selector with only the value true that no trigger, headshot cycle or other pool drives: the pool drives it, in place of the user's setting,
+  on while the pool holds. Each landed hit with a weapon carrying one of `weaponTags` (distinct, carried by some weapon) spends one shot if the
+  pool holds, after the shot's damage (a shot reads the key as it's fired), then counts one, a headshot two. The count reaching `count` (1 to
+  100) rolls one of `rolls` from the fight's own stream by `weight` (each above 0 up to 1, summing to at most 1; the rest adds nothing) and adds
+  that `shots` stat's value (read as the fight starts, whole, 0 up to `max`) to the pool, up to `max` (1 to 100), restarting one `duration`
+  timer (above 0 up to 600 s) whose end empties it. With `skipAfterGrant` the first count after a grant clears the count without counting, so
+  the first grant takes `count` and each later one `count + 1`. The count and the pool hold through swaps, reloads, kills and enemies; each
+  fight starts empty. Its key's time on is in the result's trigger uptime.
+- `simulation.coverStacks` is new on 2026-11-30 (ADR 0049: Umbra Initiative), optional: a list of `{ "talent", "key", "gainIn", "gain",
+  "max", "loss", "spend", "repairPerStack", "openKey" }`, counts stepping with the open cover cycle (`openSeconds`) in driven fights with
+  it. `key` is a numeric input, and `openKey` (optional) a selector with only the value true; neither is driven by a trigger, headshot cycle,
+  pool, zone mark or other count, nor the cover, and neither can gate a trigger's or skill's `requires`. The fight drives both in place of the
+  user's settings. `gainIn` is `cover` or `open`; `gain` and `max` are stats, and `loss`, `spend` and `repairPerStack` optional stats (a loss
+  or a spend, not both; a repair only with a spend), all read as the fight starts. Once a second from each phase's start (the first step at
+  1 s, none in a shorter stay, a step due at the phase's end included, before the move), in its `gainIn` phase the count gains `gain`, up to
+  `max`; in the other it loses `loss` or spends up to `spend`, each stack spent repairing `repairPerStack` of max armor at once under enemy
+  fire (at full armor too). `openKey` is on while the player is in the open. The count starts at 0 and holds through swaps, reloads and kills;
+  nothing steps while the player is down. In fights without the open cycle the rows step aside, the user's settings stand, and the result
+  says so. A row with a repair takes its set's repair out of ADR 0021's step-aside in those fights.
+- `simulation.armorPasses` is new on 2026-12-02 (ADR 0050: Future Initiative's Ground Control), optional: a list of `{ "talent", "key",
+  "every" }`, one per talent, in a pack that declares the `full_armor` selector. `key` is a selector with only the value true that nothing else drives (no trigger's key or bank, headshot
+  cycle, pool, count or zone mark, nor the cover or `full_armor`), and no trigger's or skill's `requires` reads it; `every` is seconds,
+  above 0 and up to 60. In driven fights under enemy fire with the talent, passes come every `every` seconds from the fight's start, and
+  the key is on from the first pass at or after armor last became full (at its maximum, bonus armor aside) that also comes after the last
+  damage to the player: a hit on bonus armor, armor or health, or a status tick, not a hit a raised shield takes whole. A pass at a hit's
+  own time restores nothing. Off is an empty value, so a selector's `default` (say `true`, so static results read `full_armor` alone)
+  doesn't stand in for it. Without enemy fire every row's key is on throughout; fights under fire without talent triggers, and static and
+  preview results, keep the user's setting. `full_armor` itself is built in: on throughout without enemy fire, and at armor's maximum in
+  driven fights under it (ADR 0050, stage 3a).
+- `simulation.targetCounts` is new on 2026-12-03 (ADR 0051: Aegis's Stoic), optional: a list of `{ "talent", "key", "decoyKey",
+  "every", "max", "radius" }`, one per talent. `key` and the optional `decoyKey` are numeric inputs from 0, in whole numbers, up to at
+  least `max`, that nothing else drives (no trigger's key or bank, nor a cover count's key); `every` is seconds, above 0 and up to 60;
+  `max` from 1 to 100; `radius` metres, above 0 and up to 1000. In driven fights under enemy fire with the talent, the fight writes the
+  living enemies within `radius` of the player (each at its own distance; with no fight distance every one), at most `max`, to `key`:
+  with several at once those in the group, one at a time the attackers (`enemy_attackers`). It's recounted every `every` seconds from
+  the fight's start, and a read takes the count as at the last recount at or before it; a recount at an event's own time counts after
+  it. While a Decoy draws the fire, the count goes to `decoyKey` (0 there otherwise) and `key` is 0. Fights under fire without talent
+  triggers set `key` to the attackers, at most `max`, and `decoyKey` to 0, once at the start; fights without enemy fire, and static and
+  preview results, keep the user's settings.
+- `simulation.decoyDraws` is new on 2026-12-04 (ADR 0053: Behind You, In Plain Sight), optional: a list of `{ "talent", "key" }`, one
+  per talent. `key` is a selector with only the value `true` that nothing else drives (no trigger's key or bank, headshot cycle, pool,
+  cover count, zone mark or armor pass, nor the cover or `full_armor`), and no trigger's or skill's `requires` reads it; talents may
+  share a key. In
+  driven fights under enemy fire with the talent, each read (each shot or pellet) takes the key on while a Decoy's use runs (the moment
+  it's used included; spent by its health, it ends at once) and off otherwise: every enemy targets the player but while a Decoy draws
+  the fire. Off is an empty value, so the user's setting doesn't stand in for it. Fights under fire without talent triggers set the key
+  off at the start, a Decoy not followed; fights without enemy fire, and static and preview results, keep the user's setting. A skill use
+  can't wait on the key.
+- `simulation.skillStacks` is new on 2026-12-05 (ADR 0054: Kinetic Momentum), optional: a list of `{ "talent", "key", "slot", "every",
+  "max" }`.
+  - **Fields:**
+    - `slot` is one of the pack's `skillSlots`.
+    - `key` is a numeric input from 0, in whole numbers, up to at least `max`. Nothing else drives it: no trigger's key or bank, headshot
+      cycle, pool, cover count or target count, and no trigger's or skill's `requires`, distance default or skill use reads it.
+    - `every` is seconds, from 0.1 up to 60, and `max` is from 1 to 1000.
+  - **Rows:** a talent has at most one row a slot, with a key of its own for each. Rows of different talents may share a key, and then
+    count the same slot (a talent and its Perfect, which can't be worn together).
+  - **In driven fights with skills and the talent:** each row's count starts at 0, and at each tick, every `every` seconds from the
+    fight's start, gains 1, up to `max`, if its slot isn't cooling then.
+    - **Cooling:** a skill's slot is cooling while its cooldown runs or starts at that moment, by the fights' own cooldowns (from the use,
+      from its end, after `cooldownAfter`, a stocked skill while a charge comes back; a held slot is ready). A shield the fight runs cools
+      from its break until it's back. A slot with no skill the fight runs (empty, or its skill stepping aside) never cools.
+    - **Clearing:** the count goes to 0 as its slot's cooldown starts, after the read of a use deploying then.
+    - **Order:** a tick or clear comes after every other event at its time, but before the weapon's decision then, as the cover clock's
+      does.
+    - **Down:** while the player is down nothing steps, a clear still lands, and the ticks keep their times.
+    - **Reading:** the key is read in place of the user's setting; with shared keys, the higher count.
+    - **Results:** report its time above 0 and mean count.
+  - **Other fights,** and static and preview results, keep the user's settings, and a fight with the talent but without skills says so.
+- `simulation.bonusArmorStacks` is new on 2026-12-07 (ADR 0059: Intimidate), optional: a list of `{ "talent", "key", "every", "max" }`.
+  - **Fields:** `key` is a numeric input from 0, in whole numbers, up to at least `max`, that nothing else drives (as a slot count's,
+    and no slot count's either); no trigger's or skill's `requires`, distance default or skill use reads it. `every` is seconds, from 0.1
+    up to 60, and `max` is from 1 to 1000.
+  - **Rows:** one a talent. Rows of different talents may share a key (a talent and its Perfect, which can't be worn together).
+  - **In driven fights under enemy fire with the talent:** each row's count starts at 0, and at each tick, every `every` seconds from the
+    fight's start, gains 1, up to `max`, if the player has bonus armor then (any grant not yet lapsed, or the state's), and goes to 0
+    otherwise or while the player is down. A tick comes after every other event at its time, but before the weapon's decision then, as
+    the cover clock's does. The key is read in place of the user's setting; with shared keys, the higher count. Results report its time
+    above 0 and mean count.
+  - **Other fights,** and static and preview results, keep the user's settings, and a fight with the talent but without enemy fire says
+    so.
+- `simulation.repairStacks` is new on 2026-12-07 (ADR 0059: Prima Donna), optional: a list of `{ "talent", "key", "start", "every",
+  "max" }`.
+  - **Fields:** `key` is a numeric input from 0, in whole numbers, up to at least `max`, that nothing else drives (as a bonus armor
+    count's, and no bonus armor count's either); no trigger's or skill's `requires`, distance default or skill use reads it. `start` is
+    from 0 up to `max`, `every` is seconds, from 0.1 up to 60, and `max` is from 1 to 1000.
+  - **Rows:** one a talent, each its own key.
+  - **In driven fights under enemy fire with the talent:** each row's count starts at `start`, and at each tick, every `every` seconds
+    from the fight's start, gains 1, up to `max`; a tick while the player is down gains nothing. A tick comes after every other event
+    at its time, but before the weapon's decision then, as the cover clock's does.
+    - **Spending:** each hit taken with damage (an enemy's, or a status's tick) while the talent is in hand (a weapon's talent on the
+      weapon in hand, or a gear talent) and the count is 1 or more spends 1. The hit is given back after its own events (`damaged`,
+      `armor_break`): what it took from armor and from health, each to its own pool, as a talent's repair (`talent_repair`, sent only
+      when something was repaired). What it took from bonus armor isn't given back. A hit that downs the player spends 1 but isn't undone.
+    - The key is read in place of the user's setting. Results report its time above 0 and mean count.
+  - **Other fights,** and static and preview results, keep the user's settings, and a fight with the talent but without enemy fire says
+    so.
+- `simulation.swapStacks` is new on 2026-12-07 (ADR 0059: Busy Little Bee), optional: a list of `{ "talent", "key", "max",
+  "duration" }`.
+  - **Fields:** `key` is a numeric input from 0, in whole numbers, up to at least `max`, that nothing else drives (as a repairing
+    count's, and no repairing count's either); no trigger's or skill's `requires`, distance default or skill use reads it. `max` is from
+    1 to 1000, and `duration` is seconds, from 0.1 up to 600.
+  - **Rows:** one a talent, each its own key.
+  - **In driven fights with a weapon rotation against targets, with the talent:** the fight counts the enemies the talent's weapon hits (each landed hit,
+    while it's in hand) that it hasn't hit since the count last cleared, up to `max`, while the bonus isn't running.
+    - **The bonus:** a swap away from that weapon (at the swap's start, after its events) with a count starts it: `key` holds the count
+      for `duration` seconds and is 0 otherwise, and the count clears. Nothing counts while it runs, and a swap then does nothing. Its
+      end comes after every other event at its time, but before the weapon's decision then, as the cover clock's does; the count clears
+      again then.
+    - Only the talent's weapon counts. The source may point the count at the other weapon at a swap away with no count, or at the
+      bonus's end with it in hand; the result says so.
+    - Results report the key's time above 0 and its mean.
+  - **Other fights,** and static and preview results, keep the user's settings, and a fight with the talent but without a weapon
+    rotation says so. So does a fight against the dummy, one enemy that never goes, which would hold the count at 1.
+- `simulation.skillsIdle` is new on 2026-12-06 (ADR 0056: Streamline), optional: a list of `{ "talent", "key" }`, one per talent.
+  - **The key** is a selector with only the value `true` that nothing else drives: no trigger's key or bank, headshot cycle, pool, cover
+    count, zone mark, armor pass, target count, slot count or Decoy draw, nor the cover or `full_armor`. No trigger's or skill's
+    `requires` reads it, and a skill use can't wait on it. Talents may share a key.
+  - **In driven fights with skills and the talent,** each read (each shot or pellet) takes the key on while no skill is busy, and off
+    otherwise. Off is an empty value, so the user's setting doesn't stand in for it.
+    - **Busy:** a slot's use is out, or its cooldown runs or starts at that moment, by the fights' own cooldowns (a stocked skill while a
+      charge comes back; a held slot is ready). A shield the fight runs is busy throughout, up or cooling.
+    - **Never busy:** a slot with no skill the fight runs (empty, or its skill stepping aside).
+    - **Results** report the key's time on, measured at the fight's reads and deploys, with time the player is down left out.
+  - **Driven fights without skills,** other fights, and static and preview results keep the user's setting. A driven fight with the
+    talent but without skills says so.
+- `simulation.skillClocks` is new on 2026-12-06 (ADR 0056: Alternating Current), optional: a list of `{ "talent", "key", "every",
+  "max", "hold", "slots" }`, one per talent.
+  - **Fields:**
+    - `key` is a numeric input from 0, in whole numbers, up to at least `max`, of its own. Nothing else drives it: no trigger's key or
+      bank, headshot cycle, pool, cover count, target count or slot count, and no trigger's or skill's `requires`, distance default or
+      skill use reads it.
+    - `slots` is two different skill slots of the pack's `skillSlots`; the first starts.
+    - `every` is seconds, from 0.1 up to 60; `max` is from 1 to 1000; `hold` is seconds, whole steps of `every`, from one step up to
+      600.
+  - **The clock,** from the fight's start, whatever the skills do and while the player is down:
+    - the first slot gains 1 every `every` seconds up to `max` (reached at `max` x `every`), holds it for `hold` seconds from then, loses
+      1 every `every` seconds to 0, and stays at 0 to the period's end. The period is 2 x (`max` x `every` + `hold` - `every`);
+    - the second slot runs half a period behind, at 0 until then. Together they hold `max` once the first reaches it;
+    - with only one of the two slots holding a skill (an empty slot; a skill stepping aside still holds it), that skill keeps `max` once
+      reached.
+  - **In driven fights with skills and the talent,** a slot's skill reads its own count as `key` at its reads (each use's deploy, or a
+    live rate's batch); the player's state reads 0. Results report each slot's count, as `key@slot`, for slots holding a skill: its
+    time above 0 and its mean.
+  - **Driven fights without skills,** other fights, and static and preview results keep the user's setting. A driven fight with the
+    talent but without skills says so.
+- `simulation.coverTimers` is new on 2026-12-06 (ADR 0057: Overwatch), optional: a list of `{ "talent", "key", "after", "linger" }`,
+  one per talent.
+  - **Fields:**
+    - `key` is a selector with only the value `true` that nothing else drives: no trigger's key or bank, headshot cycle, pool, cover
+      count, zone mark, armor pass, target count, slot count, Decoy draw, idle key or clock, nor the cover or `full_armor`. No trigger's
+      or skill's `requires` reads it, and a skill use can't wait on it. Talents may share a key (Overwatch and its Perfect).
+    - `after` is seconds in cover, above 0 and up to 600; `linger` is seconds out of cover before the timer resets, from 0 up to 60.
+      Rows sharing a key share their `linger`.
+  - **In driven fights with the talent,** each read of the fight's state (each shot or pellet, and each skill's) takes the key on once
+    the player has been in cover for `after` seconds, and off `linger` seconds after leaving it. Off is an empty value, so the user's
+    setting doesn't stand in for it.
+    - **The open variant** (ADR 0049): each stay behind cover starts the timer from 0, the fight's first at 0 s. A stay at least
+      `after` long turns the key on from `after` into it until `linger` into the open phase after it. Times in the open shorter than
+      `linger` never reset it, so the fight is in cover throughout.
+    - **The peek cycle** is in cover throughout (peeking counts), and so is a fight without a cycle with the user's `in_cover` on: the
+      key is on from `after`.
+    - **Without a cycle and with `in_cover` off,** it's never on.
+    - **Down:** the key is off while the player is down, and getting up (a revive, ADR 0037) starts the timer from 0: in cover
+      throughout, on `after` seconds later; in the open variant, from the stay they got up in, or the next if they got up in the open.
+    - **Results** report the key's time on to the fight's end or the player's death, without the time down; with shared keys, the
+      longer.
+  - **Fights without talent triggers,** and static and preview results, keep the user's setting.
+- `simulation.skillAgents` is new on 2026-12-06 (ADR 0056: Overclock), optional: a list of `{ "talent", "key", "linger", "cut",
+  "agents" }`, one per talent.
+  - **Fields:**
+    - `key` is a selector with only the value `true` that nothing else drives: no trigger's key or bank, headshot cycle, pool, cover
+      count, zone mark, armor pass, target count, slot count, Decoy draw, idle key, clock or cover timer, nor the cover or `full_armor`.
+      No trigger's or skill's `requires` reads it, and a skill use can't wait on it. Talents may share a key (Overclock and its Perfect).
+    - `linger` is seconds the key stays on after the last agent ends, from 0 up to 60; `cut` is seconds off each running cooldown each
+      second an agent runs, above 0 and up to 60.
+    - `agents` is a list of `{ "skill", "seconds" }`, at least one, each a known active skill named once. `seconds` is optional: an
+      agent's life from its use's effects' start, above 0 and up to 600, for skills whose window isn't it; without it, the use's window
+      (a turret's time out). A use ended early (its repairs or health spent, or a revive) ends its agent then.
+  - **In driven fights with skills and the talent:**
+    - **The key:** each read of the fight's state takes it on while an agent of the build's runs, and for `linger` seconds after one
+      ends; off is an empty value. Each slot has one agent, its last use's, so a new use ends the one before. A skill stepping
+      aside in fights has none.
+    - **The cut:** at each whole second an agent of the row's runs, `cut` seconds come off each skill cooldown running then, a stocked
+      skill's charge coming back included. Not a use still out, whose cooldown hasn't started, nor one starting at that moment, nor
+      the shield's. No second passes while the player is down, so nothing is cut then.
+    - **Results** report the key's time on, from the agents' lives and the linger, to the fight's end or the player's death.
+  - **Driven fights without skills,** other fights, and static and preview results keep the user's setting. A driven fight with the
+    talent but without skills says so.
+- `whileAnyNewlyOn` is new on 2026-12-05 (ADR 0055: Galvanize), optional: a list of distinct known statuses (not `any`), on a `buff` on
+  `status_applied` with no `also`, `whileStatus` or `whileNewlyOn`. The buff gains only when one of them is among the statuses that
+  application newly put on the enemy being shot, from any source:
+  - the player's bullet or second;
+  - an `applyNow` roll (ADR 0046);
+  - a skill's control status on the enemy it reaches;
+  - a skill's own burn, bleed or poison, as its batch starts it.
+
+  A refresh isn't an application, and other enemies' statuses send nothing. A skill's own status waiting behind a talent's run of the
+  same status (R63) counts as it takes over, though the enemy held that status throughout. `whileNewlyOn` keeps hearing only the bullet's and second's
+  own statuses. `within` gates it on the fight's distance as on any event.
 - `simulation.headshotCycles` is new on 2026-11-17 (ADR 0021: Hotshot's Headache), optional: a list of `{ "talent", "weaponTag",
   "key", "repair", "bonusArmorCap", "allowance", "killFrom" }`, one per talent. `weaponTag` is a tag some weapon carries; `key` a
   selector with only `true` that no trigger drives; `repair`, `bonusArmorCap` and `allowance` stats, read as the fight starts;
@@ -1063,6 +1446,13 @@ only to an id that exists in the same collection.
   - `tickOnApply` (default false) adds a tick at the moment of each new
     application; otherwise the first tick lands one period after it.
   - How long a status lasts still comes from the `status` trigger that applies it.
+  - `durationBonus` (new on 2026-11-26, ADR 0043, optional) is a stat added inside this status's
+    duration factor: `(1 + status_effects + bonus)` in place of `(1 + status_effects)`, read from the
+    weapon in hand, as the source's `Bleed_Duration_Final` holds Trauma Specialist's
+    `Bleed_Duration_Mod_Bonus` beside Status Effects. It reaches every application that scales by
+    that factor: talents' and weapons' `status` rules, and blasts and spreads that scale. A running
+    status keeps the factor it started with. Skills' own statuses don't read it, since their
+    durations are stats of their own. A value leaving the factor at 0 or below refuses the fight.
 - `talentDamage` is new on 2026-11-02 and optional; the writer omits it when empty.
   Each entry is a talent's own damage over time, separate from the statuses' (R38:
   Toxic Delivery):
@@ -1258,7 +1648,12 @@ other numeric inputs. It never reads or separately parses the raw context string
   `pool` or `bank`: each enemy it reaches and leaves alive gains the rule's stacks as its own gains would, read when the
   player shoots that enemy (Unnerve's marks), with an `EnemyMarked` event. A rule a blast marks may have no `on`,
   gaining by marks alone. With the talent on both rotated weapons, each weapon's copy holds its own marks. `amount` is
-  optional then; a blast needs at least one of `amount`, `status` and `mark`.
+  optional then; a blast needs at least one of `amount`, `status` and `mark`. From 2026-11-25 (ADR 0039: Overwhelming Force) a blast may
+  name `withinStat`, a declared stat, in place of `within`: its value in metres at the fight's start, above 0 up to 50. It may also take
+  (all 2026-11-25, ADR 0039: Apex Predator's disorient) `targetWithin`, up to 50: only an event whose enemy is that near the player, by the fight's
+  distance, sets it off, so in a fight without a distance nothing does and the result names its talent (not with `mark`); `weaponOnly` (true): only an event with a
+  weapon behind it does, not a skill's, status's or talent's kill, and not on a skill event; and `fixedDuration` (true), with a status: its
+  `statusDuration` isn't scaled by the player's Status Effects.
 
 - `simulation.spreads` is new on 2026-11-09 (ADR 0013), optional: a talent's status spread. Each entry has `talent`,
   `within` (metres, above 0 up to 50) and `every` (seconds, 0 to 600; default 0). When a talent's status newly goes on
@@ -1273,6 +1668,15 @@ other numeric inputs. It never reads or separately parses the raw context string
   talent's own spread goes first. `skillStatuses` needs `statusDamage` rows for both burning and bleeding.
   Enemies stand on the line `enemySpacing` sets; without it the spread finds nobody, and the result names the talent.
   One spread per talent.
+  A spread takes `fromSkill`, `withinStat` and `repeat` (new on 2026-11-29, ADR 0047: Ortiz: Exuro's Chain Combustion): a chain from one
+  skill's own burn or bleed, in place of the talent's statuses. `fromSkill` names a skill whose fight row applies burning or bleeding with a `statusRate`, whose
+  `statusDamage` row the copies tick by;
+  `withinStat` (in place of `within`, which is then 0) is a stat read as the fight starts for the reach, clamped to 50 m, nobody at 0;
+  `repeat` (0.1 to 60 s) is how often it reaches again. While the enemy shot holds that skill's own status (as a `fromSkill` observer
+  reads it: the skill's own, dealing), as it newly goes on and then every `repeat`, read at the skill's ticks, each living enemy in reach
+  not carrying the status takes it as the player's, for one full application at the skill's rate. Its copies set nothing off, and a
+  copy on an enemy makes the skill's own wait there (R63). It takes no `every` and no `skillStatuses`; `withinStat` and `repeat` need
+  `fromSkill`.
 
 - `simulation.traps` is new on 2026-11-10 (ADR 0013), optional: a talent's trap on the enemies the player tagged. Each
   entry has `talent`, `tagAfter` (seconds, 0 to 10), `maxTags` (1 to 10), `status` (a known status; a burn or bleed needs
@@ -1297,6 +1701,12 @@ other numeric inputs. It never reads or separately parses the raw context string
   whole. Fights have no armor plates, so every hit moves its share. Enemies stand on the line `enemySpacing` sets;
   without it nothing moves, and the result names the talent. One redirect per talent, and a build with two is refused
   (Bewildered's 50% within 30 m, R94).
+
+- `simulation.shares` is new on 2026-11-26 (ADR 0042), optional: a talent sharing a critical pellet's damage among enemies it marked. Each entry has `talent`, `on` (`crit_pellet`), `key`
+  (the talent's own `buff` held on each enemy; no other kind of rule may have that key) and `share` (a declared stat, read as the fight starts, 0 to 100). After each critical pellet's rules, if
+  the enemy shot holds `key` (its copy in hand's, for a copied talent), every other enemy of the group holding it takes `share` times the damage the pellet dealt the enemy shot, at any distance,
+  whole (no armor or health factor of its own), as talent damage. It's no hit: it sets off no rule and can't crit. A kill by it is a kill elsewhere, as a blast's is. It needs several enemies
+  at once (`enemiesAtOnce`) and moves between them (`focusSeconds`), but no spacing; without them the result names the talent. One share per talent (Hostile Negotiations, R181).
 
 - `simulation.passOns` is new on 2026-11-09 (ADR 0013), optional: a talent's debuff passing on at a death. Each entry has
   `talent`, which must have a `talentDamage` row, and `within` (metres, above 0 up to 50). When an enemy dies with that

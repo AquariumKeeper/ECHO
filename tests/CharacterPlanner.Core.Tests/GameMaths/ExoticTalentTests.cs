@@ -212,7 +212,7 @@ public sealed class ExoticTalentTests
         }
     }
 
-    /// <summary>G47: Lady Death's Breathe Free amplifies its own weapon's next shot by 75%, once when duplicated.</summary>
+    /// <summary>G47: Lady Death's Breathe Free amplifies its own weapon's next shot by 120% (build 6644249; 75% before), once when duplicated.</summary>
     [Fact]
     public void G47LadyDeathBreatheFree()
     {
@@ -226,15 +226,15 @@ public sealed class ExoticTalentTests
                 CloseTo(Stats(b, Context((GamePack.WeaponSlotSelector, slot), ("lady_death_next_shot_active", flag))).Of("weapon_damage_multiplier"), 1, 1e-12);
             }
             var active = Resolve(b, Context((GamePack.WeaponSlotSelector, slot), ("lady_death_next_shot_active", "true")));
-            CloseTo(active.Calculation.Stats.Of("weapon_damage_multiplier"), 1.75, 1e-12);
-            CloseTo(active.Calculation.Stats.Of("equipped_weapon_damage"), baseline.Calculation.Stats.Of("equipped_weapon_damage") * 1.75, 1e-8);
+            CloseTo(active.Calculation.Stats.Of("weapon_damage_multiplier"), 2.2, 1e-12);
+            CloseTo(active.Calculation.Stats.Of("equipped_weapon_damage"), baseline.Calculation.Stats.Of("equipped_weapon_damage") * 2.2, 1e-8);
             var (value, found) = Contribution(active, "weapon_damage_multiplier", talentId);
             Assert.True(found, "missing Lady Death provenance");
-            CloseTo(value, .75, 1e-12);
+            CloseTo(value, 1.2, 1e-12);
             CloseTo(Stats(b, Context((GamePack.WeaponSlotSelector, Other(slot)), ("lady_death_next_shot_active", "true"))).Of("weapon_damage_multiplier"), 1, 1e-12);
         }
         var both = WeaponBuild(talentId, "secondary_weapon", WeaponBuild(talentId, "primary_weapon", Build()));
-        CloseTo(Stats(both, Context((GamePack.WeaponSlotSelector, "primary_weapon"), ("lady_death_next_shot_active", "true"))).Of("weapon_damage_multiplier"), 1.75, 1e-12);
+        CloseTo(Stats(both, Context((GamePack.WeaponSlotSelector, "primary_weapon"), ("lady_death_next_shot_active", "true"))).Of("weapon_damage_multiplier"), 2.2, 1e-12);
     }
 
     /// <summary>G47: Chatterbox's stacks add rate of fire (not the card's RPM) on its own weapon, once when duplicated.</summary>
@@ -249,11 +249,11 @@ public sealed class ExoticTalentTests
             foreach (var stacks in new[] { 0, 1, 3, 5 })
             {
                 var active = Resolve(b, Context((GamePack.WeaponSlotSelector, slot), ("chatterbox_stacks", Format(stacks))));
-                CloseTo(Delta(active, baseline, "rate_of_fire"), .25 * stacks, 1e-12);
+                CloseTo(Delta(active, baseline, "rate_of_fire"), .30 * stacks, 1e-12);
                 CloseTo(active.Calculation.Stats.Of("weapon_rpm"), baseline.Calculation.Stats.Of("weapon_rpm"), 1e-12);
                 var (value, found) = Contribution(active, "rate_of_fire", talentId);
                 Assert.True(found, "missing Chatterbox provenance");
-                CloseTo(value, .25 * stacks, 1e-12);
+                CloseTo(value, .30 * stacks, 1e-12);
             }
             CloseTo(Stats(b, Context((GamePack.WeaponSlotSelector, Other(slot)), ("chatterbox_stacks", "5"))).Of("rate_of_fire"), 0, 1e-12);
             foreach (var invalid in new[] { "-1", "0.5", "6", "NaN" })
@@ -264,7 +264,7 @@ public sealed class ExoticTalentTests
             }
         }
         var both = WeaponBuild(talentId, "secondary_weapon", WeaponBuild(talentId, "primary_weapon", Build()));
-        CloseTo(Stats(both, Context((GamePack.WeaponSlotSelector, "primary_weapon"), ("chatterbox_stacks", "5"))).Of("rate_of_fire"), 1.25, 1e-12);
+        CloseTo(Stats(both, Context((GamePack.WeaponSlotSelector, "primary_weapon"), ("chatterbox_stacks", "5"))).Of("rate_of_fire"), 1.5, 1e-12); // build 6644249: 30% a stack (was 25%)
     }
 
     /// <summary>G47: exotic assumptions stay out of a shared build, so the decoded build resolves without them.</summary>

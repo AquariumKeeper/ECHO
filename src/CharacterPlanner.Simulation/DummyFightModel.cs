@@ -54,6 +54,12 @@ public sealed record DummyFightOptions
     /// <summary>Seconds fully behind cover in each cycle: no shooting, a reload when the magazine isn't full (not when swapping when
     /// empty), enemy fire blocked.</summary>
     public double? CoverSeconds { get; init; }
+    /// <summary>
+    /// With <see cref="CoverSeconds"/>, in place of <see cref="PeekSeconds"/>: the open variant (ADR 0049). The player leaves cover to shoot
+    /// for this many seconds in each cycle, in the open: enemy fire lands at its normal chance and in-cover effects are off. The fight starts
+    /// behind cover. Null for no open variant.
+    /// </summary>
+    public double? OpenSeconds { get; init; }
     /// <summary>The share of the normal enemy hit chance that still lands while peeking, from 0 to 1. A cover cycle under incoming
     /// fire needs it, and there is no default.</summary>
     public double? PeekHitShare { get; init; }
@@ -98,6 +104,11 @@ public sealed record DummyFightOptions
     public const string TargetProfileInput = "enemy_target";
     /// <summary>The pack's selector for being in cover, on for a whole fight with a cover cycle.</summary>
     public const string CoverInput = "in_cover";
+    /// <summary>
+    /// The pack's "At full armor" selector (ADR 0050): on throughout a fight without enemy fire, where nothing lowers armor, and following
+    /// the player's armor in a fight under enemy fire with talent triggers. Other fights, static and preview results keep the setting.
+    /// </summary>
+    public const string FullArmorInput = "full_armor";
     /// <summary>The shortest peek or cover phase, in seconds: shorter phases would spend the fight's work budget on boundaries.</summary>
     public const double MinimumCoverPhase = 0.1;
     /// <summary>The longest peek or cover phase, in seconds.</summary>
@@ -117,7 +128,7 @@ public sealed record DummyFightOptions
     public const string AttackersInput = "enemy_attackers";
 
     /// <summary>Whether the fight runs a cover cycle; its two times come together.</summary>
-    public bool HasCoverCycle => PeekSeconds is not null;
+    public bool HasCoverCycle => PeekSeconds is not null || OpenSeconds is not null;
 
     /// <summary>Why a fight can't run a cover cycle, or null when it can. Shared by the engine and the desktop form.</summary>
     public static string? CoverCycleProblem(bool driven) => driven ? null : "A cover cycle requires talent triggers";
@@ -168,13 +179,16 @@ public sealed record DummyFightOptions
         if (!TargetSequence.IsDefault && TargetSequence.Length > MaximumTargetSequence) { throw new ArgumentOutOfRangeException(nameof(TargetSequence)); }
         if (!TargetDistances.IsDefault && (TargetDistances.Length > MaximumTargetSequence || TargetDistances.Any(meters => !double.IsFinite(meters) || meters < 0 || meters > MaximumDistance)))
         { throw new ArgumentOutOfRangeException(nameof(TargetDistances)); }
-        if ((PeekSeconds is null) != (CoverSeconds is null))
-        { throw new ArgumentException("A cover cycle needs the peek time and the cover time together", nameof(PeekSeconds)); }
-        if (PeekHitShare is not null && PeekSeconds is null)
+        if (PeekSeconds is not null && OpenSeconds is not null)
+        { throw new ArgumentException("A cover cycle peeks from cover or leaves it, not both", nameof(OpenSeconds)); }
+        if (HasCoverCycle != (CoverSeconds is not null))
+        { throw new ArgumentException("A cover cycle needs the peek time and the cover time together, or the open time and the cover time", nameof(PeekSeconds)); }
+        if (PeekHitShare is not null && !HasCoverCycle)
         { throw new ArgumentException("The peek hit share needs a cover cycle", nameof(PeekHitShare)); }
         if (IncludeIncoming && PeekSeconds is not null && PeekHitShare is null)
         { throw new ArgumentException("A cover cycle under incoming fire needs the peek hit share", nameof(PeekHitShare)); }
         if (PeekSeconds is { } peek && (!double.IsFinite(peek) || peek < MinimumCoverPhase || peek > MaximumCoverPhase)) { throw new ArgumentOutOfRangeException(nameof(PeekSeconds)); }
+        if (OpenSeconds is { } openTime && (!double.IsFinite(openTime) || openTime < MinimumCoverPhase || openTime > MaximumCoverPhase)) { throw new ArgumentOutOfRangeException(nameof(OpenSeconds)); }
         if (CoverSeconds is { } cover && (!double.IsFinite(cover) || cover < MinimumCoverPhase || cover > MaximumCoverPhase)) { throw new ArgumentOutOfRangeException(nameof(CoverSeconds)); }
         if (PeekHitShare is { } share && (!double.IsFinite(share) || share < 0 || share > 1)) { throw new ArgumentOutOfRangeException(nameof(PeekHitShare)); }
         if ((ArmorKits is null) != (ArmorKitAtPercent is null))

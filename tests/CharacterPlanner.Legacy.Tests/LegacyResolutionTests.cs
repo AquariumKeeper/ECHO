@@ -68,7 +68,49 @@ public sealed class LegacyResolutionTests
         // multiplier (the weapon in hand's headshot multiplier) and the talents' bonus on its factor (0 here).
         "practical_zone_fraction", "zone_hit_multiplier", "achilles_pulse_damage_bonus",
         // Combat Medic's bonus to the Reviver Hive (R166, 2026-11-24), 0 without it.
-        "reviver_hive_efficiency"];
+        "reviver_hive_efficiency",
+        // The bullets-only multiplier (R174, 2026-11-25), which equipped_weapon_damage now multiplies by: 1 in every frozen build, as their
+        // sets' stacks are off (its breakdown is compared with weapon_damage_multiplier's). Symphony's big bonus (R176, 2026-11-25), 0 unless its key is on.
+        "projectile_weapon_damage_multiplier", "symphony_big_bonus",
+        // Full Flag's share of a named enemy's armor and its raise by Red (R180, 2026-11-26), read only by fights with an enemy spacing.
+        "true_patriot_full_flag_armor_share", "true_patriot_full_flag_receiver_factor",
+        // Rigger's bonus in its readers' first bracket (R191, 2026-11-27), 0 unless its key is on, which no frozen build sets.
+        "rigger_skill_bonus",
+        // Stoic's own damage-taken factor (R204, 2026-12-03), 1 without Aegis's four pieces, which no frozen build has;
+        // enemy_damage_taken_factor and effective_hp read it, unchanged at 1.
+        "stoic_damage_taken_factor"];
+    // Build 6644249 (Y8S4, adopted 2026-11-26 as update-6644249.candidate.2) changes these frozen values on purpose (FEATURE_LEDGER.md): Foundry Bulwark's Makeshift
+    // Repairs with both its talents (35% to 50% with Process Refinery, 5 s to 3 s with Improved Materials), and the Scorpio's Starlight Receptors. Each is the frozen value,
+    // checked, and the new one; a weapon's stat is named by its slot.
+    private static readonly ImmutableDictionary<(string Fixture, string Stat), (double Frozen, double Now)> UpdatedValues = new Dictionary<(string, string), (double, double)>
+    {
+        [("foundry-shield", "makeshift_repairs_duration")] = (5, 3),
+        [("foundry-shield", "makeshift_repairs_share")] = (0.35, 0.5),
+        // The Scorpio's Starlight Receptors (critical hit chance 10% to 15%) raise its average body shot, and what follows from it.
+        [("hard-wired-skills", "primary_weapon/equipped_weapon_average_bodyshot_damage")] = (503973.424, 509860.964),
+        [("hard-wired-skills", "primary_weapon/equipped_weapon_bodyshot_dps")] = (1091942.4186666666, 1104698.7553333333),
+        [("hard-wired-skills", "primary_weapon/equipped_weapon_magazine_damage")] = (3527813.968, 3569026.7479999997),
+        [("hard-wired-skills", "primary_weapon/equipped_weapon_practical_firing_dps")] = (844724.6140666666, 853654.0497333332),
+        [("hard-wired-skills", "primary_weapon/equipped_weapon_practical_reload_cycle_dps")] = (544028.5575807228, 549779.3879991237),
+        [("hard-wired-skills", "primary_weapon/equipped_weapon_practical_shot_damage")] = (389872.89879999997, 393994.1767999999),
+        [("hard-wired-skills", "primary_weapon/equipped_weapon_reload_cycle_dps")] = (703244.4054501642, 711459.8774764512),
+        // Against the default target (resolve); the context's target holds out the same.
+        [("hard-wired-skills/resolve", "primary_weapon/equipped_weapon_target_bodyshots")] = (53, 52),
+        [("hard-wired-skills/resolve", "primary_weapon/equipped_weapon_target_magazines")] = (7.571428571428571, 7.428571428571429),
+        [("hard-wired-skills/resolve", "primary_weapon/equipped_weapon_target_time_to_kill")] = (36.5, 36.03846153846154),
+    }.ToImmutableDictionary();
+
+    private static string Fixture(string id) => id.StartsWith("division-fixtures/", StringComparison.Ordinal) ? id.Split('/')[1] : "";
+
+    // The value a frozen stat now has: the frozen one, but where the update moves it.
+    private static double Expected(string id, string stat, double frozen)
+    {
+        // A key may name the fixture's mode too ("hard-wired-skills/resolve-context").
+        if (!UpdatedValues.TryGetValue((Fixture(id) + "/" + id.Split('/')[^1], stat), out var moved) && !UpdatedValues.TryGetValue((Fixture(id), stat), out moved)) { return frozen; }
+        Assert.True(Near(moved.Frozen, frozen), $"{id} {stat}: the frozen value is {frozen:R}, not {moved.Frozen:R}");
+        return moved.Now;
+    }
+
     private sealed record Suite(byte[] PackBytes, int Count);
     private static readonly Dictionary<string, Suite> Suites = new(StringComparer.Ordinal)
     {
@@ -209,6 +251,25 @@ public sealed class LegacyResolutionTests
     }
 
     [Fact]
+    public void EachUpdatedValueIsAFrozenOne()
+    {
+        // Each allowance names a stat its fixture holds at the frozen value, in its mode or in either, so none sits unused.
+        foreach (var ((fixture, stat), moved) in UpdatedValues)
+        {
+            var parts = fixture.Split('/');
+            var modes = parts.Length > 1 ? [parts[1]] : new[] { "resolve", "resolve-context" };
+            var found = modes.Select(mode => Rows["division-fixtures/" + parts[0] + "/" + mode].GetProperty("response").GetProperty("result")).Select(result =>
+            {
+                if (!stat.Contains('/')) { return result.GetProperty("stats").TryGetProperty(stat, out var value) ? value.GetDouble() : double.NaN; }
+                var (slot, name) = (stat.Split('/')[0], stat.Split('/')[1]);
+                var weapon = result.GetProperty("weapons").EnumerateArray().Single(entry => entry.GetProperty("slot").GetString() == slot);
+                return weapon.GetProperty("stats").TryGetProperty(name, out var weaponValue) ? weaponValue.GetDouble() : double.NaN;
+            }).ToArray();
+            Assert.True(found.Any(value => Near(moved.Frozen, value)), $"{fixture} {stat} isn't frozen at {moved.Frozen:R}: {string.Join(", ", found)}");
+        }
+    }
+
+    [Fact]
     public void RetiredCasesExistAndNoDivisionCaseIsRetired()
     {
         Assert.All(Retired.Keys, id => Assert.True(Rows.ContainsKey(id), $"Retired case {id} is not in the corpus"));
@@ -270,11 +331,14 @@ public sealed class LegacyResolutionTests
             Assert.DoesNotContain(actual.Diagnostics, diagnostic => diagnostic.Severity == "error");
             var stats = weapon.GetProperty("stats").EnumerateObject().ToArray();
             Assert.NotEmpty(stats);
+            var differing = new List<string>();
             foreach (var stat in stats)
             {
                 Assert.True(actual.Calculation.Stats.TryGetValue(stat.Name, out var value), $"{slot} has no {stat.Name}");
-                Close(stat.Value.GetDouble(), value);
+                var expected = Expected(id, slot + "/" + stat.Name, stat.Value.GetDouble());
+                if (!Near(expected, value)) { differing.Add($"{slot} {stat.Name}: expected {expected:R}, actual {value:R}"); }
             }
+            Assert.True(differing.Count == 0, string.Join("; ", differing));
         }
     }
 
@@ -320,6 +384,7 @@ public sealed class LegacyResolutionTests
             if (division)
             {
                 Assert.Equal(0, actual.Calculation.Stats["artificer_skill_bonus"]);
+                Assert.Equal(0, actual.Calculation.Stats["rigger_skill_bonus"]);
                 Assert.Equal(5, actual.Calculation.Stats["booster_stim_seconds"], 12);
                 Assert.Equal(0, actual.Calculation.Stats["defender_drone_cut"]);
                 Assert.Equal(0, actual.Calculation.Stats["enemy_hit_removed_share"]);
@@ -329,8 +394,13 @@ public sealed class LegacyResolutionTests
                 Assert.Equal(1 + actual.Calculation.Stats["weapon_total_headshot_damage"], actual.Calculation.Stats["zone_hit_multiplier"], 12);
                 Assert.Equal(0, actual.Calculation.Stats["achilles_pulse_damage_bonus"]);
                 Assert.Equal(0, actual.Calculation.Stats["reviver_hive_efficiency"]);
+                Assert.Equal(1, actual.Calculation.Stats["projectile_weapon_damage_multiplier"]);
+                Assert.Equal(0, actual.Calculation.Stats["symphony_big_bonus"]);
+                Assert.Contains(actual.Calculation.Stats["true_patriot_full_flag_armor_share"], new[] { 0.3, 1.0 });
+                Assert.Equal(1, actual.Calculation.Stats["true_patriot_full_flag_receiver_factor"]);
+                Assert.Equal(1, actual.Calculation.Stats["stoic_damage_taken_factor"]);
             }
-            CheckValues(stats, division ? actual.Calculation.Stats.RemoveRange(AddedStats) : actual.Calculation.Stats);
+            CheckValues(stats, division ? actual.Calculation.Stats.RemoveRange(AddedStats) : actual.Calculation.Stats, id);
         });
         Add("buildOutputs", () =>
         {
@@ -395,21 +465,40 @@ public sealed class LegacyResolutionTests
                     continue;
                 }
                 Close(expected.GetProperty("base").GetDouble(), breakdown.Base);
-                Close(expected.GetProperty("final").GetDouble(), breakdown.Final);
+                Close(Expected(id, stat, expected.GetProperty("final").GetDouble()), breakdown.Final);
                 Assert.Equal(expected.GetProperty("clamped").GetBoolean(), breakdown.Clamped);
                 var contributions = expected.GetProperty("contributions").EnumerateArray().ToArray();
-                Assert.Equal(contributions.Length, breakdown.Contributions.Length);
+                // R174 moved Striker's, Heartbreaker's and Hunter's Fury's four-piece rows from the weapon damage multiplier to the bullets-only
+                // one, unchanged: here Striker's alone, in striker-rifle, with no stacks. The owner's calls of 2026-11-28 moved R174's first batch of
+                // talents the same way: here Ranger, in shotgun-close, and Perfect Ranger, in foundry-shield, where the context gives a distance.
+                var actualContributions = breakdown.Contributions;
+                if (division && stat == "weapon_damage_multiplier")
+                {
+                    var moved = actual.Calculation.Breakdowns["projectile_weapon_damage_multiplier"].Contributions;
+                    string[] want = id switch
+                    {
+                        _ when id.StartsWith("division-fixtures/striker-rifle/", StringComparison.Ordinal) => ["gear_set_striker_s_battlegear"],
+                        "division-fixtures/shotgun-close/resolve-context" => ["weapon_talent_ranger"],
+                        "division-fixtures/foundry-shield/resolve-context" => ["weapon_talent_perfect_ranger"],
+                        _ => [],
+                    };
+                    Assert.Equal(want, moved.Select(contribution => contribution.Source.Id));
+                    actualContributions = [.. actualContributions, .. moved];
+                }
+                Assert.Equal(contributions.Length, actualContributions.Length);
                 for (var index = 0; index < contributions.Length; index++)
                 {
                     var contribution = contributions[index];
-                    var value = breakdown.Contributions[index];
+                    var value = actualContributions[index];
                     var owner = contribution.GetProperty("source");
                     Assert.Equal(new ModifierSource(owner.GetProperty("kind").GetString()!, owner.GetProperty("id").GetString()!, owner.GetProperty("name").GetString()!,
                         owner.TryGetProperty("rank", out var rank) ? rank.GetInt32() : 0, OptionalString(owner, "slotId")), value.Source);
                     Assert.Equal(contribution.GetProperty("op").GetString(), value.Op);
                     // Buckets are removed; a bucketed contribution must not hide here.
                     Assert.Equal("", OptionalString(contribution, "bucket"));
-                    Close(contribution.GetProperty("value").GetDouble(), value.Value);
+                    // A value the update moves is its set's one contribution.
+                    var frozenValue = contribution.GetProperty("value").GetDouble();
+                    Close(contributions.Length == 1 && UpdatedValues.ContainsKey((Fixture(id), stat)) ? Expected(id, stat, frozenValue) : frozenValue, value.Value);
                 }
             }
             Assert.Equal(breakdowns.EnumerateObject().Count(), actual.Calculation.Breakdowns.Keys.Count(stat => !constants.Contains(stat) && !(division && AddedStats.Contains(stat))));
@@ -445,13 +534,15 @@ public sealed class LegacyResolutionTests
     }
 
     private static string OptionalString(JsonElement value, string name) => value.TryGetProperty(name, out var property) ? property.GetString()! : "";
-    private static void CheckValues(JsonElement expected, ImmutableDictionary<string, double> actual)
+    private static void CheckValues(JsonElement expected, ImmutableDictionary<string, double> actual, string id = "")
     {
         Assert.Equal(expected.EnumerateObject().Count(), actual.Count);
-        foreach (var pair in expected.EnumerateObject()) { Close(pair.Value.GetDouble(), actual[pair.Name]); }
+        var differing = expected.EnumerateObject().Select(pair => (pair.Name, Value: Expected(id, pair.Name, pair.Value.GetDouble()))).Where(pair => !Near(pair.Value, actual[pair.Name]))
+            .Select(pair => $"{pair.Name}: expected {pair.Value:R}, actual {actual[pair.Name]:R}").ToArray();
+        Assert.True(differing.Length == 0, string.Join("; ", differing));
     }
     // Raw double comparison for calculated stats, formula bases and contributions:
     // absolute 1e-12 plus relative 1e-12. IDs, order, bounds and diagnostics are exact.
-    private static void Close(double expected, double actual) =>
-        Assert.True(Math.Abs(expected - actual) <= 1e-12 + Math.Abs(expected) * 1e-12, $"Expected {expected:R}, actual {actual:R}");
+    private static void Close(double expected, double actual) => Assert.True(Near(expected, actual), $"Expected {expected:R}, actual {actual:R}");
+    private static bool Near(double expected, double actual) => Math.Abs(expected - actual) <= 1e-12 + Math.Abs(expected) * 1e-12;
 }

@@ -54,9 +54,9 @@ public sealed class CombatTriggerStateTests
     [Theory]
     [InlineData(14.999, "close", true)]
     [InlineData(15, "mid", true)]
-    [InlineData(20, "mid", true)]
-    [InlineData(20.001, "mid", false)]
-    [InlineData(25, "far", false)]
+    [InlineData(24.999, "mid", true)]
+    [InlineData(25, "far", true)]
+    [InlineData(25.001, "far", false)]
     [InlineData(1000, "far", false)]
     public void DistancePhasesAndInclusiveWithinUseDeclaredBoundaries(double distance, string phase, bool active)
     {

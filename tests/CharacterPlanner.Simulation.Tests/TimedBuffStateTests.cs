@@ -153,6 +153,287 @@ public sealed class TimedBuffStateTests
         Assert.Equal("trigger-unsupported", Assert.Throws<SimulationException>(() => new TimedBuffState([rule], new Dictionary<string, double>())).Code);
     }
 
+    private static SimTriggerDefinition Losing => new()
+    {
+        Talent = "set",
+        Key = "stacks",
+        On = "hit",
+        Kind = "stacks",
+        Max = 100,
+        MaxWith = new() { Talent = "chest", Max = 200 },
+        LossEvery = 1,
+        Loss = [new() { Above = 0, Amount = 1 }, new() { Above = 50, Amount = 2 }, new() { Above = 100, Amount = 3 }]
+    };
+
+    private static int Stacks(TimedBuffState state, double time) => int.Parse(state.Context(Empty, time)["stacks"], System.Globalization.CultureInfo.InvariantCulture);
+
+    [Fact]
+    public void ALossRunsEverySecondByTheCountItFinds()
+    {
+        // Striker's (R169): 1 up to 50, 2 up to 100, 3 above, at whole seconds of the fight, whatever was gained in between.
+        var state = new TimedBuffState([Losing with { Gain = 52 }], gearTalents: new HashSet<string> { "chest" });
+        state.Fire("hit", 0.25);
+        Assert.Equal([52, 50, 49, 48], new[] { 0.99, 1, 2, 3.5 }.Select(time => Stacks(state, time)));
+        Assert.Equal(1, state.NextExpiry is { } next ? Math.Floor(next) - 3 : -1);
+        // A gain neither puts off the next tick nor restarts the second: 48 + 52 = 100 loses 2 at 4, and a third takes it past 100.
+        state.Fire("hit", 3.9);
+        Assert.Equal([100, 98, 96], new[] { 3.95, 4, 5 }.Select(time => Stacks(state, time)));
+        state.Fire("hit", 5.5);
+        Assert.Equal([148, 145, 142], new[] { 5.6, 6, 7 }.Select(time => Stacks(state, time)));
+        // At a tick's own time the loss comes first; the gain then waits for the next tick.
+        state.Fire("hit", 7);
+        Assert.Equal([194, 191], new[] { 7, 8.0 }.Select(time => Stacks(state, time)));
+        // The raised cap, and the loss goes on at it.
+        state.Fire("hit", 8.5);
+        Assert.Equal([200, 197], new[] { 8.5, 9 }.Select(time => Stacks(state, time)));
+        // Every stack goes in the end: 101 to 197 at 3 (33 ticks, to 98), then 2 (24, to 50), then 1 (50).
+        Assert.Equal([98, 50, 1, 0], new[] { 9 + 33, 9 + 33 + 24, 9 + 33 + 24 + 49, 9 + 33 + 24 + 50.0 }.Select(time => Stacks(state, time)));
+        Assert.Null(state.NextExpiry);
+    }
+
+    [Fact]
+    public void ALossIsMeasuredAndClearedWithItsStacks()
+    {
+        var state = new TimedBuffState([Losing with { Gain = 2, ResetOn = "reload" }]);
+        state.Fire("hit", 0.5);
+        // Two stacks to 1 s, one to 2 s.
+        Assert.Equal(new TimedTriggerDuration(1.5, 2), state.Measure(10)["stacks"]);
+        state.Fire("hit", 0.6);
+        Assert.Equal(4, Stacks(state, 0.6));
+        state.Fire("reload", 0.75);
+        Assert.Equal(0, Stacks(state, 0.75));
+        // Ticks don't drift: 0.1 s ticks from the fight's start, at and between them.
+        var quick = new TimedBuffState([Losing with { LossEvery = 0.1, Loss = [new() { Above = 0, Amount = 1 }], Gain = 5 }]);
+        quick.Fire("hit", 0.1 * 3);
+        Assert.Equal([5, 4, 0], new[] { 0.1 * 3, 0.1 * 4, 0.1 * 8 }.Select(time => Stacks(quick, time)));
+        Assert.Equal("trigger-time-invalid", Assert.Throws<SimulationException>(() => quick.Fire("hit", 1e18)).Code);
+    }
+
+    [Fact]
+    public void ARaisedCapNeedsItsGearTalent()
+    {
+        foreach (var (talents, cap) in new (IReadOnlySet<string>?, int)[] { (null, 100), (new HashSet<string> { "other" }, 100), (new HashSet<string> { "chest" }, 200) })
+        {
+            var state = new TimedBuffState([Losing with { Gain = 150 }], gearTalents: talents);
+            state.Fire("hit", 0.5);
+            Assert.Equal(Math.Min(150, cap), Stacks(state, 0.5));
+            Assert.Equal(cap == 100, state.Gates(0.5).Open("stacks", whileFull: true));
+            state.Fire("hit", 0.6);
+            Assert.Equal(cap, Stacks(state, 0.6));
+        }
+    }
+
+    // Throttle Control's shape (R169): 5 at a stretch's first shot and each second of it, 6 lost each second from the last shot.
+    private static SimTriggerDefinition Firing => new()
+    { Talent = "set", Key = "stacks", On = "shot", Kind = "stacks", Max = 50, Gain = 5, FiringEvery = 1, LossEvery = 1, Loss = [new() { Above = 0, Amount = 6 }] };
+
+    [Theory]
+    [InlineData(0.1)]
+    [InlineData(0.25)]
+    [InlineData(1)]
+    public void FiringGainsByTimeWhateverTheRateOfFire(double interval)
+    {
+        var state = new TimedBuffState([Firing]);
+        for (var shot = 0; shot * interval <= 4; shot++)
+        {
+            state.Fire("shot", shot * interval);
+            // 5 at once and 5 a second, at the first shot that reaches it.
+            Assert.Equal(5 * ((int)Math.Floor(shot * interval) + 1), Stacks(state, shot * interval));
+        }
+        // It loses nothing until a second after the last shot, at 4, then 6 a second. A shot at that second itself would read all 25.
+        Assert.Equal([25, 25, 25, 19, 19, 13, 7, 1, 0], new[] { 4, 4.99, 5, 5.01, 5.9, 6.01, 7.01, 8.01, 9.01 }.Select(time => Stacks(state, time)));
+    }
+
+    [Fact]
+    public void AStretchOfFiringEndsAfterAGap()
+    {
+        var state = new TimedBuffState([Firing]);
+        foreach (var time in new[] { 0.3, 0.8, 1.5 }) { state.Fire("shot", time); }
+        Assert.Equal(10, Stacks(state, 1.5));
+        // Exactly a second apart is one stretch still: the second gain was due at 2.3, and nothing is lost at 2.5 itself.
+        state.Fire("shot", 2.5);
+        Assert.Equal([15, 15, 9], new[] { 2.5, 3.5, 3.51 }.Select(time => Stacks(state, time)));
+        // More than a second: a loss of 6 came at 3.5, and a new stretch gains 5 at once, its seconds and its loss counted from here.
+        state.Fire("shot", 3.6);
+        state.Fire("shot", 4.5);
+        Assert.Equal(14, Stacks(state, 4.5));
+        state.Fire("shot", 4.6);
+        Assert.Equal([19, 19, 13], new[] { 4.6, 5.5, 5.61 }.Select(time => Stacks(state, time)));
+        // Hits don't count as firing.
+        state.Fire("hit", 5.7);
+        Assert.Equal(13, Stacks(state, 5.7));
+    }
+
+    [Fact]
+    public void AGapOfWholeSecondsLosesOneTickFewerHoweverItRounds()
+    {
+        // A shot at the second tick's own moment stops it, whichever way the sums of intervals round.
+        for (var shots = 1; shots <= 100; shots++)
+        {
+            var state = new TimedBuffState([Firing with { Max = 1000, Gain = 100 }]);
+            var last = 0d;
+            state.Fire("shot", last);
+            for (var shot = 1; shot < shots; shot++) { state.Fire("shot", last += 60.0 / 750); }
+            var count = Stacks(state, last);
+            for (var piece = 0; piece < 25; piece++) { last += 60.0 / 750; }
+            Assert.Equal(count - 6, Stacks(state, last));
+            state.Fire("shot", last);
+            Assert.Equal(count - 6 + 100, Stacks(state, last));
+        }
+    }
+
+    [Fact]
+    public void AStretchGoesOnThroughASlowerWeaponsInterval()
+    {
+        // 55 RPM: a shot each 60/55 s. Each shot says how long the weapon waits, so the stretch goes on and the loss waits for it.
+        var interval = 60.0 / 55;
+        var state = new TimedBuffState([Firing with { Max = 1000 }]);
+        for (var shot = 0; shot < 12; shot++)
+        {
+            state.Fire("shot", shot * interval);
+            state.KeepFiring(shot * interval, interval);
+            Assert.Equal(5 * ((int)Math.Floor(shot * interval + 1e-9) + 1), Stacks(state, shot * interval));
+        }
+        var last = 11 * interval;
+        var held = Stacks(state, last);
+        Assert.Equal([held, held, held - 6, held - 12], new[] { last + 1, last + interval, last + interval + 0.01, last + interval + 1.01 }.Select(time => Stacks(state, time)));
+        // A faster weapon's interval changes nothing: the loss at a second, and a gap over it ends the stretch.
+        state.Fire("shot", 30);
+        state.KeepFiring(30, 0.1);
+        Assert.Equal([5, 5, 0], new[] { 30, 31, 31.01 }.Select(time => Stacks(state, time)));
+        state.Fire("shot", 31.05);
+        Assert.Equal(5, Stacks(state, 31.05));
+        state.KeepFiring(31.05, 2);
+        Assert.Equal(5, Stacks(state, 33.04));
+        Assert.Equal(0, Stacks(state, 33.06));
+        // It's the interval of the shot at that moment: one at another moment changes nothing, and each shot starts with the period's gap.
+        state.Fire("shot", 40);
+        state.KeepFiring(40, 2);
+        state.Fire("shot", 41.5);
+        Assert.Equal(10, Stacks(state, 41.5));
+        state.KeepFiring(41.9, 2);
+        Assert.Equal([10, 4], new[] { 42.5, 42.51 }.Select(time => Stacks(state, time)));
+        state.Fire("shot", 43);
+        state.Fire("shot", 43.5);
+        Assert.Equal(9, Stacks(state, 43.5));
+        // A loss further off than the interval stays where it was.
+        var late = new TimedBuffState([Firing with { LossEvery = 3 }]);
+        late.Fire("shot", 0);
+        late.KeepFiring(0, 2);
+        Assert.Equal([5, 5, 0], new[] { 2.5, 3, 3.01 }.Select(time => Stacks(late, time)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => state.KeepFiring(44, double.NaN));
+    }
+
+    [Fact]
+    public void FiringRulesKeepTheirOwnStretches()
+    {
+        var state = new TimedBuffState([Rule(), Firing, Firing with { Key = "other", FiringEvery = 0.5 }]);
+        foreach (var time in new[] { 0, 0.75, 1.25 }) { state.Fire("shot", time); }
+        // The first: one stretch, 5 at 0 and 5 at 1.25. The second: a gap of 0.75 ends its stretch, so 5 at 0, at 0.75 and at 1.25.
+        Assert.Equal((10, "15"), (Stacks(state, 1.25), state.Context(Empty, 1.25)["other"]));
+    }
+
+    [Fact]
+    public void FiringHoldsTheCapWithoutBankingGains()
+    {
+        var state = new TimedBuffState([Firing with { MaxWith = new() { Talent = "chest", Max = 75 } }], gearTalents: new HashSet<string> { "chest" });
+        for (var shot = 0; shot <= 200; shot++) { state.Fire("shot", shot * 0.1); }
+        Assert.Equal(75, Stacks(state, 20));
+        Assert.Equal([75, 69, 63], new[] { 20.5, 21.01, 22.01 }.Select(time => Stacks(state, time)));
+        state.Fire("shot", 22.5);
+        Assert.Equal(68, Stacks(state, 22.5));
+    }
+
+    [Fact]
+    public void GatedStacksReadTheirKeyAsItStoodBeforeTheEvent()
+    {
+        // Heartstopper's shape (R169): a headshot pulses its enemy for 5 s; hits on it gain, the pulsing hit doesn't.
+        SimTriggerDefinition[] rules = [new() { Talent = "set", Key = "pulsed", On = "headshot", Kind = "buff", Duration = 5, ResetOn = "target_death" },
+            new() { Talent = "set", Key = "stacks", On = "hit", Kind = "stacks", Max = 50, WhileKey = "pulsed", LossEvery = 1, Loss = [new() { Above = 0, Amount = 2 }] }];
+        var state = new TimedBuffState(rules);
+        void Shot(double time, bool head = false) { state.Fire("hit", time); if (head) { state.Fire("headshot", time); } }
+        Shot(0.1);
+        Shot(0.2, head: true);
+        Assert.Equal(0, Stacks(state, 0.2));
+        Shot(0.3);
+        Shot(0.4);
+        Assert.Equal(2, Stacks(state, 0.4));
+        // The pulse is each enemy's own, and ends with it.
+        state.HoldEnemy(new EnemyMarks(), 0.5);
+        Shot(0.5);
+        Assert.Equal(2, Stacks(state, 0.5));
+        Shot(0.6, head: true);
+        Shot(0.7);
+        state.Fire("target_death", 0.8);
+        Shot(0.9);
+        Assert.Equal([3, 1], new[] { 0.9, 1.0 }.Select(time => Stacks(state, time)));
+        // A key held on from outside these rules opens the gate too.
+        state.MarkedKey = time => time < 2 ? "pulsed" : "other";
+        Shot(1.5);
+        Assert.Equal(2, Stacks(state, 1.5));
+        Shot(2.5);
+        Assert.Equal(0, Stacks(state, 2.5));
+        foreach (var rule in new[] { rules[1] with { WhileKey = "stacks" }, rules[1] with { On = "", GainWhileHolstered = 1, WeaponTags = ["tag"], Loss = [], LossEvery = 0 },
+            Firing with { WhileKey = "pulsed" } })
+        { Assert.Equal("trigger-unsupported", Assert.Throws<SimulationException>(() => new TimedBuffState([rules[0], rule])).Code); }
+    }
+
+    public static TheoryData<string> BadLosses => [.. BadLoss.Keys];
+
+    private static readonly Dictionary<string, SimTriggerDefinition> BadLoss = new(StringComparer.Ordinal)
+    {
+        ["no rows"] = Losing with { Loss = [] },
+        ["no period"] = Losing with { LossEvery = 0 },
+        ["short period"] = Losing with { LossEvery = 0.05 },
+        ["long period"] = Losing with { LossEvery = 601 },
+        ["infinite period"] = Losing with { LossEvery = double.PositiveInfinity },
+        ["starts above 0"] = Losing with { Loss = [new() { Above = 1, Amount = 1 }] },
+        ["out of order"] = Losing with { Loss = [new() { Above = 0, Amount = 1 }, new() { Above = 50, Amount = 2 }, new() { Above = 50, Amount = 3 }] },
+        ["no amount"] = Losing with { Loss = [new() { Above = 0, Amount = 0 }] },
+        ["a duration"] = Losing with { Duration = 5 },
+        ["a pool"] = Losing with { MaxWith = null, Pool = "shared", PoolMax = 10 },
+        ["per enemy"] = Losing with { ResetOn = "target_death" },
+        ["per enemy, consumed"] = Losing with { ConsumeOn = "target_death" },
+        ["per enemy, also reset"] = Losing with { ResetOn = "reload", AlsoResetOn = "target_death" },
+        ["a refresh"] = Losing with { Refresh = true },
+        ["holstered gains"] = Losing with { GainWhileHolstered = 1, WeaponTags = ["tag"] },
+        ["too much"] = Losing with { Loss = [new() { Above = 0, Amount = 10001 }] },
+        ["raised and pooled"] = Losing with { Loss = [], LossEvery = 0, Pool = "shared", PoolMax = 10 },
+        ["on a buff"] = Losing with { Kind = "buff", Max = 0, MaxWith = null, Duration = 0, ConsumeOn = "reload" },
+        ["firing on a hit"] = Firing with { On = "hit" },
+        ["firing with an also"] = Firing with { Also = [new() { On = "hit", Gain = 1 }] },
+        ["firing without a loss"] = Firing with { Loss = [], LossEvery = 0 },
+        ["firing losing sooner"] = Firing with { LossEvery = 0.5 },
+        ["firing too often"] = Firing with { FiringEvery = 0.05 },
+        ["firing seldom"] = Firing with { FiringEvery = 601, LossEvery = 601 },
+        ["firing spaced"] = Firing with { Every = 2 },
+        ["firing counted"] = Firing with { Count = 2 },
+        ["firing with a status"] = Firing with { WhileStatus = "burning" },
+        ["firing while the player has a status"] = Firing with { WhilePlayerStatus = "burning" },
+        ["firing some weapons"] = Firing with { WeaponTags = ["tag"] },
+        ["firing cleared"] = Firing with { ResetOn = "reload" },
+        ["firing spent"] = Firing with { ConsumeOn = "kill" },
+        ["firing purged"] = Firing with { Purge = true },
+        ["firing refilling"] = Firing with { Refill = true },
+        ["firing with differing types"] = Firing with { DifferentTypes = true, WeaponTypes = ["tag"] },
+        ["firing within a range"] = Firing with { Within = 10 },
+        ["firing beyond a range"] = Firing with { Beyond = 10 },
+        ["raised to its own cap"] = Losing with { MaxWith = new() { Talent = "chest", Max = 100 } },
+        ["raised by nothing"] = Losing with { MaxWith = new() { Max = 200 } },
+        ["raised and magazine sized"] = Losing with { MaxMagazine = 0.5 },
+        ["raised too far"] = Losing with { MaxWith = new() { Talent = "chest", Max = 10001 } }
+    };
+
+    [Theory]
+    [MemberData(nameof(BadLosses))]
+    public void ALossThatDoesntFitIsRefused(string name)
+    {
+        Assert.Equal("trigger-unsupported", Assert.Throws<SimulationException>(() => new TimedBuffState([BadLoss[name]])).Code);
+        // Nor do two rules share a losing key.
+        foreach (var rule in new[] { Losing with { MaxWith = null }, Losing with { Loss = [], LossEvery = 0 } })
+        { Assert.Equal("trigger-key-conflict", Assert.Throws<SimulationException>(() => new TimedBuffState([rule, rule with { On = "crit" }])).Code); }
+    }
+
     [Fact]
     public void GatesReadActiveKeysAndFullStacks()
     {
@@ -914,18 +1195,19 @@ public sealed class TimedBuffStateTests
     }
 
     [Fact]
-    public void CommittedMosquitoSongActivatesOnTheFifthHitAndExpires()
+    public void CommittedMosquitoSongActivatesOnTheThirdHitAndExpires()
     {
+        // Build 6644249: three stacks trigger it (five before).
         var files = Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "packs", "division-2"))
             .ToDictionary(path => Path.GetFileName(path), path => (ReadOnlyMemory<byte>)File.ReadAllBytes(path));
         var pack = Assert.IsType<CompiledPackExpressions>(PackValidator.Load(files).Compiled);
         var rule = pack.Pack.Simulation.Triggers.Single(rule => rule.Talent == "weapon_talent_mosquito_song");
         var state = new TimedBuffState([rule]);
-        for (var hit = 0; hit < 4; hit++) { state.Fire("hit", hit); }
-        Assert.False(state.Context(Empty, 3).ContainsKey(rule.Key));
-        state.Fire("hit", 4);
-        Assert.Equal("true", state.Context(Empty, 4)[rule.Key]);
-        Assert.False(state.Context(Empty, 9).ContainsKey(rule.Key));
+        for (var hit = 0; hit < 2; hit++) { state.Fire("hit", hit); }
+        Assert.False(state.Context(Empty, 1).ContainsKey(rule.Key));
+        state.Fire("hit", 2);
+        Assert.Equal("true", state.Context(Empty, 2)[rule.Key]);
+        Assert.False(state.Context(Empty, 7).ContainsKey(rule.Key));
     }
 
     [Theory]
@@ -1224,7 +1506,7 @@ public sealed class TimedBuffStateTests
         var state = new TimedBuffState([new() { Talent = "ablative", Key = "ready", On = "armor_break", Kind = "ready", Duration = 45,
             Grant = "temporary_armor", GrantAmount = 0.8, GrantDuration = 10 }]);
         state.Fire("armor_break", 0);
-        Assert.Equal(new TriggerGrant("temporary_armor", 0.8, 10, 0), Assert.Single(state.TakeGrants()));
+        Assert.Equal(new TriggerGrant("temporary_armor", 0.8, 10, 0) { Talent = "ablative" }, Assert.Single(state.TakeGrants()));
         state.Fire("armor_break", 30);
         Assert.Empty(state.TakeGrants());
         state.Fire("armor_break", 45);

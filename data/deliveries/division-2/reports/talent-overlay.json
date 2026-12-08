@@ -2,716 +2,900 @@
   "ok": true,
   "format": "shade-tech.planner-talent-rule-candidate",
   "version": 1,
-  "implementation_sha256": "dad6f671780193b2fb150796af18c950da2c3c3e83f9d518aa0f3ab039c7280d",
-  "base_manifest_sha256": "92b4603b19f9d23202b6ba20e3840a45c5594dc59d08fac5f237d0ea0e39da32",
-  "overlay_plan_sha256": "529a7ca17095f2abe154371b6f111cef385eb8a783d22a368d5110c5a5944f70",
-  "evidence_packet_sha256": "647c0eb5ccb9b50bff9ec0062505ddd36685d756f58619ace8bc25f9ef1c4f32",
-  "pack_manifest_sha256": "e417acb4ff14589aa77b912c11df3a9edafc32ecc6538e9fae9522dd10907bbe",
-  "candidate_version": "y8s3.3-pve.2026-11-24.r168.candidate.1",
+  "implementation_sha256": "079dd16410796ff73840fc35ac6dd0130eb76a2f03b1e23b6c391d8cdb753668",
+  "base_manifest_sha256": "ad933713072feb04e0e651796383bf744e80a768a5a7ff31402f1d575eabd685",
+  "overlay_plan_sha256": "3d6f8591b31415d4328c792eb951e69edb25e73e3cf58d91d185a4eace51924b",
+  "evidence_packet_sha256": "d79a9fc5d610d81f20fd862768d3d0d590c5de19537e31d35763522a5ccff92d",
+  "pack_manifest_sha256": "fdc2774f9cab11826174c83ead94412b978709cdf43f84aaa5613e63cdeaff92",
+  "candidate_version": "y8s4-pve.2026-12-07.r221.candidate.1",
   "changes": [
     {
       "document": "rules.json",
-      "collection": "items",
-      "op": "replace",
+      "collection": "selectors",
+      "op": "append",
       "match": {
-        "id": "primary_weapon_prima_donna"
+        "id": "precision_strike_target_within_20m"
       },
-      "before": {
-        "id": "primary_weapon_prima_donna",
-        "name": "Prima Donna",
-        "slot": "primary_weapon",
-        "tags": [
-          "weapon",
-          "weapon_m44",
-          "weapon_type_marksman_rifle",
-          "exotic"
-        ],
-        "weapon": {
-          "weapon_base_damage": 417692,
-          "weapon_rpm": 55,
-          "weapon_magazine_size": 7,
-          "weapon_reload_time": 4.29,
-          "weapon_optimal_range": 55,
-          "weapon_base_headshot_damage": 0
-        },
-        "attributeSlots": "primary_weapon_6",
-        "modSlots": "primary_weapon_78",
-        "talentSlots": "primary_weapon_89",
-        "upgrade": "primary_weapon_1"
-      },
+      "before": null,
       "after": {
-        "id": "primary_weapon_prima_donna",
-        "name": "Prima Donna",
-        "slot": "primary_weapon",
-        "tags": [
-          "weapon",
-          "weapon_scar",
-          "weapon_type_marksman_rifle",
-          "exotic"
+        "id": "precision_strike_target_within_20m",
+        "name": "Precision Strike target within 20 m",
+        "values": [
+          "true"
         ],
-        "weapon": {
-          "weapon_base_damage": 417692,
-          "weapon_rpm": 55,
-          "weapon_magazine_size": 7,
-          "weapon_reload_time": 4.99,
-          "weapon_optimal_range": 55,
-          "weapon_base_headshot_damage": 0,
-          "weapon_long_range": 80,
-          "weapon_max_range": 100,
-          "weapon_tactical_reload_time": 4.69,
-          "weapon_switch_speed_multiplier": 1.05,
-          "weapon_falloff_floor": 0.344408
-        },
-        "attributeSlots": "primary_weapon_6",
-        "modSlots": "primary_weapon_78",
-        "talentSlots": "primary_weapon_89",
-        "upgrade": "primary_weapon_1"
+        "section": "Enemy target",
+        "description": "Assume the enemy is within 20 m (20 m included) for Precision Strike's bonus, which reaches only enemies that close. Fights with talent triggers and a distance read it from the enemy's distance at each hit; without a distance it's your setting (R219). Fights without talent triggers, and static and preview results, keep your setting."
       },
       "evidence_paths": [
-        "sources/player_weapon_marksmanrifle_scar_t3_v1_exotic.mitem",
-        "sources/player_weapon_marksmanrifle_scar_t3.mweapon",
-        "sources/player_weapon_marksmanrifle_scar.mweapon",
-        "sources/weapon_sniper_v1.mweapon",
-        "docs/R2_REMAINING.md",
-        "docs/R25_SWAP_TIMES.md",
-        "docs/FALLOFF_FLOOR_SOURCE_REVIEW.md"
+        "docs/R219_SOURCE_REVIEW.md"
       ],
-      "rationale": "Its own declaration (mapped from its card): reload 4,690 ms and 4,990 ms empty, and the SCAR marksman rifle's 1.05 swap, family and minimum damage 306 (of 888.48), with the sniper base's 80 and 100 m. (R168.)",
-      "position": 906
+      "rationale": "R221 item 1: Precision Strike's reach as a key of its own, required by the bonus's modifiers, as Hunter's Fury's 15 m (R219 section 2: the modifier's maximum target distance is the 20 m threshold, read at each hit, inference).",
+      "position": 157
     },
     {
       "document": "rules.json",
-      "collection": "items",
-      "op": "replace",
+      "collection": "numericInputs",
+      "op": "append",
       "match": {
-        "id": "secondary_weapon_prima_donna"
+        "id": "perfect_precision_strike_stacks"
       },
-      "before": {
-        "id": "secondary_weapon_prima_donna",
-        "name": "Prima Donna",
-        "slot": "secondary_weapon",
-        "tags": [
-          "weapon",
-          "weapon_m44",
-          "weapon_type_marksman_rifle",
-          "exotic"
-        ],
-        "weapon": {
-          "weapon_base_damage": 417692,
-          "weapon_rpm": 55,
-          "weapon_magazine_size": 7,
-          "weapon_reload_time": 4.29,
-          "weapon_optimal_range": 55,
-          "weapon_base_headshot_damage": 0
-        },
-        "attributeSlots": "primary_weapon_6",
-        "modSlots": "primary_weapon_78",
-        "talentSlots": "primary_weapon_89",
-        "upgrade": "primary_weapon_1"
-      },
+      "before": null,
       "after": {
-        "id": "secondary_weapon_prima_donna",
-        "name": "Prima Donna",
-        "slot": "secondary_weapon",
-        "tags": [
-          "weapon",
-          "weapon_scar",
-          "weapon_type_marksman_rifle",
-          "exotic"
-        ],
-        "weapon": {
-          "weapon_base_damage": 417692,
-          "weapon_rpm": 55,
-          "weapon_magazine_size": 7,
-          "weapon_reload_time": 4.99,
-          "weapon_optimal_range": 55,
-          "weapon_base_headshot_damage": 0,
-          "weapon_long_range": 80,
-          "weapon_max_range": 100,
-          "weapon_tactical_reload_time": 4.69,
-          "weapon_switch_speed_multiplier": 1.05,
-          "weapon_falloff_floor": 0.344408
-        },
-        "attributeSlots": "primary_weapon_6",
-        "modSlots": "primary_weapon_78",
-        "talentSlots": "primary_weapon_89",
-        "upgrade": "primary_weapon_1"
+        "id": "perfect_precision_strike_stacks",
+        "name": "Perfect Precision Strike Stacks",
+        "description": "Perfect Precision Strike's stacks (0 to 2), each 35% amplified damage while the bonus runs. Driven fights with talent triggers and a distance count them: one for each kill with this weapon of an enemy more than 20 m away, not while the bonus runs, spent at the bonus's end (R219). Without a distance it's your setting. Fights without talent triggers, and static and preview results, keep your setting.",
+        "min": 0,
+        "max": 2,
+        "default": 0
       },
       "evidence_paths": [
-        "sources/player_weapon_marksmanrifle_scar_t3_v1_exotic.mitem",
-        "sources/player_weapon_marksmanrifle_scar_t3.mweapon",
-        "sources/player_weapon_marksmanrifle_scar.mweapon",
-        "sources/weapon_sniper_v1.mweapon",
-        "docs/R2_REMAINING.md",
-        "docs/R25_SWAP_TIMES.md",
-        "docs/FALLOFF_FLOOR_SOURCE_REVIEW.md"
+        "docs/R219_SOURCE_REVIEW.md"
       ],
-      "rationale": "Its own declaration (mapped from its card): reload 4,690 ms and 4,990 ms empty, and the SCAR marksman rifle's 1.05 swap, family and minimum damage 306 (of 888.48), with the sniper base's 80 and 100 m. (R168.)",
-      "position": 907
+      "rationale": "R221 item 1: Perfect Precision Strike's stacks as a key of their own: a spendsStacks buff spends one stacks rule's key, which no other rule spends, so the Perfect can't share the ordinary's.",
+      "position": 106
     },
     {
       "document": "rules.json",
-      "collection": "items",
-      "op": "replace",
+      "collection": "selectors",
+      "op": "append",
       "match": {
-        "id": "primary_weapon_police_ump_45"
+        "id": "perfect_precision_strike_active"
       },
-      "before": {
-        "id": "primary_weapon_police_ump_45",
-        "name": "Police UMP-45",
-        "slot": "primary_weapon",
-        "tags": [
-          "weapon",
-          "weapon_ump_45",
-          "weapon_type_smg"
-        ],
-        "weapon": {
-          "weapon_base_damage": 63691.5,
-          "weapon_rpm": 650,
-          "weapon_magazine_size": 25,
-          "weapon_reload_time": 1.67,
-          "weapon_optimal_range": 19,
-          "weapon_base_headshot_damage": 0.5
-        },
-        "attributeSlots": "primary_weapon_4",
-        "modSlots": "primary_weapon_43",
-        "talentSlots": "primary_weapon_49",
-        "upgrade": "primary_weapon_1"
-      },
+      "before": null,
       "after": {
-        "id": "primary_weapon_police_ump_45",
-        "name": "Police UMP-45",
-        "slot": "primary_weapon",
-        "tags": [
-          "weapon",
-          "weapon_ump_45",
-          "weapon_type_smg"
+        "id": "perfect_precision_strike_active",
+        "name": "Perfect Precision Strike close-range bonus",
+        "values": [
+          "true"
         ],
-        "weapon": {
-          "weapon_base_damage": 63691.5,
-          "weapon_rpm": 650,
-          "weapon_magazine_size": 25,
-          "weapon_reload_time": 1.67,
-          "weapon_optimal_range": 19,
-          "weapon_base_headshot_damage": 0.5,
-          "weapon_long_range": 30,
-          "weapon_max_range": 100,
-          "weapon_tactical_reload_time": 1.37,
-          "weapon_switch_speed_multiplier": 1,
-          "weapon_falloff_floor": 0.723354
-        },
-        "attributeSlots": "primary_weapon_4",
-        "modSlots": "primary_weapon_43",
-        "talentSlots": "primary_weapon_49",
-        "upgrade": "primary_weapon_1"
+        "section": "Talents and gear",
+        "description": "Assume Perfect Precision Strike's bonus is running: its stacks spent by a hit within 20 m, for 5 s. Driven fights with talent triggers and a distance set it: on for 5 s from this weapon's first hit within 20 m (20 m included) while it holds stacks, which kills beyond 20 m with it give (R219). The bonus reaches enemies within 20 m only (Precision Strike target within 20 m). Without a distance it's your setting. Fights without talent triggers, and static and preview results, keep your setting."
       },
       "evidence_paths": [
-        "sources/player_weapon_submachinegun_ump45_t2_v1.mitem",
-        "sources/player_weapon_submachinegun_ump45_t2.mweapon",
-        "sources/player_weapon_submachinegun_ump45.mweapon",
-        "sources/weapon_submachinegun_v1.mweapon",
-        "docs/R2_REMAINING.md",
-        "docs/R25_SWAP_TIMES.md",
-        "docs/FALLOFF_FLOOR_SOURCE_REVIEW.md"
+        "docs/R219_SOURCE_REVIEW.md"
       ],
-      "rationale": "Inferred: the item is the only one with this display name, but its community row stays unmapped (R2_REMAINING.md). The UMP-45's 1.0 swap, 1,370 ms reload, 30 and 100 m, and 98 of 135.48, the same as the Tactical UMP-45's. (R168.)",
-      "position": 748
+      "rationale": "R221 item 1: Perfect Precision Strike's bonus as a key of its own: a spendsStacks buff's key is its own rule's.",
+      "position": 158
+    },
+    {
+      "document": "simulation.json",
+      "collection": "triggers",
+      "op": "append",
+      "match": {
+        "talent": "weapon_talent_precision_strike",
+        "key": "precision_strike_stacks"
+      },
+      "before": null,
+      "after": {
+        "talent": "weapon_talent_precision_strike",
+        "key": "precision_strike_stacks",
+        "on": "kill",
+        "kind": "stacks",
+        "beyond": 20,
+        "max": 3,
+        "assumeWithoutDistance": true
+      },
+      "evidence_paths": [
+        "docs/R219_SOURCE_REVIEW.md"
+      ],
+      "rationale": "R221 item 1: R219 section 2: a kill with this weapon of an enemy strictly beyond the 20 m threshold adds a stack, up to 3, not while the bonus runs; a stacks rule on kill (a weapon talent's kill is its own weapon's) with beyond 20, stepping aside without a distance (ADR 0059).",
+      "position": 262
+    },
+    {
+      "document": "simulation.json",
+      "collection": "triggers",
+      "op": "append",
+      "match": {
+        "talent": "weapon_talent_precision_strike",
+        "key": "precision_strike_active"
+      },
+      "before": null,
+      "after": {
+        "talent": "weapon_talent_precision_strike",
+        "key": "precision_strike_active",
+        "on": "hit",
+        "kind": "buff",
+        "within": 20,
+        "duration": 5,
+        "spendsStacks": "precision_strike_stacks",
+        "assumeWithoutDistance": true
+      },
+      "evidence_paths": [
+        "docs/R219_SOURCE_REVIEW.md"
+      ],
+      "rationale": "R221 item 1: R219 section 2: the first hit with this weapon within 20 m (20 m included) with stacks starts the 5 s bonus at the stacks then held, and the stacks clear at its end; a spendsStacks buff with within 20 (ADR 0059).",
+      "position": 263
+    },
+    {
+      "document": "simulation.json",
+      "collection": "triggers",
+      "op": "append",
+      "match": {
+        "talent": "weapon_talent_precision_strike",
+        "key": "precision_strike_target_within_20m"
+      },
+      "before": null,
+      "after": {
+        "talent": "weapon_talent_precision_strike",
+        "key": "precision_strike_target_within_20m",
+        "kind": "distance",
+        "within": 20,
+        "assumeWithoutDistance": true
+      },
+      "evidence_paths": [
+        "docs/R219_SOURCE_REVIEW.md"
+      ],
+      "rationale": "R221 item 1: R219 section 2: the bonus reaches only targets within 20 m, checked at each hit (inference); a distance rule within 20 on the key the modifiers require.",
+      "position": 264
+    },
+    {
+      "document": "simulation.json",
+      "collection": "triggers",
+      "op": "append",
+      "match": {
+        "talent": "weapon_talent_perfect_precision_strike",
+        "key": "perfect_precision_strike_stacks"
+      },
+      "before": null,
+      "after": {
+        "talent": "weapon_talent_perfect_precision_strike",
+        "key": "perfect_precision_strike_stacks",
+        "on": "kill",
+        "kind": "stacks",
+        "beyond": 20,
+        "max": 2,
+        "assumeWithoutDistance": true
+      },
+      "evidence_paths": [
+        "docs/R219_SOURCE_REVIEW.md"
+      ],
+      "rationale": "R221 item 1: R219 section 2: a kill with this weapon of an enemy strictly beyond the 20 m threshold adds a stack, up to 2, not while the bonus runs; a stacks rule on kill (a weapon talent's kill is its own weapon's) with beyond 20, stepping aside without a distance (ADR 0059).",
+      "position": 265
+    },
+    {
+      "document": "simulation.json",
+      "collection": "triggers",
+      "op": "append",
+      "match": {
+        "talent": "weapon_talent_perfect_precision_strike",
+        "key": "perfect_precision_strike_active"
+      },
+      "before": null,
+      "after": {
+        "talent": "weapon_talent_perfect_precision_strike",
+        "key": "perfect_precision_strike_active",
+        "on": "hit",
+        "kind": "buff",
+        "within": 20,
+        "duration": 5,
+        "spendsStacks": "perfect_precision_strike_stacks",
+        "assumeWithoutDistance": true
+      },
+      "evidence_paths": [
+        "docs/R219_SOURCE_REVIEW.md"
+      ],
+      "rationale": "R221 item 1: R219 section 2: the first hit with this weapon within 20 m (20 m included) with stacks starts the 5 s bonus at the stacks then held, and the stacks clear at its end; a spendsStacks buff with within 20 (ADR 0059).",
+      "position": 266
+    },
+    {
+      "document": "simulation.json",
+      "collection": "triggers",
+      "op": "append",
+      "match": {
+        "talent": "weapon_talent_perfect_precision_strike",
+        "key": "precision_strike_target_within_20m"
+      },
+      "before": null,
+      "after": {
+        "talent": "weapon_talent_perfect_precision_strike",
+        "key": "precision_strike_target_within_20m",
+        "kind": "distance",
+        "within": 20,
+        "assumeWithoutDistance": true
+      },
+      "evidence_paths": [
+        "docs/R219_SOURCE_REVIEW.md"
+      ],
+      "rationale": "R221 item 1: R219 section 2: the bonus reaches only targets within 20 m, checked at each hit (inference); a distance rule within 20 on the key the modifiers require.",
+      "position": 267
+    },
+    {
+      "document": "simulation.json",
+      "collection": "bonusArmorStacks",
+      "op": "append",
+      "match": {
+        "talent": "gear_talent_intimidate"
+      },
+      "before": null,
+      "after": {
+        "talent": "gear_talent_intimidate",
+        "key": "intimidate_stacks",
+        "every": 0.3,
+        "max": 9
+      },
+      "evidence_paths": [
+        "docs/R219_SOURCE_REVIEW.md"
+      ],
+      "rationale": "R221 item 1: R219 section 3: a 0.3 s rule clock adds an instance while bonus armor is above 0, up to 9, and all go within 0.3 s of bonus armor reaching 0 (ADR 0059).",
+      "position": 0
+    },
+    {
+      "document": "simulation.json",
+      "collection": "triggers",
+      "op": "append",
+      "match": {
+        "talent": "gear_talent_intimidate",
+        "key": "intimidate_active"
+      },
+      "before": null,
+      "after": {
+        "talent": "gear_talent_intimidate",
+        "key": "intimidate_active",
+        "kind": "distance",
+        "within": 10,
+        "assumeWithoutDistance": true
+      },
+      "evidence_paths": [
+        "docs/R219_SOURCE_REVIEW.md"
+      ],
+      "rationale": "R221 item 1: R219 section 3: each instance's myMaxTargetDistance 10, read at each hit (inference); intimidate_active now stands only for the 10 m reach, a distance rule within 10.",
+      "position": 268
+    },
+    {
+      "document": "simulation.json",
+      "collection": "bonusArmorStacks",
+      "op": "append",
+      "match": {
+        "talent": "gear_talent_perfect_intimidate"
+      },
+      "before": null,
+      "after": {
+        "talent": "gear_talent_perfect_intimidate",
+        "key": "intimidate_stacks",
+        "every": 0.3,
+        "max": 10
+      },
+      "evidence_paths": [
+        "docs/R219_SOURCE_REVIEW.md"
+      ],
+      "rationale": "R221 item 1: R219 section 3: a 0.3 s rule clock adds an instance while bonus armor is above 0, up to 10, and all go within 0.3 s of bonus armor reaching 0 (ADR 0059).",
+      "position": 1
+    },
+    {
+      "document": "simulation.json",
+      "collection": "triggers",
+      "op": "append",
+      "match": {
+        "talent": "gear_talent_perfect_intimidate",
+        "key": "intimidate_active"
+      },
+      "before": null,
+      "after": {
+        "talent": "gear_talent_perfect_intimidate",
+        "key": "intimidate_active",
+        "kind": "distance",
+        "within": 10,
+        "assumeWithoutDistance": true
+      },
+      "evidence_paths": [
+        "docs/R219_SOURCE_REVIEW.md"
+      ],
+      "rationale": "R221 item 1: R219 section 3: each instance's myMaxTargetDistance 10, read at each hit (inference); intimidate_active now stands only for the 10 m reach, a distance rule within 10.",
+      "position": 269
+    },
+    {
+      "document": "simulation.json",
+      "collection": "repairStacks",
+      "op": "append",
+      "match": {
+        "talent": "weapon_talent_you_can_look_but_you_can_t_touch"
+      },
+      "before": null,
+      "after": {
+        "talent": "weapon_talent_you_can_look_but_you_can_t_touch",
+        "key": "prima_donna_stacks",
+        "start": 5,
+        "every": 5,
+        "max": 5
+      },
+      "evidence_paths": [
+        "docs/R219_SOURCE_REVIEW.md"
+      ],
+      "rationale": "R221 item 1: R219 section 4: 5 stacks out of combat; each damage event taken with the weapon in hand spends one and is given back by a ChangeHealth of its amount (inference: a full repair after the hit lands); one back every 5 s on a clock from entering combat, up to 5 (ADR 0059).",
+      "position": 0
+    },
+    {
+      "document": "simulation.json",
+      "collection": "swapStacks",
+      "op": "append",
+      "match": {
+        "talent": "weapon_talent_busy_little_bee"
+      },
+      "before": null,
+      "after": {
+        "talent": "weapon_talent_busy_little_bee",
+        "key": "busy_little_bee_stacks",
+        "max": 10,
+        "duration": 10
+      },
+      "evidence_paths": [
+        "docs/R219_SOURCE_REVIEW.md"
+      ],
+      "rationale": "R221 item 1: R219 section 1: each enemy the Bee hits that isn't on the list since the last clear adds a stack, up to 10, while the bonus is off; a swap away with stacks starts the 10 s bonus at that count and clears the count (ADR 0059).",
+      "position": 0
     },
     {
       "document": "rules.json",
-      "collection": "items",
+      "collection": "selectors",
       "op": "replace",
       "match": {
-        "id": "secondary_weapon_police_ump_45"
+        "id": "precision_strike_active"
       },
       "before": {
-        "id": "secondary_weapon_police_ump_45",
-        "name": "Police UMP-45",
-        "slot": "secondary_weapon",
-        "tags": [
-          "weapon",
-          "weapon_ump_45",
-          "weapon_type_smg"
+        "id": "precision_strike_active",
+        "name": "Precision Strike close-range bonus",
+        "values": [
+          "true"
         ],
-        "weapon": {
-          "weapon_base_damage": 63691.5,
-          "weapon_rpm": 650,
-          "weapon_magazine_size": 25,
-          "weapon_reload_time": 1.67,
-          "weapon_optimal_range": 19,
-          "weapon_base_headshot_damage": 0.5
-        },
-        "attributeSlots": "primary_weapon_4",
-        "modSlots": "primary_weapon_43",
-        "talentSlots": "primary_weapon_49",
-        "upgrade": "primary_weapon_1"
+        "section": "Talents and gear",
+        "description": "Assume the stacks have been used to activate the close-range damage bonus. Set the applicable stack count separately."
       },
       "after": {
-        "id": "secondary_weapon_police_ump_45",
-        "name": "Police UMP-45",
-        "slot": "secondary_weapon",
-        "tags": [
-          "weapon",
-          "weapon_ump_45",
-          "weapon_type_smg"
+        "id": "precision_strike_active",
+        "name": "Precision Strike close-range bonus",
+        "values": [
+          "true"
         ],
-        "weapon": {
-          "weapon_base_damage": 63691.5,
-          "weapon_rpm": 650,
-          "weapon_magazine_size": 25,
-          "weapon_reload_time": 1.67,
-          "weapon_optimal_range": 19,
-          "weapon_base_headshot_damage": 0.5,
-          "weapon_long_range": 30,
-          "weapon_max_range": 100,
-          "weapon_tactical_reload_time": 1.37,
-          "weapon_switch_speed_multiplier": 1,
-          "weapon_falloff_floor": 0.723354
-        },
-        "attributeSlots": "primary_weapon_4",
-        "modSlots": "primary_weapon_43",
-        "talentSlots": "primary_weapon_49",
-        "upgrade": "primary_weapon_1"
+        "section": "Talents and gear",
+        "description": "Assume Precision Strike's bonus is running: its stacks spent by a hit within 20 m, for 5 s. Driven fights with talent triggers and a distance set it: on for 5 s from this weapon's first hit within 20 m (20 m included) while it holds stacks, which kills beyond 20 m with it give (R219). The bonus reaches enemies within 20 m only (Precision Strike target within 20 m). Without a distance it's your setting. Fights without talent triggers, and static and preview results, keep your setting."
       },
       "evidence_paths": [
-        "sources/player_weapon_submachinegun_ump45_t2_v1.mitem",
-        "sources/player_weapon_submachinegun_ump45_t2.mweapon",
-        "sources/player_weapon_submachinegun_ump45.mweapon",
-        "sources/weapon_submachinegun_v1.mweapon",
-        "docs/R2_REMAINING.md",
-        "docs/R25_SWAP_TIMES.md",
-        "docs/FALLOFF_FLOOR_SOURCE_REVIEW.md"
+        "docs/R219_SOURCE_REVIEW.md"
       ],
-      "rationale": "Inferred: the item is the only one with this display name, but its community row stays unmapped (R2_REMAINING.md). The UMP-45's 1.0 swap, 1,370 ms reload, 30 and 100 m, and 98 of 135.48, the same as the Tactical UMP-45's. (R168.)",
-      "position": 749
+      "rationale": "R221 item 2: what driven fights do with the key, and where the setting stands (ADR 0059).",
+      "position": 67
     },
     {
       "document": "rules.json",
-      "collection": "items",
+      "collection": "selectors",
       "op": "replace",
       "match": {
-        "id": "primary_weapon_the_ravenous"
+        "id": "intimidate_active"
       },
       "before": {
-        "id": "primary_weapon_the_ravenous",
-        "name": "The Ravenous",
-        "slot": "primary_weapon",
-        "tags": [
-          "weapon",
-          "weapon_sig",
-          "weapon_type_rifle",
-          "exotic"
+        "id": "intimidate_active",
+        "name": "Intimidate eligible close target",
+        "values": [
+          "true"
         ],
-        "weapon": {
-          "weapon_base_damage": 134360,
-          "weapon_rpm": 240,
-          "weapon_magazine_size": 60,
-          "weapon_reload_time": 2.4,
-          "weapon_optimal_range": 50,
-          "weapon_base_headshot_damage": 0.8
-        },
-        "attributeSlots": "primary_weapon_5",
-        "modSlots": "primary_weapon_61",
-        "talentSlots": "primary_weapon_75",
-        "upgrade": "primary_weapon_1"
+        "section": "Talents and gear",
+        "description": "Assume bonus armor and a target within 10 meters make Intimidate eligible. Set the current stack count separately."
       },
       "after": {
-        "id": "primary_weapon_the_ravenous",
-        "name": "The Ravenous",
-        "slot": "primary_weapon",
-        "tags": [
-          "weapon",
-          "weapon_sig",
-          "weapon_type_rifle",
-          "exotic"
+        "id": "intimidate_active",
+        "name": "Intimidate target within 10 m",
+        "values": [
+          "true"
         ],
-        "weapon": {
-          "weapon_base_damage": 134360,
-          "weapon_rpm": 240,
-          "weapon_magazine_size": 60,
-          "weapon_reload_time": 2.4,
-          "weapon_optimal_range": 50,
-          "weapon_base_headshot_damage": 0.8,
-          "weapon_long_range": 80,
-          "weapon_max_range": 100,
-          "weapon_tactical_reload_time": 2.1,
-          "weapon_switch_speed_multiplier": 1.4,
-          "weapon_falloff_floor": 0.454864
-        },
-        "attributeSlots": "primary_weapon_5",
-        "modSlots": "primary_weapon_61",
-        "talentSlots": "primary_weapon_75",
-        "upgrade": "primary_weapon_1"
+        "section": "Enemy target",
+        "description": "Assume the enemy is within 10 m for Intimidate. Fights with talent triggers and a distance read it from the enemy's distance at each hit, 10 m included; without one it's your setting. Set the stacks separately (R219). Fights without talent triggers, and static and preview results, keep your setting."
       },
       "evidence_paths": [
-        "sources/player_weapon_rifle_gilboadbr_exotic_v1.mitem",
-        "sources/player_weapon_rifle_gilboadbr_exotic.mweapon",
-        "sources/weapon_rifle_v1.mweapon",
-        "docs/R2_REMAINING.md",
-        "docs/R26_PELLETS.md",
-        "docs/R25_SWAP_TIMES.md",
-        "docs/FALLOFF_FLOOR_SOURCE_REVIEW.md"
+        "docs/R219_SOURCE_REVIEW.md"
       ],
-      "rationale": "Inferred: the item is the only one with this display name, but its community row stays unmapped (R2_REMAINING.md). Its own weapon's 1.4 swap and 2,100 ms reload, and the rifle base's 80 and 100 m and 65 of 142.9. (R168.)",
-      "position": 834
+      "rationale": "R221 item 2: what driven fights do with the key, and where the setting stands (ADR 0059).",
+      "position": 44
     },
     {
       "document": "rules.json",
-      "collection": "items",
+      "collection": "numericInputs",
       "op": "replace",
       "match": {
-        "id": "secondary_weapon_the_ravenous"
+        "id": "precision_strike_stacks"
       },
       "before": {
-        "id": "secondary_weapon_the_ravenous",
-        "name": "The Ravenous",
-        "slot": "secondary_weapon",
-        "tags": [
-          "weapon",
-          "weapon_sig",
-          "weapon_type_rifle",
-          "exotic"
-        ],
-        "weapon": {
-          "weapon_base_damage": 134360,
-          "weapon_rpm": 240,
-          "weapon_magazine_size": 60,
-          "weapon_reload_time": 2.4,
-          "weapon_optimal_range": 50,
-          "weapon_base_headshot_damage": 0.8
-        },
-        "attributeSlots": "primary_weapon_5",
-        "modSlots": "primary_weapon_61",
-        "talentSlots": "primary_weapon_75",
-        "upgrade": "primary_weapon_1"
+        "id": "precision_strike_stacks",
+        "name": "Precision Strike Stacks",
+        "description": "Assumed current Precision Strike stacks (0\u20133); ordinary Precision Strike caps at 3 and Perfect Precision Strike caps at 2. precision_strike_active asserts the qualifying close-target hit and 5-second bonus window. Kill distance, target distance, stack generation, consumption, and timing are not simulated.",
+        "min": 0,
+        "max": 3,
+        "default": 0
       },
       "after": {
-        "id": "secondary_weapon_the_ravenous",
-        "name": "The Ravenous",
-        "slot": "secondary_weapon",
-        "tags": [
-          "weapon",
-          "weapon_sig",
-          "weapon_type_rifle",
-          "exotic"
-        ],
-        "weapon": {
-          "weapon_base_damage": 134360,
-          "weapon_rpm": 240,
-          "weapon_magazine_size": 60,
-          "weapon_reload_time": 2.4,
-          "weapon_optimal_range": 50,
-          "weapon_base_headshot_damage": 0.8,
-          "weapon_long_range": 80,
-          "weapon_max_range": 100,
-          "weapon_tactical_reload_time": 2.1,
-          "weapon_switch_speed_multiplier": 1.4,
-          "weapon_falloff_floor": 0.454864
-        },
-        "attributeSlots": "primary_weapon_5",
-        "modSlots": "primary_weapon_61",
-        "talentSlots": "primary_weapon_75",
-        "upgrade": "primary_weapon_1"
+        "id": "precision_strike_stacks",
+        "name": "Precision Strike Stacks",
+        "description": "Precision Strike's stacks (0 to 3), each 20% amplified damage while the bonus runs. Driven fights with talent triggers and a distance count them: one for each kill with this weapon of an enemy more than 20 m away, not while the bonus runs, spent at the bonus's end (R219). Without a distance it's your setting. Fights without talent triggers, and static and preview results, keep your setting.",
+        "min": 0,
+        "max": 3,
+        "default": 0
       },
       "evidence_paths": [
-        "sources/player_weapon_rifle_gilboadbr_exotic_v1.mitem",
-        "sources/player_weapon_rifle_gilboadbr_exotic.mweapon",
-        "sources/weapon_rifle_v1.mweapon",
-        "docs/R2_REMAINING.md",
-        "docs/R26_PELLETS.md",
-        "docs/R25_SWAP_TIMES.md",
-        "docs/FALLOFF_FLOOR_SOURCE_REVIEW.md"
+        "docs/R219_SOURCE_REVIEW.md"
       ],
-      "rationale": "Inferred: the item is the only one with this display name, but its community row stays unmapped (R2_REMAINING.md). Its own weapon's 1.4 swap and 2,100 ms reload, and the rifle base's 80 and 100 m and 65 of 142.9. (R168.)",
-      "position": 835
+      "rationale": "R221 item 2: what driven fights do with the key, and where the setting stands (ADR 0059).",
+      "position": 58
     },
     {
       "document": "rules.json",
-      "collection": "items",
+      "collection": "numericInputs",
       "op": "replace",
       "match": {
-        "id": "primary_weapon_cooler"
+        "id": "intimidate_stacks"
       },
       "before": {
-        "id": "primary_weapon_cooler",
-        "name": "Cooler",
-        "slot": "primary_weapon",
-        "tags": [
-          "weapon",
-          "weapon_cooler",
-          "weapon_type_rifle",
-          "named"
-        ],
-        "weapon": {
-          "weapon_base_damage": 0,
-          "weapon_rpm": 320,
-          "weapon_magazine_size": 100,
-          "weapon_reload_time": 3,
-          "weapon_optimal_range": 60,
-          "weapon_base_headshot_damage": 0
-        },
-        "attributeSlots": "primary_weapon_5",
-        "talentSlots": "primary_weapon_79",
-        "upgrade": "primary_weapon_1"
+        "id": "intimidate_stacks",
+        "name": "Intimidate Stacks",
+        "description": "Assumed current Intimidate stacks (0\u201310); ordinary Intimidate caps at 9 and Perfect Intimidate at 10. intimidate_active asserts valid bonus armor and a target within 10m. Bonus-armor generation, stack timing, loss, and target distance are not inferred.",
+        "min": 0,
+        "max": 10,
+        "default": 0
       },
       "after": {
-        "id": "primary_weapon_cooler",
-        "name": "Cooler",
-        "slot": "primary_weapon",
-        "tags": [
-          "weapon",
-          "weapon_cooler",
-          "weapon_type_rifle",
-          "named"
-        ],
-        "weapon": {
-          "weapon_base_damage": 0,
-          "weapon_rpm": 320,
-          "weapon_magazine_size": 100,
-          "weapon_reload_time": 3,
-          "weapon_optimal_range": 60,
-          "weapon_base_headshot_damage": 0,
-          "weapon_long_range": 80,
-          "weapon_max_range": 100,
-          "weapon_tactical_reload_time": 2.5,
-          "weapon_switch_speed_multiplier": 1
-        },
-        "attributeSlots": "primary_weapon_5",
-        "talentSlots": "primary_weapon_79",
-        "upgrade": "primary_weapon_1"
+        "id": "intimidate_stacks",
+        "name": "Intimidate Stacks",
+        "description": "Intimidate's stacks (0 to 10; ordinary Intimidate caps at 9 and Perfect Intimidate at 10), each 4% amplified weapon damage. Driven fights under enemy fire count them: one every 0.3 s from the fight's start while you have bonus armor, all lost at a tick without it or while you're down (R219). A driven fight without enemy fire keeps your setting. Fights without talent triggers, and static and preview results, keep your setting.",
+        "min": 0,
+        "max": 10,
+        "default": 0
       },
       "evidence_paths": [
-        "sources/player_weapon_rifle_m1a_t3_v1_named.mitem",
-        "sources/player_weapon_rifle_m1a_t3.mweapon",
-        "sources/player_weapon_rifle_m1a.mweapon",
-        "sources/weapon_rifle_v1.mweapon",
-        "docs/R2_REMAINING.md",
-        "docs/R26_PELLETS.md",
-        "docs/R25_SWAP_TIMES.md",
-        "docs/FALLOFF_FLOOR_SOURCE_REVIEW.md"
+        "docs/R219_SOURCE_REVIEW.md"
       ],
-      "rationale": "Inferred: the item is the only one with this display name, but its community row stays unmapped (R2_REMAINING.md). The rifle base's 1.0 swap through the M1A, its 2,500 ms reload, 80 and 100 m. Its damage is 0, so it has no floor. (R168.)",
-      "position": 850
+      "rationale": "R221 item 2: what driven fights do with the key, and where the setting stands (ADR 0059).",
+      "position": 57
     },
     {
       "document": "rules.json",
-      "collection": "items",
+      "collection": "numericInputs",
       "op": "replace",
       "match": {
-        "id": "secondary_weapon_cooler"
+        "id": "prima_donna_stacks"
       },
       "before": {
-        "id": "secondary_weapon_cooler",
-        "name": "Cooler",
-        "slot": "secondary_weapon",
-        "tags": [
-          "weapon",
-          "weapon_cooler",
-          "weapon_type_rifle",
-          "named"
-        ],
-        "weapon": {
-          "weapon_base_damage": 0,
-          "weapon_rpm": 320,
-          "weapon_magazine_size": 100,
-          "weapon_reload_time": 3,
-          "weapon_optimal_range": 60,
-          "weapon_base_headshot_damage": 0
-        },
-        "attributeSlots": "primary_weapon_5",
-        "talentSlots": "primary_weapon_79",
-        "upgrade": "primary_weapon_1"
+        "id": "prima_donna_stacks",
+        "name": "Prima Donna Stacks",
+        "description": "Assumed current You can look...but you can't touch stacks (0\u20135); each adds 22% amplified weapon damage. Out-of-combat eligibility, damage-triggered stack consumption, replenishment timing, and repairs are not simulated.",
+        "min": 0,
+        "max": 5,
+        "default": 0
       },
       "after": {
-        "id": "secondary_weapon_cooler",
-        "name": "Cooler",
-        "slot": "secondary_weapon",
-        "tags": [
-          "weapon",
-          "weapon_cooler",
-          "weapon_type_rifle",
-          "named"
-        ],
-        "weapon": {
-          "weapon_base_damage": 0,
-          "weapon_rpm": 320,
-          "weapon_magazine_size": 100,
-          "weapon_reload_time": 3,
-          "weapon_optimal_range": 60,
-          "weapon_base_headshot_damage": 0,
-          "weapon_long_range": 80,
-          "weapon_max_range": 100,
-          "weapon_tactical_reload_time": 2.5,
-          "weapon_switch_speed_multiplier": 1
-        },
-        "attributeSlots": "primary_weapon_5",
-        "talentSlots": "primary_weapon_79",
-        "upgrade": "primary_weapon_1"
+        "id": "prima_donna_stacks",
+        "name": "Prima Donna Stacks",
+        "description": "You can look...but you can't touch's stacks (0 to 5), each 22% amplified weapon damage. Driven fights under enemy fire count them: 5 at the fight's start, one more every 5 s from it, up to 5; each hit taken with the weapon in hand spends one and is repaired, armor and health, bonus armor and a downing hit excepted (R219). A driven fight without enemy fire keeps your setting. Fights without talent triggers, and static and preview results, keep your setting.",
+        "min": 0,
+        "max": 5,
+        "default": 0
       },
       "evidence_paths": [
-        "sources/player_weapon_rifle_m1a_t3_v1_named.mitem",
-        "sources/player_weapon_rifle_m1a_t3.mweapon",
-        "sources/player_weapon_rifle_m1a.mweapon",
-        "sources/weapon_rifle_v1.mweapon",
-        "docs/R2_REMAINING.md",
-        "docs/R26_PELLETS.md",
-        "docs/R25_SWAP_TIMES.md",
-        "docs/FALLOFF_FLOOR_SOURCE_REVIEW.md"
+        "docs/R219_SOURCE_REVIEW.md"
       ],
-      "rationale": "Inferred: the item is the only one with this display name, but its community row stays unmapped (R2_REMAINING.md). The rifle base's 1.0 swap through the M1A, its 2,500 ms reload, 80 and 100 m. Its damage is 0, so it has no floor. (R168.)",
-      "position": 851
+      "rationale": "R221 item 2: what driven fights do with the key, and where the setting stands (ADR 0059).",
+      "position": 59
     },
     {
       "document": "rules.json",
-      "collection": "items",
+      "collection": "numericInputs",
       "op": "replace",
       "match": {
-        "id": "sidearm_busy_little_bee"
+        "id": "busy_little_bee_stacks"
       },
       "before": {
-        "id": "sidearm_busy_little_bee",
+        "id": "busy_little_bee_stacks",
+        "name": "Busy Little Bee Stacks",
+        "description": "Assumed Busy Little Bee stacks carried into the swap (0\u201310), each amplifying weapon damage by 20% for 10 seconds after swapping away from the weapon (G401). Applies while another weapon is active. Stack generation from shots at different targets and the duration are not simulated.",
+        "min": 0,
+        "max": 10,
+        "default": 0
+      },
+      "after": {
+        "id": "busy_little_bee_stacks",
+        "name": "Busy Little Bee Stacks",
+        "description": "Busy Little Bee's bonus (0 to 10 stacks), each 20% amplified weapon damage, on both weapons, for 10 s after swapping away from the Bee. Driven fights with a weapon rotation against targets count it: one stack for each enemy the Bee hits not hit since the stacks last cleared, then held for 10 s from a swap away and 0 otherwise (R219). Fights without a rotation, and against the dummy, keep your setting. Fights without talent triggers, and static and preview results, keep your setting.",
+        "min": 0,
+        "max": 10,
+        "default": 0
+      },
+      "evidence_paths": [
+        "docs/R219_SOURCE_REVIEW.md"
+      ],
+      "rationale": "R221 item 2: what driven fights do with the key, and where the setting stands (ADR 0059).",
+      "position": 21
+    },
+    {
+      "document": "rules.json",
+      "collection": "talents",
+      "op": "replace",
+      "match": {
+        "id": "weapon_talent_precision_strike"
+      },
+      "before": {
+        "id": "weapon_talent_precision_strike",
+        "name": "Precision Strike",
+        "description": "Killing enemies farther than 20m builds up stacks. Max stack is 3. Hitting an enemy within 20m will use stacks to provide 20% amplified damage per stack to enemies within 20m for 5s.",
+        "modifiers": [
+          {
+            "stat": "weapon_damage_multiplier",
+            "op": "mult",
+            "value": "0.20 * min(context_value('precision_strike_stacks'), 3)",
+            "requires": {
+              "precision_strike_active": "true"
+            }
+          }
+        ],
+        "coverage": {
+          "status": "complete",
+          "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
+        }
+      },
+      "after": {
+        "id": "weapon_talent_precision_strike",
+        "name": "Precision Strike",
+        "description": "Killing enemies farther than 20m builds up stacks. Max stack is 3. Hitting an enemy within 20m will use stacks to provide 20% amplified damage per stack to enemies within 20m for 5s.",
+        "modifiers": [
+          {
+            "stat": "weapon_damage_multiplier",
+            "op": "mult",
+            "value": "0.20 * min(context_value('precision_strike_stacks'), 3)",
+            "requires": {
+              "precision_strike_active": "true",
+              "precision_strike_target_within_20m": "true"
+            }
+          },
+          {
+            "stat": "skill_damage_multiplier",
+            "op": "mult",
+            "value": "0.20 * min(context_value('precision_strike_stacks'), 3)",
+            "requires": {
+              "precision_strike_active": "true",
+              "precision_strike_target_within_20m": "true"
+            }
+          }
+        ],
+        "coverage": {
+          "status": "partial",
+          "omits": [
+            "whether stacks survive holstering (R219 section 2); fights keep them",
+            "the bonus's reach to skills: fights give it to skill damage through Skill Damage Multiplier while the weapon is in hand, and not to statuses or the other weapon after a swap (a holstered effect can't read a key copied per weapon)",
+            "the kill's and hit's distance: fights read each enemy's own, where the source measures killer to victim (inference)",
+            "the outside trigger that sets the stacks to the max (R219 section 2, inference: a mode's pre-buff)",
+            "the PvP values (PvP: up to 3 stacks, 25 m, 18% a stack, 8 s)"
+          ],
+          "evidence": "R219_SOURCE_REVIEW.md sections 0 and 2: kills with this weapon beyond 20 m build stacks up to 3; the first hit within 20 m spends them for 0.20 each, for 5 s, on all damage to targets within 20 m; a stacks rule beyond 20, a spendsStacks buff within 20 and a distance rule within 20 (ADR 0059)"
+        }
+      },
+      "evidence_paths": [
+        "docs/R219_SOURCE_REVIEW.md"
+      ],
+      "rationale": "R221 items 1 and 3: the bonus on weapon and skill damage alike (R219 section 2: any source, as Glass Cannon's and Spotter's are given), within 20 m (the new reach key); coverage partial.",
+      "position": 273
+    },
+    {
+      "document": "rules.json",
+      "collection": "talents",
+      "op": "replace",
+      "match": {
+        "id": "weapon_talent_perfect_precision_strike"
+      },
+      "before": {
+        "id": "weapon_talent_perfect_precision_strike",
+        "name": "Perfect Precision Strike",
+        "description": "Killing enemies farther than 20m builds up stacks. Max stack is 2. Hitting an enemy within 20m will use stacks to provide 35% amplified damage per stack to enemies within 20m for 5s.",
+        "modifiers": [
+          {
+            "stat": "weapon_damage_multiplier",
+            "op": "mult",
+            "value": "0.35 * min(context_value('precision_strike_stacks'), 2)",
+            "requires": {
+              "precision_strike_active": "true"
+            }
+          }
+        ],
+        "coverage": {
+          "status": "complete",
+          "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
+        }
+      },
+      "after": {
+        "id": "weapon_talent_perfect_precision_strike",
+        "name": "Perfect Precision Strike",
+        "description": "Killing enemies farther than 20m builds up stacks. Max stack is 2. Hitting an enemy within 20m will use stacks to provide 35% amplified damage per stack to enemies within 20m for 5s.",
+        "modifiers": [
+          {
+            "stat": "weapon_damage_multiplier",
+            "op": "mult",
+            "value": "0.35 * min(context_value('perfect_precision_strike_stacks'), 2)",
+            "requires": {
+              "perfect_precision_strike_active": "true",
+              "precision_strike_target_within_20m": "true"
+            }
+          },
+          {
+            "stat": "skill_damage_multiplier",
+            "op": "mult",
+            "value": "0.35 * min(context_value('perfect_precision_strike_stacks'), 2)",
+            "requires": {
+              "perfect_precision_strike_active": "true",
+              "precision_strike_target_within_20m": "true"
+            }
+          }
+        ],
+        "coverage": {
+          "status": "partial",
+          "omits": [
+            "whether stacks survive holstering (R219 section 2); fights keep them",
+            "the bonus's reach to skills: fights give it to skill damage through Skill Damage Multiplier while the weapon is in hand, and not to statuses or the other weapon after a swap (a holstered effect can't read a key copied per weapon)",
+            "the kill's and hit's distance: fights read each enemy's own, where the source measures killer to victim (inference)",
+            "the outside trigger that sets the stacks to the max (R219 section 2, inference: a mode's pre-buff)",
+            "the PvP values (PvP: up to 3 stacks, 25 m, 24% a stack, 5 s)"
+          ],
+          "evidence": "R219_SOURCE_REVIEW.md sections 0 and 2: kills with this weapon beyond 20 m build stacks up to 2; the first hit within 20 m spends them for 0.35 each, for 5 s, on all damage to targets within 20 m; a stacks rule beyond 20, a spendsStacks buff within 20 and a distance rule within 20 (ADR 0059)"
+        }
+      },
+      "evidence_paths": [
+        "docs/R219_SOURCE_REVIEW.md"
+      ],
+      "rationale": "R221 items 1 and 3: the bonus on weapon and skill damage alike (R219 section 2: any source, as Glass Cannon's and Spotter's are given), within 20 m (the new reach key), on the Perfect's own keys; coverage partial.",
+      "position": 274
+    },
+    {
+      "document": "rules.json",
+      "collection": "talents",
+      "op": "replace",
+      "match": {
+        "id": "gear_talent_intimidate"
+      },
+      "before": {
+        "id": "gear_talent_intimidate",
+        "name": "Intimidate",
+        "description": "While you have bonus armour, gain 3 stacks each second up to a max of 9. Each stack amplifies weapon damage by 4% to enemies within 10m. All stacks are lost when you have no bonus armour.",
+        "modifiers": [
+          {
+            "stat": "projectile_weapon_damage_multiplier",
+            "op": "mult",
+            "value": "0.04 * min(context_value('intimidate_stacks'), 9)",
+            "requires": {
+              "intimidate_active": "true"
+            }
+          }
+        ],
+        "coverage": {
+          "status": "complete",
+          "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
+        }
+      },
+      "after": {
+        "id": "gear_talent_intimidate",
+        "name": "Intimidate",
+        "description": "While you have bonus armour, gain 3 stacks each second up to a max of 9. Each stack amplifies weapon damage by 4% to enemies within 10m. All stacks are lost when you have no bonus armour.",
+        "modifiers": [
+          {
+            "stat": "projectile_weapon_damage_multiplier",
+            "op": "mult",
+            "value": "0.04 * min(context_value('intimidate_stacks'), 9)",
+            "requires": {
+              "intimidate_active": "true"
+            }
+          }
+        ],
+        "coverage": {
+          "status": "partial",
+          "omits": [
+            "the 0.3 s clock's phase against bonus armor's arrival: fights tick from the fight's start (inference; R219 item 6)",
+            "how the stacks combine: fights add them, +36% (+40%) at the cap, where separate 1.04 modifiers might multiply to +42.3% (+48%) (the owner's call, ADR 0059; R219 item 7)",
+            "the 10 m reach read at each hit (inference)",
+            "the PvP values (PvP: 2% a stack, up to 9)"
+          ],
+          "evidence": "R219_SOURCE_REVIEW.md sections 0 and 3: an instance of 1.04 every 0.3 s while bonus armor is above 0, up to 9, all lost at 0, on bullets to enemies within 10 m; simulation.bonusArmorStacks and a distance rule within 10 (ADR 0059)"
+        }
+      },
+      "evidence_paths": [
+        "docs/R219_SOURCE_REVIEW.md"
+      ],
+      "rationale": "R221 item 3: coverage partial, with what fights do and leave out.",
+      "position": 12
+    },
+    {
+      "document": "rules.json",
+      "collection": "talents",
+      "op": "replace",
+      "match": {
+        "id": "gear_talent_perfect_intimidate"
+      },
+      "before": {
+        "id": "gear_talent_perfect_intimidate",
+        "name": "Perfect Intimidate",
+        "description": "While you have bonus armour, gain 3 stacks each second up to a max of 10. Each stack amplifies weapon damage by 4% to enemies within 10m. All stacks are lost when you have no bonus armour.",
+        "modifiers": [
+          {
+            "stat": "projectile_weapon_damage_multiplier",
+            "op": "mult",
+            "value": "0.04 * min(context_value('intimidate_stacks'), 10)",
+            "requires": {
+              "intimidate_active": "true"
+            }
+          }
+        ],
+        "coverage": {
+          "status": "complete",
+          "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
+        }
+      },
+      "after": {
+        "id": "gear_talent_perfect_intimidate",
+        "name": "Perfect Intimidate",
+        "description": "While you have bonus armour, gain 3 stacks each second up to a max of 10. Each stack amplifies weapon damage by 4% to enemies within 10m. All stacks are lost when you have no bonus armour.",
+        "modifiers": [
+          {
+            "stat": "projectile_weapon_damage_multiplier",
+            "op": "mult",
+            "value": "0.04 * min(context_value('intimidate_stacks'), 10)",
+            "requires": {
+              "intimidate_active": "true"
+            }
+          }
+        ],
+        "coverage": {
+          "status": "partial",
+          "omits": [
+            "the 0.3 s clock's phase against bonus armor's arrival: fights tick from the fight's start (inference; R219 item 6)",
+            "how the stacks combine: fights add them, +36% (+40%) at the cap, where separate 1.04 modifiers might multiply to +42.3% (+48%) (the owner's call, ADR 0059; R219 item 7)",
+            "the 10 m reach read at each hit (inference)",
+            "the PvP values (PvP: 2% a stack, up to 12)"
+          ],
+          "evidence": "R219_SOURCE_REVIEW.md sections 0 and 3: an instance of 1.04 every 0.3 s while bonus armor is above 0, up to 10, all lost at 0, on bullets to enemies within 10 m; simulation.bonusArmorStacks and a distance rule within 10 (ADR 0059)"
+        }
+      },
+      "evidence_paths": [
+        "docs/R219_SOURCE_REVIEW.md"
+      ],
+      "rationale": "R221 item 3: coverage partial, with what fights do and leave out.",
+      "position": 13
+    },
+    {
+      "document": "rules.json",
+      "collection": "talents",
+      "op": "replace",
+      "match": {
+        "id": "weapon_talent_you_can_look_but_you_can_t_touch"
+      },
+      "before": {
+        "id": "weapon_talent_you_can_look_but_you_can_t_touch",
+        "name": "You can look...but you can't touch",
+        "description": "When out of combat, receive 5 stacks. This weapon deals +22% Amplified Damage per stack. 1 stack is automatically consumed to fully repair one instance of damage you receive. 1 stack replenishes every 5s.",
+        "modifiers": [
+          {
+            "stat": "weapon_damage_multiplier",
+            "op": "mult",
+            "value": "0.22 * context_value('prima_donna_stacks')"
+          }
+        ],
+        "coverage": {
+          "status": "complete",
+          "evidence": "R35_PRIORITY3_REVIEW.md, Explicit source mapping (talent-parameter comparison against the mapped declarations); every source parameter appears in the pack; build 6644249 (UPDATE_6644249_SOURCE_REVIEW.md): 5 stacks of 22%, one every 5 s"
+        }
+      },
+      "after": {
+        "id": "weapon_talent_you_can_look_but_you_can_t_touch",
+        "name": "You can look...but you can't touch",
+        "description": "When out of combat, receive 5 stacks. This weapon deals +22% Amplified Damage per stack. 1 stack is automatically consumed to fully repair one instance of damage you receive. 1 stack replenishes every 5s.",
+        "modifiers": [
+          {
+            "stat": "weapon_damage_multiplier",
+            "op": "mult",
+            "value": "0.22 * context_value('prima_donna_stacks')"
+          }
+        ],
+        "coverage": {
+          "status": "partial",
+          "omits": [
+            "status ticks and blasts spending a stack (inference; R219 item 8)",
+            "the repair's pool order: fights give each pool back its own share (inference)",
+            "bonus armor's share, which fights don't give back",
+            "the downing hit, which spends a stack and isn't undone",
+            "the start: 5 at the fight's start, as out of combat before it, and the clock from the fight's start (R219 item 9)",
+            "the game's text for ...but you can't touch, which still shows 3 s where the script recharges every 5 s (R219 section 0, inference); the pack's text has 5 s",
+            "the PvP values (PvP: 6% a stack, a repair costs 5 stacks, one back every 8 s)"
+          ],
+          "evidence": "R219_SOURCE_REVIEW.md sections 0 and 4: 5 stacks out of combat, 22% each on the weapon; each hit taken with it in hand spends one and is repaired; one back every 5 s in combat; simulation.repairStacks (ADR 0059); build 6644249 (UPDATE_6644249_SOURCE_REVIEW.md): 5 stacks of 22%, one every 5 s"
+        }
+      },
+      "evidence_paths": [
+        "docs/R219_SOURCE_REVIEW.md"
+      ],
+      "rationale": "R221 item 3: coverage partial, with what fights do and leave out.",
+      "position": 366
+    },
+    {
+      "document": "rules.json",
+      "collection": "talents",
+      "op": "replace",
+      "match": {
+        "id": "weapon_talent_busy_little_bee"
+      },
+      "before": {
+        "id": "weapon_talent_busy_little_bee",
         "name": "Busy Little Bee",
-        "slot": "sidearm",
-        "tags": [
-          "weapon",
-          "weapon_pf45",
-          "weapon_type_pistol",
-          "exotic"
+        "description": "Each shot to a different target will give 1 stack, up to 10, each stack will give 20% amplified weapon damage increase. Stacks will activate once the agent switches weapon and will last for 10 seconds.",
+        "modifiers": [
+          {
+            "stat": "weapon_damage_multiplier",
+            "op": "mult",
+            "value": "0.2 * min(context_value('busy_little_bee_stacks'), 10)",
+            "whileHolstered": true
+          }
         ],
-        "weapon": {
-          "weapon_base_damage": 93962.5,
-          "weapon_rpm": 400,
-          "weapon_magazine_size": 10,
-          "weapon_reload_time": 1.78,
-          "weapon_optimal_range": 14.4,
-          "weapon_base_headshot_damage": 1
-        },
-        "attributeSlots": "sidearm_3",
-        "modSlots": "sidearm_10",
-        "talentSlots": "sidearm_10",
-        "upgrade": "primary_weapon_1"
+        "coverage": {
+          "status": "complete",
+          "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle)"
+        }
       },
       "after": {
-        "id": "sidearm_busy_little_bee",
+        "id": "weapon_talent_busy_little_bee",
         "name": "Busy Little Bee",
-        "slot": "sidearm",
-        "tags": [
-          "weapon",
-          "weapon_pf45",
-          "weapon_type_pistol",
-          "exotic"
+        "description": "Each hit on an enemy not yet hit since the stacks last cleared gives 1 stack, up to 10, each stack giving 20% amplified weapon damage. Stacks will activate once the agent switches weapon and will last for 10 seconds.",
+        "modifiers": [
+          {
+            "stat": "weapon_damage_multiplier",
+            "op": "mult",
+            "value": "0.2 * min(context_value('busy_little_bee_stacks'), 10)"
+          },
+          {
+            "stat": "weapon_damage_multiplier",
+            "op": "mult",
+            "value": "0.2 * min(context_value('busy_little_bee_stacks'), 10)",
+            "whileHolstered": true
+          }
         ],
-        "weapon": {
-          "weapon_base_damage": 93962.5,
-          "weapon_rpm": 400,
-          "weapon_magazine_size": 10,
-          "weapon_reload_time": 1.78,
-          "weapon_optimal_range": 14.4,
-          "weapon_base_headshot_damage": 1,
-          "weapon_long_range": 40,
-          "weapon_max_range": 100,
-          "weapon_tactical_reload_time": 1.47,
-          "weapon_switch_speed_multiplier": 2,
-          "weapon_falloff_floor": 0.250163
-        },
-        "attributeSlots": "sidearm_3",
-        "modSlots": "sidearm_10",
-        "talentSlots": "sidearm_10",
-        "upgrade": "primary_weapon_1"
+        "coverage": {
+          "status": "partial",
+          "omits": [
+            "the re-pointing at a swap with no stacks and at the bonus's end with the other weapon in hand: fights count only the Bee (R219 item 3)",
+            "drones and turrets as targets (inference)",
+            "pellets: each enemy counts once (inference)",
+            "the bonus on the Bee after swapping back within the 10 s (inference; R219 item 2)",
+            "the PvP values (PvP: 4% a stack, up to 6, 8 s)"
+          ],
+          "evidence": "R219_SOURCE_REVIEW.md sections 0 and 1: each enemy the Bee hits that isn't on the list since the last clear adds a stack, up to 10; a swap away gives 20% a stack for 10 s on the player's bullets, both weapons; simulation.swapStacks (ADR 0059)"
+        }
       },
       "evidence_paths": [
-        "sources/player_weapon_pistol_bee_exotic_v1.mitem",
-        "sources/player_weapon_pistol_bee_exotic.mweapon",
-        "sources/player_weapon_pistol_mp45.mweapon",
-        "sources/weapon_pistol_v1.mweapon",
-        "docs/R2_REMAINING.md",
-        "docs/R25_SWAP_TIMES.md",
-        "docs/FALLOFF_FLOOR_SOURCE_REVIEW.md"
+        "docs/R219_SOURCE_REVIEW.md"
       ],
-      "rationale": "Inferred: the item is the only one with this display name, but its community row stays unmapped (R2_REMAINING.md). The PF45's 2.0 swap, 40 and 100 m, its 1,470 ms reload, and its own weapon's 50 of 199.87. (R168.)",
-      "position": 1005
-    },
-    {
-      "document": "rules.json",
-      "collection": "items",
-      "op": "replace",
-      "match": {
-        "id": "sidearm_police_686_magnum"
-      },
-      "before": {
-        "id": "sidearm_police_686_magnum",
-        "name": "Police 686 Magnum",
-        "slot": "sidearm",
-        "tags": [
-          "weapon",
-          "weapon_magnum",
-          "weapon_type_pistol"
-        ],
-        "weapon": {
-          "weapon_base_damage": 233278,
-          "weapon_rpm": 160,
-          "weapon_magazine_size": 6,
-          "weapon_reload_time": 2.54,
-          "weapon_optimal_range": 16,
-          "weapon_base_headshot_damage": 1
-        },
-        "attributeSlots": "sidearm_3",
-        "modSlots": "sidearm_17",
-        "talentSlots": "sidearm_2",
-        "upgrade": "primary_weapon_1"
-      },
-      "after": {
-        "id": "sidearm_police_686_magnum",
-        "name": "Police 686 Magnum",
-        "slot": "sidearm",
-        "tags": [
-          "weapon",
-          "weapon_magnum",
-          "weapon_type_pistol"
-        ],
-        "weapon": {
-          "weapon_base_damage": 233278,
-          "weapon_rpm": 160,
-          "weapon_magazine_size": 6,
-          "weapon_reload_time": 2.54,
-          "weapon_optimal_range": 16,
-          "weapon_base_headshot_damage": 1,
-          "weapon_long_range": 36,
-          "weapon_max_range": 100,
-          "weapon_switch_speed_multiplier": 1.55,
-          "weapon_falloff_floor": 0.201528
-        },
-        "attributeSlots": "sidearm_3",
-        "modSlots": "sidearm_17",
-        "talentSlots": "sidearm_2",
-        "upgrade": "primary_weapon_1"
-      },
-      "evidence_paths": [
-        "sources/player_weapon_pistol_s_w586_t1_v1.mitem",
-        "sources/player_weapon_pistol_s_w586_t2_v1.mitem",
-        "sources/player_weapon_pistol_s_w586_t1.mweapon",
-        "sources/player_weapon_pistol_s_w586_t2.mweapon",
-        "sources/player_weapon_pistol_s_w586.mweapon",
-        "sources/weapon_pistol_v1.mweapon",
-        "docs/R2_REMAINING.md",
-        "docs/R2_POLICE686_REVIEW.md",
-        "docs/R25_SWAP_TIMES.md",
-        "docs/FALLOFF_FLOOR_SOURCE_REVIEW.md"
-      ],
-      "rationale": "Inferred: two items share its English name (R2_POLICE686_REVIEW.md), and both inherit the 586's 36 and 100 m and 100 of 496.21, and the pistol base's 1.55 swap. (R168.)",
-      "position": 1013
+      "rationale": "R221 items 1 to 3: the bonus on both weapons, one modifier in hand and one holstered on the one key (R219 section 1: no weapon filter, inference); the text's different target as R219 reads it; coverage partial.",
+      "position": 329
     }
   ],
   "exclusions": [
-    "Community values the source disagrees with stay: Police UMP-45's and Busy Little Bee's optimal ranges, Busy Little Bee's 1.78 s reload, and The Ravenous's magazine of 60 (R2_REMAINING.md).",
-    "The Ravenous keeps its weapon_sig tag: the pack has no tag for its candidate's family.",
-    "Cooler has no falloff floor: its damage is 0.",
-    "The manifest's game version still names Title Update Y8S3.3 (UPDATE_6615452_SOURCE_REVIEW.md)."
+    "Focus, Big Game Hunter, Overwhelm and Startling stay settings (ADR 0059).",
+    "Intimidate's stacks still add (the owner's call, ADR 0059).",
+    "The talents' values are unchanged.",
+    "The manifest's game version is r182's."
   ],
-  "evidence_files_verified": 51,
+  "evidence_files_verified": 49,
   "assets_sha256_unchanged": true,
   "presentation_and_share_bytes_unchanged": true,
-  "talent_modifiers_unchanged": true,
+  "talent_modifiers_unchanged": false,
   "stats_unchanged": true,
   "consumer_accepted": false,
   "runtime_verified": false,

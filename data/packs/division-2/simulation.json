@@ -524,7 +524,7 @@
       "talent": "gear_talent_challenger",
       "key": "challenger_active",
       "kind": "distance",
-      "within": 20
+      "within": 25
     },
     {
       "talent": "gear_talent_pack_instincts",
@@ -914,7 +914,7 @@
       "on": "hit",
       "kind": "buff",
       "duration": 5,
-      "count": 5
+      "count": 3
     },
     {
       "talent": "weapon_talent_septic_shock",
@@ -1141,7 +1141,7 @@
       "on": "shot",
       "kind": "stacks",
       "max": 100,
-      "maxMagazine": 0.5,
+      "maxMagazine": 0.4,
       "duration": 0.5,
       "refresh": true,
       "decay": 12,
@@ -1261,7 +1261,7 @@
       "key": "afterburn_stacks",
       "on": "hit_pellet",
       "kind": "stacks",
-      "max": 30,
+      "max": 20,
       "resetOn": "reload",
       "consumeOn": "target_death"
     },
@@ -1283,9 +1283,9 @@
       "key": "apex_engine_bonus_stacks",
       "on": "hit_pellet",
       "kind": "stacks",
-      "count": 100,
+      "count": 50,
       "max": 3,
-      "duration": 30,
+      "duration": 60,
       "refresh": true
     },
     {
@@ -1902,7 +1902,7 @@
       "key": "pakhan_stacks",
       "on": "kill",
       "kind": "stacks",
-      "max": 4,
+      "max": 3,
       "weaponTags": [
         "weapon_type_lmg"
       ],
@@ -1949,6 +1949,670 @@
       "kind": "buff",
       "key": "trophy_system_active",
       "on": "skill_out"
+    },
+    {
+      "talent": "gear_talent_striker_s_gamble",
+      "key": "striker_stacks",
+      "on": "hit_pellet",
+      "kind": "stacks",
+      "max": 100,
+      "maxWith": {
+        "talent": "gear_talent_press_the_advantage",
+        "max": 200
+      },
+      "lossEvery": 1,
+      "loss": [
+        {
+          "above": 0,
+          "amount": 1
+        },
+        {
+          "above": 50,
+          "amount": 2
+        },
+        {
+          "above": 100,
+          "amount": 3
+        }
+      ]
+    },
+    {
+      "talent": "gear_talent_symptom_aggravator",
+      "key": "target_status_affected",
+      "kind": "status",
+      "status": "any"
+    },
+    {
+      "talent": "gear_talent_throttle_control",
+      "key": "tipping_scales_stacks",
+      "on": "shot",
+      "kind": "stacks",
+      "max": 50,
+      "maxWith": {
+        "talent": "gear_talent_sustainability",
+        "max": 75
+      },
+      "gain": 5,
+      "firingEvery": 1,
+      "lossEvery": 1,
+      "loss": [
+        {
+          "above": 0,
+          "amount": 4
+        }
+      ]
+    },
+    {
+      "talent": "gear_talent_heartstopper",
+      "key": "target_pulsed",
+      "on": "headshot",
+      "kind": "buff",
+      "duration": 5,
+      "resetOn": "target_death"
+    },
+    {
+      "talent": "gear_talent_heartstopper",
+      "key": "heartbreaker_stacks",
+      "on": "hit",
+      "kind": "stacks",
+      "max": 50,
+      "maxWith": {
+        "talent": "gear_talent_max_bpm",
+        "max": 100
+      },
+      "whileKey": "target_pulsed",
+      "lossEvery": 1,
+      "loss": [
+        {
+          "above": 0,
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "talent": "gear_talent_apex_predator",
+      "key": "hunter_fury_target_within_15m",
+      "kind": "distance",
+      "within": 15,
+      "assumeWithoutDistance": true
+    },
+    {
+      "talent": "gear_talent_apex_predator",
+      "key": "apex_predator_stacks",
+      "on": "kill",
+      "kind": "stacks",
+      "max": 5,
+      "within": 15,
+      "refresh": true,
+      "durationStat": "apex_predator_stack_duration",
+      "weaponTags": [
+        "weapon_type_assault_rifle",
+        "weapon_type_smg",
+        "weapon_type_lmg",
+        "weapon_type_rifle",
+        "weapon_type_marksman_rifle",
+        "weapon_type_shotgun",
+        "weapon_type_pistol"
+      ],
+      "assumeWithoutDistance": true
+    },
+    {
+      "talent": "gear_talent_symphony",
+      "key": "symphony_within_active",
+      "on": "kill_near",
+      "kind": "buff",
+      "duration": 15,
+      "resetOn": "alternation"
+    },
+    {
+      "talent": "gear_talent_symphony",
+      "key": "symphony_beyond_active",
+      "on": "kill_far",
+      "kind": "buff",
+      "duration": 15,
+      "resetOn": "alternation"
+    },
+    {
+      "talent": "gear_talent_symphony",
+      "key": "symphony_big_bonus_active",
+      "on": "alternation",
+      "kind": "buff",
+      "duration": 15
+    },
+    {
+      "talent": "gear_talent_on_point",
+      "key": "on_point_stacks",
+      "on": "hit_pellet",
+      "kind": "stacks",
+      "max": 200,
+      "weaponTags": [
+        "weapon_type_rifle",
+        "weapon_type_marksman_rifle"
+      ],
+      "resetOn": "swap",
+      "refillOnSwap": true
+    },
+    {
+      "talent": "gear_talent_on_point",
+      "key": "on_point_active",
+      "on": "reload_end",
+      "kind": "buff",
+      "durationStat": "on_point_buff_duration",
+      "resetOn": "swap",
+      "spendsStacks": "on_point_stacks",
+      "refillAtEnd": true
+    },
+    {
+      "talent": "gear_talent_red_white_and_blue",
+      "key": "true_patriot_colour",
+      "kind": "cycle",
+      "phases": [
+        {
+          "until": 1,
+          "value": "red"
+        },
+        {
+          "until": 2,
+          "value": "white"
+        },
+        {
+          "until": 3,
+          "value": "blue"
+        }
+      ],
+      "scaleStat": "true_patriot_rotation_interval"
+    },
+    {
+      "talent": "gear_talent_red_white_and_blue",
+      "key": "true_patriot_red_active",
+      "on": "hit_pellet",
+      "kind": "buff",
+      "duration": 60,
+      "resetOn": "target_death",
+      "noRenew": true,
+      "whileKey": "true_patriot_colour",
+      "whileValue": "red"
+    },
+    {
+      "talent": "gear_talent_red_white_and_blue",
+      "key": "true_patriot_white_target",
+      "on": "hit_pellet",
+      "kind": "buff",
+      "duration": 60,
+      "resetOn": "target_death",
+      "noRenew": true,
+      "whileKey": "true_patriot_colour",
+      "whileValue": "white"
+    },
+    {
+      "talent": "gear_talent_red_white_and_blue",
+      "key": "true_patriot_blue_target",
+      "on": "hit_pellet",
+      "kind": "buff",
+      "duration": 60,
+      "resetOn": "target_death",
+      "noRenew": true,
+      "whileKey": "true_patriot_colour",
+      "whileValue": "blue"
+    },
+    {
+      "talent": "gear_talent_red_white_and_blue",
+      "key": "true_patriot_white_ready",
+      "on": "hit_pellet",
+      "kind": "buff",
+      "duration": 1,
+      "resetOn": "target_death",
+      "noRenew": true,
+      "whileKey": "true_patriot_white_target",
+      "grant": "armor_repair",
+      "grantAmountStat": "true_patriot_white_repair_percent"
+    },
+    {
+      "talent": "gear_talent_crowd_control",
+      "key": "hostile_negotiations_marked",
+      "on": "crit_pellet",
+      "kind": "buff",
+      "duration": 20,
+      "resetOn": "target_death",
+      "limitStat": "crowd_control_mark_limit"
+    },
+    {
+      "talent": "gear_talent_crowd_control",
+      "key": "negotiator_chd_stacks",
+      "on": "target_death",
+      "kind": "stacks",
+      "max": 10,
+      "whileKey": "hostile_negotiations_marked"
+    },
+    {
+      "talent": "gear_talent_rules_of_engagement",
+      "key": "rules_of_engagement_marked",
+      "on": "hit_pellet",
+      "kind": "buff",
+      "duration": 10,
+      "resetOn": "target_death",
+      "whileStatus": "any"
+    },
+    {
+      "talent": "gear_talent_rules_of_engagement",
+      "key": "hollow_point_ammo_active",
+      "on": "target_death",
+      "kind": "rounds",
+      "whileKey": "rules_of_engagement_marked",
+      "maxMagazines": 1
+    },
+    {
+      "talent": "gear_talent_rules_of_engagement",
+      "key": "target_bleeding",
+      "on": "hit_pellet",
+      "kind": "status",
+      "status": "bleeding",
+      "duration": 7,
+      "applyOnHit": true,
+      "whileKey": "hollow_point_ammo_active"
+    },
+    {
+      "talent": "gear_talent_feedback_loop",
+      "key": "feedback_loop_active",
+      "on": "skill_use",
+      "kind": "buff",
+      "duration": 20,
+      "whileOtherSkillCooling": true,
+      "everyStat": "feedback_loop_cooldown",
+      "grant": "skill_cooldown_seconds",
+      "grantAmount": 30
+    },
+    {
+      "talent": "gear_talent_tend_and_befriend",
+      "key": "rigger_skill_buff_active",
+      "on": "skill_use",
+      "kind": "buff",
+      "duration": 10,
+      "noRenew": true,
+      "forSkillUsed": true
+    },
+    {
+      "talent": "gear_talent_spontaneous_combustion",
+      "key": "target_burning",
+      "on": "status_applied",
+      "kind": "status",
+      "status": "burning",
+      "duration": 7,
+      "applyNow": true,
+      "onStatuses": [
+        "bleeding",
+        "blinded",
+        "disoriented",
+        "ensnared",
+        "poisoned",
+        "shocked",
+        "disrupted"
+      ],
+      "chanceStat": "combustion_burn_chance",
+      "blockFor": 0.5
+    },
+    {
+      "talent": "gear_talent_spontaneous_combustion",
+      "key": "combustion_initial_burn_debuff",
+      "on": "status_applied",
+      "kind": "buff",
+      "whileNewlyOn": "burning",
+      "durationFromStatus": true,
+      "durationBonusStat": "combustion_debuff_duration_bonus",
+      "blockedBy": "gear_talent_spontaneous_combustion",
+      "resetOn": "target_death",
+      "noRenew": true
+    },
+    {
+      "talent": "gear_talent_heatstroke",
+      "key": "exuro_target_ignited_by_prototype",
+      "kind": "status",
+      "status": "burning",
+      "fromSkill": "skill_incinerator_turret"
+    },
+    {
+      "talent": "gear_talent_camaraderie",
+      "key": "camaraderie_marked",
+      "on": "hit_pellet",
+      "kind": "buff",
+      "duration": 10,
+      "noRenew": true,
+      "resetOn": "target_death",
+      "limitStat": "camaraderie_mark_limit",
+      "limitBlocks": true
+    },
+    {
+      "talent": "gear_talent_camaraderie",
+      "key": "camaraderie_stacks",
+      "on": "target_death",
+      "kind": "stacks",
+      "max": 35,
+      "gain": 1,
+      "whileKey": "camaraderie_marked",
+      "gainPerSkill": [
+        "skill_assault_turret",
+        "skill_incinerator_turret",
+        "skill_artillery_turret",
+        "skill_sniper_turret",
+        "skill_stinger_hive",
+        "skill_leech_hive",
+        "skill_gas_bomber_drone",
+        "skill_explosive_seeker_mine",
+        "skill_airburst_seeker_mine",
+        "skill_cluster_seeker_mine",
+        "skill_blackout_seeker",
+        "skill_burster_firefly",
+        "skill_demolisher_firefly"
+      ],
+      "lossEvery": 10,
+      "loss": [
+        {
+          "above": 0,
+          "amount": 1
+        }
+      ],
+      "lossFromRise": true
+    },
+    {
+      "talent": "weapon_talent_in_plain_sight",
+      "key": "in_plain_sight_decoy_reset",
+      "on": "headshot_kill",
+      "kind": "buff",
+      "duration": 0.1,
+      "grant": "skill_cooldown",
+      "grantAmount": 1,
+      "grantSkill": "skill_decoy"
+    },
+    {
+      "talent": "gear_talent_tech_support",
+      "key": "tech_support_active",
+      "on": "skill_kill",
+      "kind": "buff",
+      "duration": 20
+    },
+    {
+      "talent": "gear_talent_perfect_tech_support",
+      "key": "tech_support_active",
+      "on": "skill_kill",
+      "kind": "buff",
+      "duration": 27
+    },
+    {
+      "talent": "gear_talent_shock_and_awe",
+      "key": "shock_and_awe_active",
+      "on": "status_applied",
+      "kind": "buff",
+      "duration": 20
+    },
+    {
+      "talent": "gear_talent_perfect_shock_and_awe",
+      "key": "shock_and_awe_active",
+      "on": "status_applied",
+      "kind": "buff",
+      "duration": 27
+    },
+    {
+      "talent": "gear_talent_galvanize",
+      "key": "galvanize_active",
+      "on": "status_applied",
+      "kind": "buff",
+      "duration": 10,
+      "within": 20,
+      "whileAnyNewlyOn": [
+        "blinded",
+        "ensnared",
+        "disoriented",
+        "shocked"
+      ]
+    },
+    {
+      "talent": "gear_talent_perfect_galvanize",
+      "key": "galvanize_active",
+      "on": "status_applied",
+      "kind": "buff",
+      "duration": 10,
+      "within": 30,
+      "whileAnyNewlyOn": [
+        "blinded",
+        "ensnared",
+        "disoriented",
+        "shocked"
+      ]
+    },
+    {
+      "talent": "weapon_talent_in_sync",
+      "key": "in_sync_skill_trigger_active",
+      "on": "skill_use",
+      "kind": "buff",
+      "duration": 5
+    },
+    {
+      "talent": "weapon_talent_in_sync",
+      "key": "in_sync_skill_trigger_active",
+      "on": "skill_hit",
+      "kind": "buff",
+      "duration": 5
+    },
+    {
+      "talent": "weapon_talent_perfect_in_sync",
+      "key": "in_sync_skill_trigger_active",
+      "on": "skill_use",
+      "kind": "buff",
+      "duration": 5
+    },
+    {
+      "talent": "weapon_talent_perfect_in_sync",
+      "key": "in_sync_skill_trigger_active",
+      "on": "skill_hit",
+      "kind": "buff",
+      "duration": 5
+    },
+    {
+      "talent": "gear_talent_entrench",
+      "key": "entrench_ready",
+      "on": "headshot",
+      "kind": "ready",
+      "duration": 2,
+      "whileArmorBelow": 0.3,
+      "requires": {
+        "in_cover": "true"
+      },
+      "grant": "armor_repair",
+      "grantAmount": 0.2
+    },
+    {
+      "talent": "gear_talent_perfect_entrench",
+      "key": "entrench_ready",
+      "on": "headshot",
+      "kind": "ready",
+      "duration": 1,
+      "whileArmorBelow": 0.3,
+      "requires": {
+        "in_cover": "true"
+      },
+      "grant": "armor_repair",
+      "grantAmount": 0.3
+    },
+    {
+      "talent": "gear_talent_protected_reload",
+      "key": "protected_reload_active",
+      "on": "reload",
+      "kind": "buff",
+      "consumeOn": "reload_end"
+    },
+    {
+      "talent": "gear_talent_perfect_protected_reload",
+      "key": "protected_reload_active",
+      "on": "reload",
+      "kind": "buff",
+      "consumeOn": "reload_end"
+    },
+    {
+      "talent": "gear_talent_protector",
+      "key": "protector_active",
+      "on": "shield_hit",
+      "kind": "buff",
+      "duration": 3,
+      "noRenew": true
+    },
+    {
+      "talent": "gear_talent_perfect_protector",
+      "key": "protector_active",
+      "on": "shield_hit",
+      "kind": "buff",
+      "duration": 3,
+      "noRenew": true
+    },
+    {
+      "talent": "gear_talent_empathic_resolve",
+      "key": "empathic_resolve_self_repair",
+      "on": "skill_repair",
+      "kind": "buff",
+      "duration": 20,
+      "whileArmorBelow": 1
+    },
+    {
+      "talent": "gear_talent_empathic_resolve",
+      "key": "empathic_resolve_self_repair",
+      "on": "talent_repair",
+      "kind": "buff",
+      "duration": 20,
+      "whileArmorBelow": 1
+    },
+    {
+      "talent": "gear_talent_empathic_resolve",
+      "key": "empathic_resolve_self_repair",
+      "on": "armor_kit",
+      "kind": "buff",
+      "duration": 20,
+      "whileArmorBelow": 1
+    },
+    {
+      "talent": "gear_talent_perfect_empathic_resolve",
+      "key": "empathic_resolve_self_repair",
+      "on": "skill_repair",
+      "kind": "buff",
+      "duration": 20,
+      "whileArmorBelow": 1
+    },
+    {
+      "talent": "gear_talent_perfect_empathic_resolve",
+      "key": "empathic_resolve_self_repair",
+      "on": "talent_repair",
+      "kind": "buff",
+      "duration": 20,
+      "whileArmorBelow": 1
+    },
+    {
+      "talent": "gear_talent_perfect_empathic_resolve",
+      "key": "empathic_resolve_self_repair",
+      "on": "armor_kit",
+      "kind": "buff",
+      "duration": 20,
+      "whileArmorBelow": 1
+    },
+    {
+      "talent": "gear_talent_combat_medic",
+      "key": "combat_medic_reviving",
+      "on": "downed",
+      "kind": "buff",
+      "duration": 45,
+      "cancelOn": "revive"
+    },
+    {
+      "talent": "gear_talent_combat_medic",
+      "key": "combat_medic_reviving",
+      "on": "revive",
+      "kind": "buff",
+      "duration": 5
+    },
+    {
+      "talent": "gear_talent_combat_medic",
+      "key": "combat_medic_skill_tier_active",
+      "on": "revive",
+      "kind": "buff",
+      "duration": 30,
+      "whileStatBelow": {
+        "stat": "overcharged_skill_tier",
+        "value": 6
+      }
+    },
+    {
+      "talent": "gear_talent_combat_medic",
+      "key": "combat_medic_overcharge_active",
+      "on": "revive",
+      "kind": "buff",
+      "duration": 15,
+      "whileStatAtLeast": {
+        "stat": "overcharged_skill_tier",
+        "value": 6
+      }
+    },
+    {
+      "talent": "weapon_talent_precision_strike",
+      "key": "precision_strike_stacks",
+      "on": "kill",
+      "kind": "stacks",
+      "beyond": 20,
+      "max": 3,
+      "assumeWithoutDistance": true
+    },
+    {
+      "talent": "weapon_talent_precision_strike",
+      "key": "precision_strike_active",
+      "on": "hit",
+      "kind": "buff",
+      "within": 20,
+      "duration": 5,
+      "spendsStacks": "precision_strike_stacks",
+      "assumeWithoutDistance": true
+    },
+    {
+      "talent": "weapon_talent_precision_strike",
+      "key": "precision_strike_target_within_20m",
+      "kind": "distance",
+      "within": 20,
+      "assumeWithoutDistance": true
+    },
+    {
+      "talent": "weapon_talent_perfect_precision_strike",
+      "key": "perfect_precision_strike_stacks",
+      "on": "kill",
+      "kind": "stacks",
+      "beyond": 20,
+      "max": 2,
+      "assumeWithoutDistance": true
+    },
+    {
+      "talent": "weapon_talent_perfect_precision_strike",
+      "key": "perfect_precision_strike_active",
+      "on": "hit",
+      "kind": "buff",
+      "within": 20,
+      "duration": 5,
+      "spendsStacks": "perfect_precision_strike_stacks",
+      "assumeWithoutDistance": true
+    },
+    {
+      "talent": "weapon_talent_perfect_precision_strike",
+      "key": "precision_strike_target_within_20m",
+      "kind": "distance",
+      "within": 20,
+      "assumeWithoutDistance": true
+    },
+    {
+      "talent": "gear_talent_intimidate",
+      "key": "intimidate_active",
+      "kind": "distance",
+      "within": 10,
+      "assumeWithoutDistance": true
+    },
+    {
+      "talent": "gear_talent_perfect_intimidate",
+      "key": "intimidate_active",
+      "kind": "distance",
+      "within": 10,
+      "assumeWithoutDistance": true
     }
   ],
   "skills": [
@@ -2386,14 +3050,19 @@
       "tick": "burn_tick_damage",
       "period": 0.5,
       "tickOnApply": true,
-      "armorBonus": "damage_to_armor"
+      "armorBonus": "damage_to_armor",
+      "takenFactor": {
+        "key": "combustion_initial_burn_debuff",
+        "stat": "combustion_burn_damage_factor"
+      }
     },
     {
       "status": "bleeding",
       "tick": "bleed_tick_damage",
       "period": 0.5,
       "tickOnApply": true,
-      "armorBonus": "damage_to_armor"
+      "armorBonus": "damage_to_armor",
+      "durationBonus": "trauma_bleed_duration_bonus"
     },
     {
       "status": "poisoned",
@@ -2475,6 +3144,29 @@
       "on": "kill",
       "within": 20,
       "mark": "unnerve_marks"
+    },
+    {
+      "talent": "gear_talent_apex_predator",
+      "on": "kill",
+      "withinStat": "apex_predator_disorient_radius",
+      "status": "disoriented",
+      "statusDuration": 3,
+      "fixedDuration": true,
+      "targetWithin": 15,
+      "weaponOnly": true
+    },
+    {
+      "talent": "gear_talent_red_white_and_blue",
+      "on": "kill",
+      "within": 5,
+      "whileKeys": [
+        "true_patriot_red_active",
+        "true_patriot_white_target",
+        "true_patriot_blue_target"
+      ],
+      "amountFromVictim": true,
+      "victimArmorShare": "true_patriot_full_flag_armor_share",
+      "receiverFactor": "true_patriot_full_flag_receiver_factor"
     }
   ],
   "spreads": [
@@ -2489,6 +3181,13 @@
       "within": 10,
       "every": 10,
       "skillStatuses": true
+    },
+    {
+      "talent": "gear_talent_chain_combustion",
+      "within": 0,
+      "withinStat": "exuro_chain_ignite_radius",
+      "fromSkill": "skill_incinerator_turret",
+      "repeat": 0.5
     }
   ],
   "passOns": [
@@ -2581,6 +3280,429 @@
       "share": 1.5,
       "cap": "headhunter_bonus_cap",
       "window": 30
+    }
+  ],
+  "alternations": [
+    {
+      "talent": "gear_talent_symphony",
+      "range": 25,
+      "threshold": "symphony_trigger_stacks",
+      "lockout": 15
+    }
+  ],
+  "shares": [
+    {
+      "talent": "gear_talent_crowd_control",
+      "on": "crit_pellet",
+      "key": "hostile_negotiations_marked",
+      "share": "crowd_control_transfer_percent"
+    }
+  ],
+  "pools": [
+    {
+      "talent": "gear_talent_dead_man_s_hand",
+      "key": "aces_eights_empowered_shot",
+      "weaponTags": [
+        "weapon_type_rifle",
+        "weapon_type_marksman_rifle"
+      ],
+      "count": 5,
+      "skipAfterGrant": true,
+      "rolls": [
+        {
+          "weight": 0.33,
+          "shots": "aces_eights_full_house_shots"
+        },
+        {
+          "weight": 0.33,
+          "shots": "aces_eights_four_kind_shots"
+        },
+        {
+          "weight": 0.34,
+          "shots": "aces_eights_aces_hand_shots"
+        }
+      ],
+      "max": 6,
+      "duration": 60
+    }
+  ],
+  "coverStacks": [
+    {
+      "talent": "gear_talent_from_the_shadows_into_the_light",
+      "key": "umbra_light_stacks",
+      "gainIn": "cover",
+      "gain": "umbra_light_stack_gain",
+      "max": "umbra_light_stack_limit",
+      "loss": "umbra_light_normal_decay",
+      "openKey": "umbra_light_active"
+    },
+    {
+      "talent": "gear_talent_from_the_shadows_into_the_light",
+      "key": "umbra_into_the_light_stacks",
+      "gainIn": "open",
+      "gain": "umbra_shadow_stack_gain",
+      "max": "umbra_shadow_stack_limit",
+      "spend": "umbra_shadow_stack_consumption",
+      "repairPerStack": "umbra_shadow_repair_per_stack"
+    }
+  ],
+  "armorPasses": [
+    {
+      "talent": "gear_talent_ground_control",
+      "key": "ground_control_full_armor_pass",
+      "every": 0.5
+    }
+  ],
+  "targetCounts": [
+    {
+      "talent": "gear_talent_stoic",
+      "key": "stoic_player_targets",
+      "decoyKey": "stoic_decoy_targets",
+      "every": 1,
+      "max": 8,
+      "radius": 100
+    }
+  ],
+  "decoyDraws": [
+    {
+      "talent": "weapon_talent_behind_you",
+      "key": "target_not_targeting_player"
+    },
+    {
+      "talent": "weapon_talent_perfect_behind_you",
+      "key": "target_not_targeting_player"
+    },
+    {
+      "talent": "weapon_talent_in_plain_sight",
+      "key": "mantis_target_not_targeting_you"
+    }
+  ],
+  "skillStacks": [
+    {
+      "talent": "gear_talent_kinetic_momentum",
+      "key": "kinetic_momentum_skill_1_stacks",
+      "slot": "skill_slot_1",
+      "every": 1,
+      "max": 15
+    },
+    {
+      "talent": "gear_talent_kinetic_momentum",
+      "key": "kinetic_momentum_skill_2_stacks",
+      "slot": "skill_slot_2",
+      "every": 1,
+      "max": 15
+    },
+    {
+      "talent": "gear_talent_perfect_kinetic_momentum",
+      "key": "kinetic_momentum_skill_1_stacks",
+      "slot": "skill_slot_1",
+      "every": 1,
+      "max": 18
+    },
+    {
+      "talent": "gear_talent_perfect_kinetic_momentum",
+      "key": "kinetic_momentum_skill_2_stacks",
+      "slot": "skill_slot_2",
+      "every": 1,
+      "max": 18
+    }
+  ],
+  "skillsIdle": [
+    {
+      "talent": "weapon_talent_streamline",
+      "key": "streamline_active"
+    },
+    {
+      "talent": "weapon_talent_perfect_streamline",
+      "key": "streamline_active"
+    }
+  ],
+  "skillClocks": [
+    {
+      "talent": "gear_talent_alternating_current",
+      "key": "alternating_current_stacks",
+      "every": 1,
+      "max": 10,
+      "hold": 11,
+      "slots": [
+        "skill_slot_1",
+        "skill_slot_2"
+      ]
+    }
+  ],
+  "coverTimers": [
+    {
+      "talent": "gear_talent_overwatch",
+      "key": "overwatch_active",
+      "after": 10,
+      "linger": 1
+    },
+    {
+      "talent": "gear_talent_perfect_overwatch",
+      "key": "overwatch_active",
+      "after": 8,
+      "linger": 1
+    }
+  ],
+  "skillAgents": [
+    {
+      "talent": "gear_talent_overclock",
+      "key": "overclock_active",
+      "linger": 5,
+      "cut": 0.2,
+      "agents": [
+        {
+          "skill": "skill_assault_turret"
+        },
+        {
+          "skill": "skill_incinerator_turret"
+        },
+        {
+          "skill": "skill_restorer_hive"
+        },
+        {
+          "skill": "skill_stinger_hive"
+        },
+        {
+          "skill": "skill_reviver_hive"
+        },
+        {
+          "skill": "skill_booster_hive"
+        },
+        {
+          "skill": "skill_artificer_hive"
+        },
+        {
+          "skill": "skill_striker_drone"
+        },
+        {
+          "skill": "skill_defender_drone"
+        },
+        {
+          "skill": "skill_fixer_drone"
+        },
+        {
+          "skill": "skill_tactician_drone"
+        },
+        {
+          "skill": "skill_trophy_system_drone"
+        },
+        {
+          "skill": "skill_mender_seeker_mine"
+        },
+        {
+          "skill": "skill_repair_trap"
+        },
+        {
+          "skill": "skill_decoy"
+        },
+        {
+          "skill": "skill_fortified_smart_cover"
+        },
+        {
+          "skill": "skill_precision_smart_cover"
+        },
+        {
+          "skill": "skill_remote_pulse"
+        },
+        {
+          "skill": "skill_sniper_turret",
+          "seconds": 8
+        },
+        {
+          "skill": "skill_artillery_turret",
+          "seconds": 6
+        },
+        {
+          "skill": "skill_leech_hive",
+          "seconds": 4
+        },
+        {
+          "skill": "skill_explosive_seeker_mine",
+          "seconds": 3.3
+        },
+        {
+          "skill": "skill_blackout_seeker",
+          "seconds": 3.3
+        },
+        {
+          "skill": "skill_airburst_seeker_mine",
+          "seconds": 2.3
+        },
+        {
+          "skill": "skill_cluster_seeker_mine",
+          "seconds": 0.1
+        },
+        {
+          "skill": "skill_blinder_firefly",
+          "seconds": 1.45
+        },
+        {
+          "skill": "skill_burster_firefly",
+          "seconds": 1.45
+        },
+        {
+          "skill": "skill_demolisher_firefly",
+          "seconds": 1.45
+        },
+        {
+          "skill": "skill_shock_trap",
+          "seconds": 60
+        },
+        {
+          "skill": "skill_shrapnel_trap",
+          "seconds": 60
+        },
+        {
+          "skill": "skill_corrosive_trap",
+          "seconds": 80
+        }
+      ]
+    },
+    {
+      "talent": "gear_talent_perfect_overclock",
+      "key": "overclock_active",
+      "linger": 5,
+      "cut": 0.6,
+      "agents": [
+        {
+          "skill": "skill_assault_turret"
+        },
+        {
+          "skill": "skill_incinerator_turret"
+        },
+        {
+          "skill": "skill_restorer_hive"
+        },
+        {
+          "skill": "skill_stinger_hive"
+        },
+        {
+          "skill": "skill_reviver_hive"
+        },
+        {
+          "skill": "skill_booster_hive"
+        },
+        {
+          "skill": "skill_artificer_hive"
+        },
+        {
+          "skill": "skill_striker_drone"
+        },
+        {
+          "skill": "skill_defender_drone"
+        },
+        {
+          "skill": "skill_fixer_drone"
+        },
+        {
+          "skill": "skill_tactician_drone"
+        },
+        {
+          "skill": "skill_trophy_system_drone"
+        },
+        {
+          "skill": "skill_mender_seeker_mine"
+        },
+        {
+          "skill": "skill_repair_trap"
+        },
+        {
+          "skill": "skill_decoy"
+        },
+        {
+          "skill": "skill_fortified_smart_cover"
+        },
+        {
+          "skill": "skill_precision_smart_cover"
+        },
+        {
+          "skill": "skill_remote_pulse"
+        },
+        {
+          "skill": "skill_sniper_turret",
+          "seconds": 8
+        },
+        {
+          "skill": "skill_artillery_turret",
+          "seconds": 6
+        },
+        {
+          "skill": "skill_leech_hive",
+          "seconds": 4
+        },
+        {
+          "skill": "skill_explosive_seeker_mine",
+          "seconds": 3.3
+        },
+        {
+          "skill": "skill_blackout_seeker",
+          "seconds": 3.3
+        },
+        {
+          "skill": "skill_airburst_seeker_mine",
+          "seconds": 2.3
+        },
+        {
+          "skill": "skill_cluster_seeker_mine",
+          "seconds": 0.1
+        },
+        {
+          "skill": "skill_blinder_firefly",
+          "seconds": 1.45
+        },
+        {
+          "skill": "skill_burster_firefly",
+          "seconds": 1.45
+        },
+        {
+          "skill": "skill_demolisher_firefly",
+          "seconds": 1.45
+        },
+        {
+          "skill": "skill_shock_trap",
+          "seconds": 60
+        },
+        {
+          "skill": "skill_shrapnel_trap",
+          "seconds": 60
+        },
+        {
+          "skill": "skill_corrosive_trap",
+          "seconds": 80
+        }
+      ]
+    }
+  ],
+  "bonusArmorStacks": [
+    {
+      "talent": "gear_talent_intimidate",
+      "key": "intimidate_stacks",
+      "every": 0.3,
+      "max": 9
+    },
+    {
+      "talent": "gear_talent_perfect_intimidate",
+      "key": "intimidate_stacks",
+      "every": 0.3,
+      "max": 10
+    }
+  ],
+  "repairStacks": [
+    {
+      "talent": "weapon_talent_you_can_look_but_you_can_t_touch",
+      "key": "prima_donna_stacks",
+      "start": 5,
+      "every": 5,
+      "max": 5
+    }
+  ],
+  "swapStacks": [
+    {
+      "talent": "weapon_talent_busy_little_bee",
+      "key": "busy_little_bee_stacks",
+      "max": 10,
+      "duration": 10
     }
   ]
 }

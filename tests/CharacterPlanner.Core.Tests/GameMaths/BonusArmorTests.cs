@@ -171,9 +171,9 @@ public sealed class BonusArmorTests
             Assert.True(invalid.Calculation.Stats.Of(BonusArmor) == 0 && HasCode(invalid, "talent-not-allowed"),
                 $"unsupported talent was not withheld: stat={invalid.Calculation.Stats.Of(BonusArmor)} diagnostics={string.Join("; ", invalid.Diagnostics.Select(diagnostic => diagnostic.Code))}");
             var intimidate = TalentBuild("gear_talent_intimidate").Build;
-            Assert.True(Stats(intimidate).Of("weapon_damage_multiplier") == 1, $"Intimidate activated without its context: {Stats(intimidate).Of("weapon_damage_multiplier")}");
-            Near(Stats(intimidate, Context(("intimidate_active", "true"), ("intimidate_stacks", "1"))).Of("weapon_damage_multiplier"), 1.04, 1e-12, "Intimidate active");
-            Assert.True(active.Of("weapon_damage_multiplier") == 1, $"bonus armor buff implicitly activated Intimidate: {active.Of("weapon_damage_multiplier")}");
+            Assert.True(Stats(intimidate).Of("projectile_weapon_damage_multiplier") == 1, $"Intimidate activated without its context: {Stats(intimidate).Of("projectile_weapon_damage_multiplier")}");
+            Near(Stats(intimidate, Context(("intimidate_active", "true"), ("intimidate_stacks", "1"))).Of("projectile_weapon_damage_multiplier"), 1.04, 1e-12, "Intimidate active");
+            Assert.True(active.Of("projectile_weapon_damage_multiplier") == 1, $"bonus armor buff implicitly activated Intimidate: {active.Of("projectile_weapon_damage_multiplier")}");
         }
 
         // combines chest and backpack talent contributions without simulating triggers
@@ -186,8 +186,8 @@ public sealed class BonusArmorTests
             var combined = WithBackpack(TalentBuild("gear_talent_intimidate", slot: "chest").Build, "gear_talent_protector");
             var active = Stats(combined, Context(("protector_active", "true")));
             Near(active.Of(BonusArmor), 0.05, 1e-12, "Protector with Intimidate");
-            Assert.True(active.Of("weapon_damage_multiplier") == 1, $"Protector implicitly activated Intimidate: {active.Of("weapon_damage_multiplier")}");
-            Near(Stats(combined, Context(("protector_active", "true"), ("intimidate_active", "true"), ("intimidate_stacks", "1"))).Of("weapon_damage_multiplier"), 1.04, 1e-12, "Intimidate active with Protector");
+            Assert.True(active.Of("projectile_weapon_damage_multiplier") == 1, $"Protector implicitly activated Intimidate: {active.Of("projectile_weapon_damage_multiplier")}");
+            Near(Stats(combined, Context(("protector_active", "true"), ("intimidate_active", "true"), ("intimidate_stacks", "1"))).Of("projectile_weapon_damage_multiplier"), 1.04, 1e-12, "Intimidate active with Protector");
 
             combined = WithBackpack(TalentBuild("gear_talent_protected_reload", slot: "chest").Build, "gear_talent_bloodsucker");
             var summed = Resolve(combined, Context(("protected_reload_active", "true"), ("bloodsucker_stacks", "10")));
@@ -293,17 +293,17 @@ public sealed class BonusArmorTests
         for (var pieces = 0; pieces <= 6; pieces++)
         {
             var set = StrictSetBuild("gear_set_virtuoso", pieces);
-            Near(Bonus(set, ("symphony_range_buff", "beyond")), pieces >= 4 ? .25 : 0, 1e-12, $"Virtuoso {pieces} pieces beyond");
-            foreach (var value in new[] { "", "within", "false" })
+            Near(Bonus(set, ("symphony_beyond_active", "true")), pieces >= 4 ? .25 : 0, 1e-12, $"Virtuoso {pieces} pieces beyond");
+            foreach (var (key, value) in new[] { ("", ""), ("symphony_within_active", "true"), ("symphony_beyond_active", "false") })
             {
-                var got = value.Length > 0 ? Bonus(set, ("symphony_range_buff", value)) : Bonus(set);
-                Assert.True(got == 0, $"Virtuoso {pieces} pieces symphony_range_buff=\"{value}\" inactive armor = {got}");
+                var got = key.Length > 0 ? Bonus(set, (key, value)) : Bonus(set);
+                Assert.True(got == 0, $"Virtuoso {pieces} pieces {key}=\"{value}\" inactive armor = {got}");
             }
         }
         var virtuoso = StrictSetBuild("gear_set_virtuoso", 4);
-        var baseline = Stats(virtuoso, Context(("symphony_range_buff", "beyond")));
+        var baseline = Stats(virtuoso, Context(("symphony_beyond_active", "true")));
         Near(baseline.Of(BonusArmor), .25, 1e-12, "Virtuoso beyond");
-        var fortissimo = Stats(SelectUpgrade(virtuoso, "chest", "gear_talent_fortissimo"), Context(("symphony_range_buff", "beyond")));
+        var fortissimo = Stats(SelectUpgrade(virtuoso, "chest", "gear_talent_fortissimo"), Context(("symphony_beyond_active", "true")));
         Near(fortissimo.Of(BonusArmor), .25, 1e-12, "Fortissimo beyond");
         Assert.True(fortissimo.Of("weapon_damage") == baseline.Of("weapon_damage") && fortissimo.Of("headshot_damage") == baseline.Of("headshot_damage"), "Fortissimo altered Symphony branch totals");
 
@@ -311,14 +311,14 @@ public sealed class BonusArmorTests
         var cold = SelectUpgrade(heartbreaker, "backpack", "gear_talent_cold");
         var maxBpm = SelectUpgrade(heartbreaker, "chest", "gear_talent_max_bpm");
         var combined = SelectUpgrade(cold, "chest", "gear_talent_max_bpm");
-        Near(Bonus(heartbreaker, ("heartbreaker_stacks", "50")), .5, 1e-12, "Heartbreaker 50 stacks");
-        Near(Bonus(cold, ("heartbreaker_stacks", "50")), 1, 1e-12, "Cold 50 stacks");
-        Near(Bonus(maxBpm, ("heartbreaker_stacks", "100")), 1, 1e-12, "Max BPM 100 stacks");
-        Near(Bonus(combined, ("heartbreaker_stacks", "100")), 2, 1e-12, "Cold and Max BPM 100 stacks");
-        var noPulse = Stats(combined, Context(("heartbreaker_stacks", "100"))).Of("weapon_damage_multiplier");
+        Near(Bonus(heartbreaker, ("heartbreaker_stacks", "50")), .625, 1e-12, "Heartbreaker 50 stacks"); // build 6644249: 1.25% a stack (was 1%)
+        Near(Bonus(cold, ("heartbreaker_stacks", "50")), 1.25, 1e-12, "Cold 50 stacks");
+        Near(Bonus(maxBpm, ("heartbreaker_stacks", "100")), 1.25, 1e-12, "Max BPM 100 stacks");
+        Near(Bonus(combined, ("heartbreaker_stacks", "100")), 2.5, 1e-12, "Cold and Max BPM 100 stacks");
+        var noPulse = Stats(combined, Context(("heartbreaker_stacks", "100"))).Of("projectile_weapon_damage_multiplier");
         Assert.True(noPulse == 1, $"Heartbreaker weapon damage escaped pulse gate: {noPulse}");
-        Near(Stats(combined, Context(("heartbreaker_stacks", "100"), ("target_pulsed", "true"))).Of("weapon_damage_multiplier"), 1 + .011 * 100, 1e-12, "pulsed multiplier");
-        Near(Bonus(heartbreaker, ("heartbreaker_stacks", "60")), .5, 1e-12, "Heartbreaker 60 stacks cap at 50");
+        Near(Stats(combined, Context(("heartbreaker_stacks", "100"), ("target_pulsed", "true"))).Of("projectile_weapon_damage_multiplier"), 1 + .011 * 100, 1e-12, "pulsed multiplier");
+        Near(Bonus(heartbreaker, ("heartbreaker_stacks", "60")), .625, 1e-12, "Heartbreaker 60 stacks cap at 50");
         Near(Bonus(heartbreaker, ("heartbreaker_stacks", "0")), 0, 1e-12, "Heartbreaker no stacks");
 
         var catalyst = TalentBuild("gear_talent_chemical_agent", "Catalyst", "mask").Build;

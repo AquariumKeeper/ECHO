@@ -4,7 +4,8 @@ Numbered 0006 until 2026-11-03, when it was found to share that number with
 [ADR 0006](0006-save-name-collisions.md). Older PRs and commits use the old number.
 
 Status: Accepted, 2026-11-02, by the owner with the proposed answers to the open points
-below.
+below. Amended 2026-11-30 by [ADR 0049](0049-umbra-initiative.md): an open variant (`openSeconds`) starts
+behind cover and shoots in the open.
 
 ## Context
 

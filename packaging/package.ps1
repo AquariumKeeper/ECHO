@@ -30,7 +30,11 @@ function Assert-NoBuildIdentity([string]$Exe, [string[]]$Words, [string[]]$Parts
         $records++
         $found = [Text.Encoding]::Latin1.GetString($debug)
         foreach ($word in $wanted) {
-            if ($found.Contains($word, [StringComparison]::OrdinalIgnoreCase)) { throw "$leaf embeds this build's identity: $($word.TrimStart([char]$word[0]))" }
+            if ($found.Contains($word, [StringComparison]::OrdinalIgnoreCase)) {
+                # A name of a few letters can match other debug data by chance. It's refused all the same: package from a longer-named folder.
+                $short = if ($word.Length -le 4) { ' (a name this short, a folder''s or an account''s, can match by chance; a longer folder name avoids it)' } else { '' }
+                throw "$leaf embeds this build's identity: $($word.TrimStart([char]$word[0]))$short"
+            }
         }
     }
     if (!$records) { throw "$leaf has no debug information to check" }

@@ -89,6 +89,24 @@ public sealed class StatusTriggerStateTests
     { Talent = "gear_talent_dragon_s_glare", Key = "target_burning", On = "second", Kind = "status", Duration = 7, Every = 35, Status = "burning" };
 
     [Fact]
+    public void AStatussOwnDurationBonusScalesWhatScalesAndKeepsItsStart()
+    {
+        // ADR 0043: 1.5 for every status, plus 0.5 on bleeds. A blast's 2 s bleed scales to 4 s; one already scaled (a spread) stays 2 s.
+        var durations = new StatusDurations(1.5, ImmutableDictionary<string, double>.Empty.Add("bleeding", .5));
+        Assert.Equal(2, durations.For("bleeding"));
+        Assert.Equal(1.5, durations.For("burning"));
+        var state = With(Glare);
+        Assert.True(state.ApplyDirect("bleeding", 2, 1, durations));
+        Assert.Equal((1, 5), state.Application("bleeding"));
+        Assert.True(state.ApplyDirect("burning", 2, 1, durations, scale: false));
+        Assert.Equal((1, 3), state.Application("burning"));
+        // A refresh while it runs reads the factor it started with, whatever the bonus is now.
+        Assert.True(state.ApplyDirect("bleeding", 2, 2, new StatusDurations(1.5)));
+        Assert.Equal((2, 6), state.Application("bleeding"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => state.ApplyDirect("bleeding", 2, 3, new StatusDurations(1, ImmutableDictionary<string, double>.Empty.Add("bleeding", -1))));
+    }
+
+    [Fact]
     public void ACopysRateLastsOnlyItsOwnRun()
     {
         // ADR 0015: a copy of a skill's burn carries 4 a second while it runs. A talent's burn starting there later is the player's.
@@ -175,6 +193,56 @@ public sealed class StatusTriggerStateTests
     {
         var original = Pack();
         return new StatusTriggerState(original with { Pack = original.Pack with { Simulation = original.Pack.Simulation with { Triggers = [rule] } } }, [rule]);
+    }
+
+    // ADR 0047's observer: Heatstroke's key while the enemy shot holds the Incinerator Turret's own burn.
+    private static readonly SimTriggerDefinition Heatstroke = new()
+    { Talent = "gear_talent_heatstroke", Key = "exuro_target_ignited_by_prototype", Kind = "status", Status = "burning", FromSkill = "skill_incinerator_turret" };
+
+    private static StatusTriggerState WithAll(params SimTriggerDefinition[] rules)
+    {
+        var original = Pack();
+        return new StatusTriggerState(original with { Pack = original.Pack with { Simulation = original.Pack.Simulation with { Triggers = [.. rules] } } }, rules);
+    }
+
+    private static bool Ignited(StatusTriggerState state, double time) => state.Context(Empty, time).ContainsKey("exuro_target_ignited_by_prototype");
+
+    [Fact]
+    public void AFromSkillKeyFollowsThatSkillsOwnBurn()
+    {
+        const string turret = "skill_incinerator_turret", sticky = "skill_burn_sticky_bomb";
+        // The turret's burn, on from 0 s to 5 s: the key with it.
+        var state = WithAll(Heatstroke);
+        Assert.False(Ignited(state, 0));
+        state.DealSkillStatus("burning", 10, 0, 0.1, 5, true, out _, skill: turret);
+        Assert.True(Ignited(state, 0.2));
+        Assert.True(Ignited(state, 4.9));
+        Assert.False(Ignited(state, 5));
+        // Another skill's burn first: the turret's then keeps its rate and isn't its own, so no key; once that's over, the turret's own is.
+        state = WithAll(Heatstroke);
+        state.DealSkillStatus("burning", 10, 0, 0.1, 5, true, out _, skill: sticky);
+        state.DealSkillStatus("burning", 20, 0.1, 0.2, 6, true, out _, skill: turret);
+        Assert.False(Ignited(state, 0.3));
+        state.DealSkillStatus("burning", 20, 7, 7.1, 12, true, out _, skill: turret);
+        Assert.True(Ignited(state, 7.2));
+        // The review's case: the turret applying all along beside another skill's earlier burn takes it once that one's own applications would
+        // have lapsed (5 s), at its next application, as its report would go on in the game.
+        state = WithAll(Heatstroke);
+        state.DealSkillStatus("burning", 10, 0, 0.1, 5, true, out _, skill: sticky);
+        for (var at = 1.0; at < 20; at++)
+        {
+            state.DealSkillStatus("burning", 20, at, at + 0.1, at + 5, true, out _, skill: turret);
+            Assert.Equal(at >= 5, Ignited(state, at + 0.5));
+        }
+        // A talent's burn on from 1 s to 8 s: the turret's waits, so no key, until the talent's ends.
+        state = WithAll(Glare, Heatstroke);
+        Assert.True(state.Fire("second", 1));
+        Assert.Equal(0, state.DealSkillStatus("burning", 10, 1.1, 1.2, 12, true, out _, skill: turret));
+        Assert.False(Ignited(state, 1.5));
+        Assert.True(Ignited(state, 8.5));
+        // A target's reset forgets whose it was.
+        state.ResetTarget(9);
+        Assert.False(Ignited(state, 9));
     }
 
     [Fact]

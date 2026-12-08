@@ -74,8 +74,9 @@ internal sealed class SkillUseEvent(SkillDamageEvent entry, double batch, double
 {
     public SkillDamageEvent Event { get; } = entry;
     private double Batch { get; } = batch;
-    private double Use { get; } = use;
+    internal double Use { get; } = use;
     private int Plan { get; } = plan;
+    internal int PlanIndex => Plan;
     private int Index { get; } = index;
     private bool IsImpact => Event.Kind == SkillDamageKind.Impact;
 
@@ -103,10 +104,14 @@ public sealed class SkillEventStream
 
     private sealed class Running(SkillUseEvent[] events, SkillDamageSchedule.Plan plan, SkillUse use)
     {
-        public SkillDamageSchedule.Plan Plan => plan;
+        // Read again as a bonus held for its slot ends (ADR 0045); its timing stays the use's.
+        public SkillDamageSchedule.Plan Plan { get; set; } = plan;
+        public int PlanIndex => events[0].PlanIndex;
+        // What a read again did to its events' amounts, made with the plan it deployed with: the new impact and rate over the old.
+        public (double Impact, double Rate) Scale { get; set; } = (1, 1);
         // A use a charge lengthens (ADR 0031) has its ends moved on every part of it still running.
         public SkillUse Use { get; set; } = use;
-        public double Until => plan.StatusRate > 0 ? Use.StatusEnd : Use.WindowEnd;
+        public double Until => Plan.StatusRate > 0 ? Use.StatusEnd : Use.WindowEnd;
         public double WindowEnd => Use.ApplyingEnd;
         public SkillUseEvent Head => events[At];
         public int At { get; set; }
@@ -137,6 +142,8 @@ public sealed class SkillEventStream
     // ADR 0031: or when its cooldown starts, its window lengthened by charges; whether its count was spent; and where its window now ends.
     private readonly double[] endedEarly;
     private readonly bool[] spent;
+    // When a slot's last use was ended early, its charges included (ADR 0056: an agent's end); NaN for none.
+    private readonly double[] spentAt;
     private readonly double[] lengthenedTo;
     // ADR 0037: a ready slot put off while the player is down: it's ready, its cooldown over, until it deploys.
     private readonly bool[] postponed;
@@ -157,6 +164,7 @@ public sealed class SkillEventStream
         heldSeconds = new double[nextUse.Length];
         endedEarly = Enumerable.Repeat(double.NaN, nextUse.Length).ToArray();
         spent = new bool[nextUse.Length];
+        spentAt = Enumerable.Repeat(double.NaN, nextUse.Length).ToArray();
         postponed = new bool[nextUse.Length];
         lengthenedTo = Enumerable.Repeat(double.NaN, nextUse.Length).ToArray();
     }
@@ -165,7 +173,8 @@ public sealed class SkillEventStream
     /// Adds events a use makes as the fight goes (ADR 0030: a repair skill's repair landing later, or its cloud's ticks), none before
     /// <paramref name="at"/>.
     /// </summary>
-    internal void Schedule(int index, SkillDamageSchedule.Plan plan, double useTime, double at, IReadOnlyList<SkillDamageEvent> entries)
+    /// <param name="keepHitGroup">For an impact moved in time (a kill's gap), its own hit group, so what it hits still reacts once; events a use makes later have none.</param>
+    internal void Schedule(int index, SkillDamageSchedule.Plan plan, double useTime, double at, IReadOnlyList<SkillDamageEvent> entries, bool keepHitGroup = false)
     {
         if (entries.Count == 0) { return; }
         events += entries.Count;
@@ -175,10 +184,28 @@ public sealed class SkillEventStream
         {
             var entry = entries[i];
             if (!double.IsFinite(entry.Time) || entry.Time < at) { throw new SimulationException("skill-event-invalid", "A scheduled skill event can't come before now"); }
-            made[i] = new(entry with { HitGroup = 0 }, entry.Time, useTime, index, ++scheduled);
+            made[i] = new(keepHitGroup ? entry : entry with { HitGroup = 0 }, entry.Time, useTime, index, ++scheduled);
         }
         Array.Sort(made, SkillUseEvent.Compare);
         running.Add(new(made, plan, plan.UseAt(useTime, fights.Duration)));
+        settled = false;
+    }
+
+    /// <summary>
+    /// Runs a use's own status as one application landing at <paramref name="arrival"/>: the status events alone of the use with a single
+    /// impact whose effects start then. It's for an impact held in a kill's gap to the next enemy's arrival, whose use stopped applying its
+    /// status in the gap (the owner, 2026-12-06). One impact a slot a gap is held, so a series of spaced impacts applies it once, and
+    /// nothing comes before the arrival.
+    /// </summary>
+    internal void HoldStatus(int index, SkillDamageSchedule.Plan plan, double arrival)
+    {
+        var single = plan with { Impacts = 1 };
+        var useTime = arrival - single.Delay;
+        var made = fights.Use(index, useTime, single).Where(made => made.Event.Kind == SkillDamageKind.StatusDot).ToArray();
+        if (made.Length == 0) { return; }
+        events += made.Length;
+        if (events > EventLimit) { throw new SimulationException("skill-work-limit", "Too many skill damage events"); }
+        running.Add(new(made, single, single.UseAt(useTime, fights.Duration)));
         settled = false;
     }
 
@@ -191,6 +218,7 @@ public sealed class SkillEventStream
     {
         if (lastUse[index] != useTime || lastPlan[index] is null) { return; }
         spent[index] = true;
+        spentAt[index] = end;
         // A stocked skill's cooldowns run from its uses, so only its running use ends.
         if (stocks[index] > 1) { return; }
         MoveCooldownStart(index, end);
@@ -255,6 +283,21 @@ public sealed class SkillEventStream
         var end = double.IsNaN(lengthenedTo[index]) ? use.WindowEnd : lengthenedTo[index];
         return use.Time <= at && at < end ? end : double.NaN;
     }
+
+    /// <summary>
+    /// A slot's last use (ADR 0056: an agent's life): when its effects start, where its window ends (lengthened by any charges), and, for a
+    /// use ended early (its repairs or health spent, or a revive), when it did. NaN for none.
+    /// </summary>
+    internal (double From, double WindowEnd, double EndedAt) LastWindow(int index)
+    {
+        if (lastPlan[index] is not { } plan) { return (double.NaN, double.NaN, double.NaN); }
+        var use = plan.UseAt(lastUse[index], fights.Duration);
+        var end = double.IsNaN(lengthenedTo[index]) ? use.WindowEnd : lengthenedTo[index];
+        return (use.Time, end, spentAt[index]);
+    }
+
+    /// <summary>When a slot's last use's effects start (ADR 0051: a Decoy's draw); NaN before its first use.</summary>
+    internal double RunningFrom(int index) => lastPlan[index] is { } plan ? plan.UseAt(lastUse[index], fights.Duration).Time : double.NaN;
 
     /// <summary>
     /// Lengthens a slot's running use by <paramref name="seconds"/> at <paramref name="at"/> (ADR 0031: an Artificer's refresh): its window
@@ -338,7 +381,9 @@ public sealed class SkillEventStream
     /// skill not yet used, ready now, or used at this very moment is untouched. Only a stream that reads each use as it deploys has its next uses still to
     /// make; a fight that drives buffs, the only kind that grants this, always does.
     /// </summary>
-    internal void Shorten(double at, double share, double seconds)
+    /// With <paramref name="only"/>, just those slots' cooldowns are cut (ADR 0053: a grant naming one skill). With
+    /// <paramref name="runningOnly"/>, a use whose cooldown hasn't started (one still out) isn't cut (ADR 0056: Overclock).
+    internal void Shorten(double at, double share, double seconds, IReadOnlyCollection<int>? only = null, bool runningOnly = false)
     {
         if (Read is null) { throw new InvalidOperationException("Cooldowns can be cut only in a fight that reads its skills as they deploy"); }
         if (!double.IsFinite(at) || !double.IsFinite(share) || share < 0 || !double.IsFinite(seconds) || seconds < 0)
@@ -348,7 +393,8 @@ public sealed class SkillEventStream
             // A cooldown that starts at this very moment isn't cut: a use whose own impact resets it (Skilled on a skill kill)
             // would otherwise deploy again at once, without end.
             // A held skill is ready, waiting only for its condition (ADR 0014), so there's nothing to cut.
-            if (lastPlan[index] is not { } plan || lastUse[index] >= at || !double.IsNaN(heldSince[index]) || postponed[index]) { continue; }
+            if (only?.Contains(index) == false || lastPlan[index] is not { } plan || lastUse[index] >= at || !double.IsNaN(heldSince[index]) || postponed[index]) { continue; }
+            if (runningOnly && stocks[index] <= 1 && CooldownStart(index, plan) >= at) { continue; }
             var amount = share * plan.Cooldown + seconds;
             var earliest = Math.Max(at, CooldownStart(index, plan));
             if (stocks[index] > 1)
@@ -374,13 +420,14 @@ public sealed class SkillEventStream
 
     /// <summary>
     /// Whether any skill's cooldown is running at this time: one that started before now and hasn't ended, or a stocked skill's
-    /// charge coming back. A cooldown starting at this very moment, and one waiting for its use to end, aren't running yet.
+    /// charge coming back. A cooldown starting at this very moment, and one waiting for its use to end, aren't running yet. With
+    /// <paramref name="only"/>, just those slots'.
     /// </summary>
-    internal bool CooldownRunning(double at)
+    internal bool CooldownRunning(double at, IReadOnlyCollection<int>? only = null)
     {
         for (var index = 0; index < nextUse.Length; index++)
         {
-            if (lastPlan[index] is not { } plan || !double.IsNaN(heldSince[index]) || postponed[index]) { continue; }
+            if (only?.Contains(index) == false || lastPlan[index] is not { } plan || !double.IsNaN(heldSince[index]) || postponed[index]) { continue; }
             if (stocks[index] > 1 ? lastUse[index] < at && double.IsFinite(recharges[index]) && recharges[index] > at
                 : CooldownStart(index, plan) < at && nextUse[index] > at) { return true; }
         }
@@ -389,14 +436,15 @@ public sealed class SkillEventStream
 
     /// <summary>
     /// The first skill cooldown start at or after <paramref name="since"/> among the uses made so far, or infinity with none: a
-    /// skill still out starts its own at its end, and a use made since starts one (for a stocked skill, at the use).
+    /// skill still out starts its own at its end, and a use made since starts one (for a stocked skill, at the use). With
+    /// <paramref name="only"/>, just those slots'.
     /// </summary>
-    internal double CooldownStartSince(double since)
+    internal double CooldownStartSince(double since, IReadOnlyCollection<int>? only = null)
     {
         var first = double.PositiveInfinity;
         for (var index = 0; index < nextUse.Length; index++)
         {
-            if (lastPlan[index] is not { } plan) { continue; }
+            if (only?.Contains(index) == false || lastPlan[index] is not { } plan) { continue; }
             var start = stocks[index] > 1 ? lastUse[index] : CooldownStart(index, plan);
             if (start >= since && start < first) { first = start; }
         }
@@ -409,8 +457,29 @@ public sealed class SkillEventStream
     /// </summary>
     internal Func<string, double, SkillDamageSchedule.Plan>? Read { get; set; }
 
+    /// <summary>Called for a use that passed its gates, just before its plan is read (ADR 0045: a bonus for the skill used, which its own damage takes).</summary>
+    internal Action<string, double>? BeforeRead { get; set; }
+
+    /// <summary>Gives a slot's running uses a plan read again (ADR 0045: a bonus for the skill used ending); their remaining events read it.</summary>
+    internal void Reread(int index, SkillDamageSchedule.Plan plan)
+    {
+        static double Ratio(double now, double then) => then == 0 ? 1 : now / then;
+        foreach (var use in running)
+        {
+            if (use.PlanIndex != index) { continue; }
+            use.Scale = (use.Scale.Impact * Ratio(plan.Impact, use.Plan.Impact), use.Scale.Rate * Ratio(plan.Rate, use.Plan.Rate));
+            use.Plan = plan;
+        }
+    }
+
+    /// <summary>What a read again did to the last taken event's amount (ADR 0045): its impact's and its rate's factors, 1 while never read again.</summary>
+    internal (double Impact, double Rate) TakenScale { get; private set; } = (1, 1);
+
     /// <summary>The plan of the use the last taken event came from.</summary>
     internal SkillDamageSchedule.Plan? Taken { get; private set; }
+
+    /// <summary>When the use that made the last event taken was deployed.</summary>
+    internal double TakenUse { get; private set; }
 
     /// <summary>When that use's status ends, which for one with no status of its own is when its window does.</summary>
     internal double TakenUntil { get; private set; }
@@ -444,8 +513,11 @@ public sealed class SkillEventStream
             settled = false;
             return;
         }
-        Make(deploying, Read!(deployment.Slot, deployment.Time));
-        LastDeployed = deploying;
+        // What the callback fires may release a held slot and clear the deployment, so this one is kept.
+        var (due, slotIndex) = (deployment, deploying);
+        BeforeRead?.Invoke(due.Slot, due.Time);
+        Make(slotIndex, Read!(due.Slot, due.Time));
+        LastDeployed = slotIndex;
         deployment = null;
         settled = false;
     }
@@ -457,6 +529,8 @@ public sealed class SkillEventStream
         if (deployment is not null) { throw new InvalidOperationException("A skill deployment is due first"); }
         var taken = soonest ?? throw new InvalidOperationException("No skill event is left");
         Taken = taken.Plan;
+        TakenUse = taken.Head.Use;
+        TakenScale = taken.Scale;
         TakenUntil = taken.Until;
         TakenWindowEnd = taken.WindowEnd;
         var entry = taken.Head.Event;
@@ -514,6 +588,7 @@ public sealed class SkillEventStream
         (lastUse[index], lastPlan[index]) = (time, plan);
         endedEarly[index] = double.NaN;
         spent[index] = false;
+        spentAt[index] = double.NaN;
         lengthenedTo[index] = double.NaN;
         slotUses[index]++;
         if (double.IsNaN(stocks[index]))

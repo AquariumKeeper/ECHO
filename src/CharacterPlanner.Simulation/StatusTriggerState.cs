@@ -26,12 +26,33 @@ public sealed class TargetStatuses
     internal HashSet<string> SkillWaits { get; } = new(StringComparer.Ordinal);
     // How long one application of a skill's own status lasts, for a copy on another enemy (ADR 0015).
     internal Dictionary<string, double> SkillSpans { get; } = new(StringComparer.Ordinal);
+    // Which skill put each skill-held status on here (ADR 0047), and until when its own applications hold it: another skill's applying while it's on
+    // extend the status but not this, so once the owner's would have lapsed, the next skill applying takes it, as its report would go on.
+    internal Dictionary<string, (string Skill, double Until)> SkillOwners { get; } = new(StringComparer.Ordinal);
     // A copy's own damage per second, for the application that started at this time (R105: it carries the skill's damage).
     internal Dictionary<string, (double At, double PerSecond)> CopyRates { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Whether this status is on the enemy at this time, from a talent or a skill.</summary>
     public bool Has(string status, double time) => time < Deadlines.GetValueOrDefault(status, double.NegativeInfinity) ||
         time < FromSkills.GetValueOrDefault(status, double.NegativeInfinity);
+}
+
+/// <summary>
+/// How long the player's statuses last, as a factor of a rule's duration: <see cref="Base"/>, <c>1 + status effects</c>, for every status,
+/// plus a status's own bonus (ADR 0043: Trauma Specialist's on bleeds), inside the same bracket.
+/// </summary>
+public readonly record struct StatusDurations(double Base, ImmutableDictionary<string, double>? Bonuses = null)
+{
+    public double For(string status) => Base + (Bonuses?.GetValueOrDefault(status) ?? 0);
+
+    public static implicit operator StatusDurations(double factor) => new(factor);
+
+    internal void Check(string name)
+    {
+        if (!double.IsFinite(Base) || Base <= 0) { throw new ArgumentOutOfRangeException(name); }
+        foreach (var (status, _) in Bonuses ?? ImmutableDictionary<string, double>.Empty)
+        { if (!double.IsFinite(For(status)) || For(status) <= 0) { throw new ArgumentOutOfRangeException(name); } }
+    }
 }
 
 /// <summary>The statuses on the enemy in hand, which it holds itself, and the equipped talents' persistent arming counters.</summary>
@@ -47,6 +68,8 @@ public sealed class StatusTriggerState
     private readonly CompiledPackExpressions pack;
     private readonly ImmutableArray<SimTriggerDefinition> rules;
     private readonly Dictionary<string, string> keys = new(StringComparer.Ordinal);
+    // An observer's key held only by one skill's own status (ADR 0047).
+    private readonly Dictionary<string, string> keySkills = new(StringComparer.Ordinal);
     private readonly HashSet<string> selectorKeys = new(StringComparer.Ordinal);
     private readonly HashSet<string> events = new(StringComparer.Ordinal);
     private TargetStatuses held = new();
@@ -66,34 +89,84 @@ public sealed class StatusTriggerState
     private int version;
     // Each rule's also events, which count toward its one count beside its own (Ignited's skill kills); null with none.
     private readonly FrozenSet<string>?[] alsoEvents;
+    private readonly IReadOnlyDictionary<string, double>? stats;
 
-    public StatusTriggerState(CompiledPackExpressions pack, IEnumerable<SimTriggerDefinition> rules)
+    /// <summary>The fight's chance stream for rules that put a status on at once (ADR 0046), a draw in [0, 1) each call.</summary>
+    internal Func<double>? Roll { get; set; }
+
+    /// <summary>Whether a rule puts its status on at once when the player's statuses newly go on (ADR 0046).</summary>
+    internal bool AppliesNow { get; }
+
+    // ADR 0046: each applyNow rule's flag, set by a successful draw, and when it clears: blockFor after the latest status it heard.
+    private readonly bool[] blockSet;
+    private readonly double[] blockUntil;
+
+    /// <summary>Whether an applyNow rule of this talent holds its flag at this time (ADR 0046), so a buff it blocks doesn't start.</summary>
+    public bool Blocked(string talent, double time)
+    {
+        for (var index = 0; index < rules.Length; index++)
+        {
+            if (rules[index].ApplyNow && rules[index].Talent == talent && blockSet[index] && time < blockUntil[index]) { return true; }
+        }
+        return false;
+    }
+
+    /// <param name="stats">Stat values at the fight's start, for a rule's chanceStat. Without them such a rule can't draw, which only suits a read before
+    /// any event.</param>
+    public StatusTriggerState(CompiledPackExpressions pack, IEnumerable<SimTriggerDefinition> rules, IReadOnlyDictionary<string, double>? stats = null)
     {
         ArgumentNullException.ThrowIfNull(pack);
         ArgumentNullException.ThrowIfNull(rules);
         this.pack = pack;
+        this.stats = stats;
         this.rules = [.. rules];
+        AppliesNow = this.rules.Any(rule => rule.ApplyNow);
+        blockSet = new bool[this.rules.Length];
+        blockUntil = new double[this.rules.Length];
         counted = new long[this.rules.Length];
         alsoEvents = [.. this.rules.Select(rule => rule.Also.IsEmpty ? null : rule.Also.Select(gain => gain.On).ToFrozenSet(StringComparer.Ordinal))];
         armedAt = Enumerable.Repeat(double.NaN, this.rules.Length).ToArray();
         lastFired = Enumerable.Repeat(double.NegativeInfinity, this.rules.Length).ToArray();
         foreach (var rule in this.rules)
         {
-            var rest = rule with { Talent = "", Key = "", Kind = "", On = "", Status = "", Duration = 0, Count = 0, Every = 0, Within = 0, ApplyOnHit = false, Also = [], Phases = [], WhileKey = "", WhileFull = false };
+            var rest = rule with
+            {
+                Talent = "",
+                Key = "",
+                Kind = "",
+                On = "",
+                Status = "",
+                Duration = 0,
+                Count = 0,
+                Every = 0,
+                Within = 0,
+                ApplyOnHit = false,
+                Also = [],
+                Phases = [],
+                WhileKey = "",
+                WhileFull = false,
+                OnStatuses = [],
+                ChanceStat = "",
+                ApplyNow = false,
+                BlockFor = 0,
+                FromSkill = ""
+            };
             // A counted rule's also adds other events to its one count; each adds one.
             if (rule.Kind != Kind || rule.Key.Length == 0 || rule.Talent.Length == 0 ||
                 !(Names.Contains(rule.Status) || rule.Status == "any") || !SimTriggerDefinition.StatusAlsoAllowed(rule) || !rule.Phases.IsEmpty || rest != new SimTriggerDefinition() ||
-                rule.Count < 0 || !double.IsFinite(rule.Within) || rule.Within < 0 || !double.IsFinite(rule.Duration) || !double.IsFinite(rule.Every) || rule.Every < 0 ||
+                !rule.ApplyNowFits || rule.Count < 0 || !double.IsFinite(rule.Within) || rule.Within < 0 || !double.IsFinite(rule.Duration) || !double.IsFinite(rule.Every) || rule.Every < 0 ||
                 rule.ApplyOnHit && !HitEvents.Contains(rule.On) ||
                 rule.WhileFull && rule.WhileKey.Length == 0 || rule.WhileKey.Length > 0 && rule.On.Length == 0 ||
+                rule.FromSkill.Length > 0 && (rule.On.Length > 0 || rule.Status == "any") ||
                 (rule.On.Length == 0 ? rule.Duration != 0 || rule.Count != 0 || rule.Every != 0 : rule.Status == "any" || rule.Duration <= 0))
             {
                 throw new SimulationException("trigger-unsupported",
                     "Status rules must be pure observers, or counted events that arm the next hit or apply on a whole second");
             }
-            if (keys.TryGetValue(rule.Key, out var status) && status != rule.Status)
-            { throw new SimulationException("trigger-key-conflict", "Shared status keys must observe the same status"); }
+            if (keys.TryGetValue(rule.Key, out var status) && (status != rule.Status || keySkills.GetValueOrDefault(rule.Key, "") != rule.FromSkill))
+            { throw new SimulationException("trigger-key-conflict", "Shared status keys must observe the same status, from the same skill"); }
             keys[rule.Key] = rule.Status;
+            if (rule.FromSkill.Length > 0) { keySkills[rule.Key] = rule.FromSkill; }
             var selector = pack.Pack.Selectors.FirstOrDefault(input => input.ID == rule.Key);
             var numeric = pack.Pack.NumericContextInputs.FirstOrDefault(input => input.ID == rule.Key);
             if (!pack.Pack.Simulation.Triggers.Contains(rule) || (selector is not null ? !TriggerInputs.IsTrueOnly(selector) :
@@ -102,7 +175,7 @@ public sealed class StatusTriggerState
             if (selector is not null) { selectorKeys.Add(rule.Key); }
             if (rule.On.Length > 0) { events.Add(rule.On); }
             foreach (var gain in rule.Also) { events.Add(gain.On); }
-            if (rule.On.Length > 0 && !DirectEvents.Contains(rule.On) && !rule.ApplyOnHit) { events.Add("hit"); }
+            if (rule.On.Length > 0 && !DirectEvents.Contains(rule.On) && !rule.ApplyOnHit && !rule.ApplyNow) { events.Add("hit"); }
         }
     }
 
@@ -133,12 +206,13 @@ public sealed class StatusTriggerState
     /// A rule with whileKey reacts only while <paramref name="gates"/> has its key open; without gates it never does.
     /// </summary>
     /// <param name="distance">How far the enemy is, for a rule with a range; a fight with no distance takes the range as met.</param>
-    public bool Fire(string eventName, double time, double durationFactor = 1, IReadOnlySet<string>? eligibleTalents = null, bool targetPresent = true,
+    public bool Fire(string eventName, double time, StatusDurations? factor = null, IReadOnlySet<string>? eligibleTalents = null, bool targetPresent = true,
         TriggerGates? gates = null, double? distance = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(eventName);
         CheckTime(time);
-        if (!double.IsFinite(durationFactor) || durationFactor <= 0) { throw new ArgumentOutOfRangeException(nameof(durationFactor)); }
+        var durationFactor = factor ?? 1;
+        durationFactor.Check(nameof(durationFactor));
         Started = false;
         newlyOnStatuses.Clear();
         if (!events.Contains(eventName)) { Advance(time); return false; }
@@ -150,7 +224,8 @@ public sealed class StatusTriggerState
         {
             var rule = rules[index];
             if (eligibleTalents is not null && !eligibleTalents.Contains(rule.Talent)) { continue; }
-            if (rule.On.Length == 0) { continue; }
+            // A rule putting its status on at once hears the statuses themselves (RollNewlyOn), not the event.
+            if (rule.On.Length == 0 || rule.ApplyNow) { continue; }
             if (rule.Within > 0 && distance > rule.Within) { continue; }
             // One status per target (R63): while a skill's rate is this status's damage, a talent's can't start. It stays armed for the next hit after.
             if (eventName == "hit" && nextArmed[index] < time && !Yields(rule.Status, time))
@@ -191,7 +266,7 @@ public sealed class StatusTriggerState
         foreach (var status in updates.Keys)
         {
             if (time < deadlines.GetValueOrDefault(status)) { continue; }
-            held.StartFactors[status] = durationFactor;
+            held.StartFactors[status] = durationFactor.For(status);
             // A talent's own run carries the player's rate, whatever a copy before it carried.
             held.CopyRates.Remove(status);
             Started = true;
@@ -210,6 +285,54 @@ public sealed class StatusTriggerState
     }
 
     /// <summary>
+    /// ADR 0046 (Ember Engine's Spontaneous Combustion): each status the player newly put on the enemy held, by one bullet or second, that a rule with
+    /// applyNow hears draws its chance once; a successful draw puts the rule's status on that enemy at once, for its duration scaled as the player's
+    /// statuses are. Where it's already on, from a talent or a skill, or a skill's rate is its damage (R63), it does nothing: it's neither extended nor
+    /// restarted. Returns whether a status newly went on; <see cref="Started"/> and <see cref="NewlyOn"/> say which.
+    /// </summary>
+    /// <param name="newly">The statuses newly on, in the order they went on; a skill's never are.</param>
+    public bool RollNewlyOn(IReadOnlyList<string> newly, double time, StatusDurations? factor = null, IReadOnlySet<string>? eligibleTalents = null)
+    {
+        ArgumentNullException.ThrowIfNull(newly);
+        CheckTime(time);
+        var durationFactor = factor ?? 1;
+        durationFactor.Check(nameof(durationFactor));
+        Started = false;
+        newlyOnStatuses.Clear();
+        var heard = newly.Distinct(StringComparer.Ordinal).ToArray();
+        for (var index = 0; index < rules.Length; index++)
+        {
+            var rule = rules[index];
+            if (!rule.ApplyNow || eligibleTalents is not null && !eligibleTalents.Contains(rule.Talent)) { continue; }
+            var chance = 1d;
+            if (rule.ChanceStat.Length > 0)
+            {
+                if (stats is null || !stats.TryGetValue(rule.ChanceStat, out chance) || !double.IsFinite(chance) || chance is < 0 or > 1)
+                { throw new SimulationException("trigger-chance-unsupported", $"A status rule's chanceStat {rule.ChanceStat} needs a share from 0 to 1 at the fight's start"); }
+            }
+            foreach (var status in heard)
+            {
+                if (!rule.OnStatuses.Contains(status)) { continue; }
+                // Each status heard restarts the flag's time; one left to run out has cleared.
+                if (rule.BlockFor > 0)
+                {
+                    if (time >= blockUntil[index]) { blockSet[index] = false; }
+                    blockUntil[index] = time + rule.BlockFor;
+                }
+                // Each report draws, whatever the enemy already has.
+                if (chance < 1 && (Roll ?? throw new SimulationException("trigger-chance-unsupported", "A rule with a chance needs the fight's chance stream"))() >= chance) { continue; }
+                // A successful draw sets the flag, whether its status goes on or not.
+                if (rule.BlockFor > 0) { blockSet[index] = true; }
+                if (held.Has(rule.Status, time) || !ApplyDirect(rule.Status, rule.Duration, time, durationFactor)) { continue; }
+                Started = true;
+                newlyOnStatuses.Add(rule.Status);
+            }
+        }
+        if (newlyOnStatuses.Count == 0) { Advance(time); }
+        return newlyOnStatuses.Count > 0;
+    }
+
+    /// <summary>
     /// A status put straight on the enemy held now, by a blast (ADR 0013): on for its duration from now, scaled as the player's statuses
     /// are, or a running one extended. As with a talent's, one status per target (R63): while a skill's rate is that status's damage on
     /// this enemy, it doesn't go on.
@@ -218,18 +341,18 @@ public sealed class StatusTriggerState
     /// <returns>Whether it went on, or was extended; false when it yields to a skill's.</returns>
     /// <param name="perSecond">For a copy of a skill's own status (ADR 0015), the damage per second it carries; null for the player's rate.
     /// It applies only when the status starts here: one already running keeps its amount.</param>
-    public bool ApplyDirect(string status, double duration, double time, double durationFactor, bool scale = true, double? perSecond = null)
+    public bool ApplyDirect(string status, double duration, double time, StatusDurations durationFactor, bool scale = true, double? perSecond = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(status);
         CheckTime(time);
-        if (!double.IsFinite(durationFactor) || durationFactor <= 0) { throw new ArgumentOutOfRangeException(nameof(durationFactor)); }
+        durationFactor.Check(nameof(durationFactor));
         if (Yields(status, time)) { return false; }
         var until = time + duration * (scale ? FactorFor(status, time, durationFactor) : 1);
         if (!double.IsFinite(until) || until <= time) { throw new SimulationException("trigger-time-invalid", "Status duration cannot advance time"); }
         Advance(time);
         if (!(time < deadlines.GetValueOrDefault(status)))
         {
-            held.StartFactors[status] = durationFactor;
+            held.StartFactors[status] = durationFactor.For(status);
             if (perSecond is { } rate) { held.CopyRates[status] = (time, rate); } else { held.CopyRates.Remove(status); }
         }
         Accumulate("any", time);
@@ -254,13 +377,26 @@ public sealed class StatusTriggerState
     /// batch ending with its window isn't one either.
     /// </summary>
     /// <param name="rateIsStatus">Whether the skill's rate is this status's damage, not something else that carries it, such as a Stinger Hive's stings.</param>
-    public bool ApplyFromSkill(string status, double until, double batchStart, double time, bool rateIsStatus)
+    /// <param name="skill">The skill applying it, which owns it there if no skill's was on (ADR 0047).</param>
+    public bool ApplyFromSkill(string status, double until, double batchStart, double time, bool rateIsStatus, string skill = "")
     {
         ArgumentException.ThrowIfNullOrEmpty(status);
         CheckTime(time);
         var newlyOn = !held.Has(status, batchStart);
+        Own(status, skill, batchStart, until);
         MarkFromSkill(status, until, rateIsStatus);
         return newlyOn;
+    }
+
+    // The skill applying a status from start to until owns it there if none does at start; the owner's own applications extend its claim.
+    private void Own(string status, string skill, double start, double until)
+    {
+        if (held.SkillOwners.TryGetValue(status, out var owner) && start < owner.Until && start < held.FromSkills.GetValueOrDefault(status))
+        {
+            if (owner.Skill == skill && until > owner.Until) { held.SkillOwners[status] = (skill, until); }
+            return;
+        }
+        held.SkillOwners[status] = (skill, until);
     }
 
     private void MarkFromSkill(string status, double until, bool rateIsStatus)
@@ -281,7 +417,10 @@ public sealed class StatusTriggerState
     /// <param name="until">When the use's status ends.</param>
     /// <param name="applying">Whether the use is still applying it.</param>
     /// <param name="newlyOn">Whether this is an application, as <see cref="ApplyFromSkill"/> counts them.</param>
-    public double DealSkillStatus(string status, double rate, double start, double time, double until, bool applying, out bool newlyOn)
+    /// <param name="length">How long [from, to) counts for, for a factor over part of it (ADR 0046: a debuff on the enemy); null: its length.</param>
+    /// <param name="skill">The skill applying it, which owns it there if no skill's was on (ADR 0047).</param>
+    public double DealSkillStatus(string status, double rate, double start, double time, double until, bool applying, out bool newlyOn, Func<double, double, double>? length = null,
+        string skill = "")
     {
         ArgumentException.ThrowIfNullOrEmpty(status);
         CheckTime(time);
@@ -290,6 +429,7 @@ public sealed class StatusTriggerState
         var on = start < held.FromSkills.GetValueOrDefault(status);
         if (!on && !applying) { return 0; }
         if (!on || !held.SkillRates.ContainsKey(status)) { held.SkillRates[status] = rate; }
+        if (applying) { Own(status, skill, start, until); }
         if (applying) { MarkFromSkill(status, until, true); }
         if (talent >= time)
         {
@@ -300,7 +440,7 @@ public sealed class StatusTriggerState
         var from = Math.Max(Math.Max(start, talent), held.SkillDealt.GetValueOrDefault(status));
         if (from >= time) { return 0; }
         held.SkillDealt[status] = time;
-        return held.SkillRates[status] * (time - from);
+        return held.SkillRates[status] * (length?.Invoke(from, time) ?? time - from);
     }
 
     /// <summary>
@@ -322,6 +462,15 @@ public sealed class StatusTriggerState
             // A rate of its own only while the status's damage is the skill's rate; one an earlier skill left behind isn't this one's.
             ? (until, span, time < held.RateIsStatus.GetValueOrDefault(status) && held.SkillRates.TryGetValue(status, out var rate) ? rate : null) : null;
 
+    /// <summary>
+    /// Whether the current target holds this skill's own status at this time (ADR 0047): the skill that put it on first, and dealing, so not while a
+    /// talent's runs there.
+    /// </summary>
+    public bool HoldsFromSkill(string status, string skill, double time) =>
+        time < held.FromSkills.GetValueOrDefault(status, double.NegativeInfinity) && held.SkillOwners.TryGetValue(status, out var owner) && owner.Skill == skill &&
+        time < owner.Until &&
+        !(time < deadlines.GetValueOrDefault(status, double.NegativeInfinity));
+
     /// <summary>When a talent's status ends on the current target, so a skill's own deals nothing until then.</summary>
     internal double TalentUntil(string status) => deadlines.GetValueOrDefault(status);
 
@@ -329,8 +478,8 @@ public sealed class StatusTriggerState
     private bool Yields(string status, double time) => !(time < deadlines.GetValueOrDefault(status)) && time < held.RateIsStatus.GetValueOrDefault(status);
 
     // A status reads its bonuses as it starts, so a refresh extends it by the factor it started with (R61).
-    private double FactorFor(string status, double time, double durationFactor) =>
-        time < deadlines.GetValueOrDefault(status) ? held.StartFactors.GetValueOrDefault(status, durationFactor) : durationFactor;
+    private double FactorFor(string status, double time, StatusDurations durationFactor) =>
+        time < deadlines.GetValueOrDefault(status) ? held.StartFactors.GetValueOrDefault(status, durationFactor.For(status)) : durationFactor.For(status);
 
     /// <summary>The latest application of a status on the current target and its deadline, or null when none.</summary>
     public (double AppliedAt, double Until)? Application(string status) =>
@@ -360,6 +509,7 @@ public sealed class StatusTriggerState
         appliedAt.Clear();
         held.StartFactors.Clear();
         held.FromSkills.Clear();
+        held.SkillOwners.Clear();
         held.RateIsStatus.Clear();
         held.SkillRates.Clear();
         held.SkillDealt.Clear();
@@ -376,7 +526,7 @@ public sealed class StatusTriggerState
         var result = assumptions.ToBuilder();
         foreach (var (key, status) in keys)
         {
-            var on = status == "any" ? statuses.Count > 0 : statuses.Contains(status);
+            var on = keySkills.TryGetValue(key, out var skill) ? HoldsFromSkill(status, skill, time) : status == "any" ? statuses.Count > 0 : statuses.Contains(status);
             if (selectorKeys.Contains(key))
             {
                 if (on) { result[key] = "true"; }

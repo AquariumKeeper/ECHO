@@ -65,12 +65,12 @@ public sealed class StatsTabTests : IDisposable
     {
         await Resolved();
         var page = editor.Stats;
-        Assert.False(Row("Umbra Light Stack Limit").IsShown);
+        Assert.False(Row("Umbra From the Shadows Stack Limit").IsShown);
         Assert.False(Row("Total Skill Damage").IsShown);
         Assert.True(Group("Target").HasVisible);
 
         page.OnlyApplicable = false;
-        Assert.True(Row("Umbra Light Stack Limit").IsShown);
+        Assert.True(Row("Umbra From the Shadows Stack Limit").IsShown);
         Assert.True(Row("Total Skill Damage").IsShown);
         Assert.True(Group(StatsPageViewModel.OtherStatsGroup).HasVisible);
 
@@ -92,8 +92,8 @@ public sealed class StatsTabTests : IDisposable
         await Resolved();
         var page = editor.Stats;
         page.OnlyApplicable = false;
-        page.Filter = "umbra light";
-        Assert.True(Row("Umbra Light Stack Limit").IsShown);
+        page.Filter = "from the shadows";
+        Assert.True(Row("Umbra From the Shadows Stack Limit").IsShown);
         Assert.False(Row("Estimated Total Armor").IsShown);
         Assert.False(Group("Defense").HasVisible);
         Assert.False(page.IsEmpty);
@@ -145,7 +145,7 @@ public sealed class StatsTabTests : IDisposable
             check.IsChecked = false;
             Dispatcher.UIThread.RunJobs();
             Assert.False(editor.Stats.OnlyApplicable);
-            Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Umbra Light Stack Limit" && text.IsEffectivelyVisible);
+            Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Umbra From the Shadows Stack Limit" && text.IsEffectivelyVisible);
             Assert.True(window.GetVisualDescendants().OfType<DockPanel>().Single(panel => panel.Name == "StatsPage").Bounds.Width <= 760);
         }
         finally { window.Close(); }

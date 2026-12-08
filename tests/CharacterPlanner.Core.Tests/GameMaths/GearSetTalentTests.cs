@@ -150,14 +150,29 @@ public sealed class GearSetTalentTests
         return b;
     }
 
-    /// <summary>G126: True Patriot's White repair needs four pieces and the ready flag, and Patriotic Boost raises it.</summary>
+    /// <summary>R180: Red raises the damage its enemy takes from skills, the three status ticks, Toxic Delivery and Full Flag, as from weapons.</summary>
+    [Fact]
+    public void RedReachesSkillsTicksToxicDeliveryAndFullFlag()
+    {
+        var boosted = Patriot(4).WithTalentSelection("backpack", "talent", "gear_talent_patriotic_boost");
+        var off = Stats(boosted);
+        var on = Stats(boosted, Context(("true_patriot_red_active", "true")));
+        foreach (var stat in new[] { "weapon_damage_multiplier", "skill_damage_multiplier", "burn_tick_damage", "bleed_tick_damage", "poison_tick_damage", "toxic_delivery_total_damage", "true_patriot_full_flag_receiver_factor" })
+        { CloseTo(on.Of(stat), off.Of(stat) * 1.3, 1e-8); }
+        CloseTo(Stats(Patriot(4), Context(("true_patriot_red_active", "true"))).Of("true_patriot_full_flag_receiver_factor"), 1.15, 1e-12);
+        CloseTo(Stats(Patriot(3), Context(("true_patriot_red_active", "true"))).Of("skill_damage_multiplier"), Stats(Patriot(3)).Of("skill_damage_multiplier"), 1e-12);
+    }
+
+    /// <summary>G126: True Patriot's White repair needs four pieces, not the ready flag since R180, and Patriotic Boost raises it.</summary>
     [Fact]
     public void G126WhiteRepairThresholdReadyAndUpgrade()
     {
         foreach (var pieces in new[] { 3, 4 })
         {
             var b = Patriot(pieces);
-            CloseTo(Stats(b).Of("estimated_true_patriot_white_repair"), 0, 1e-8);
+            // R180: the share is the set's whatever the setting, as fights repair by it.
+            var plain = Stats(b);
+            CloseTo(plain.Of("estimated_true_patriot_white_repair"), plain.Of("character_armor") * (pieces == 4 ? .02 : 0), 1e-8);
             foreach (var weapon in new[] { "", "primary_weapon", "secondary_weapon" })
             {
                 var r = Stats(b, Context(("true_patriot_white_ready", "true"), ("weapon_slot", weapon)));
@@ -176,7 +191,9 @@ public sealed class GearSetTalentTests
         Assert.True(HasContribution(result, "true_patriot_white_repair_percent", "gear_set_true_patriot", .05), "missing White set provenance");
         CloseTo(Stats(boosted.WithTalentSelection("backpack", "talent", ""), ctx).Of("true_patriot_white_repair_percent"), .02, 1e-12);
         CloseTo(Stats(boosted.WithEquipment("gloves", ""), ctx).Of("true_patriot_white_repair_percent"), 0, 1e-12);
-        CloseTo(Stats(boosted, Context(("true_patriot_red_active", "true"))).Of("estimated_true_patriot_white_repair"), 0, 1e-8);
+        // Without its setting too (R180): fights repair by it.
+        var unset = Stats(boosted, Context(("true_patriot_red_active", "true")));
+        CloseTo(unset.Of("estimated_true_patriot_white_repair"), unset.Of("character_armor") * .05, 1e-8);
     }
 
     /// <summary>G126: a negative maximum armor repairs nothing, and skill repair bonuses don't scale White.</summary>
@@ -192,7 +209,7 @@ public sealed class GearSetTalentTests
         }
     }
 
-    /// <summary>G127: Blue's damage reduction against the target needs four pieces, and Patriotic Boost doubles it without changing other stats.</summary>
+    /// <summary>G127: Blue's damage reduction against the target needs four pieces, and Patriotic Boost doubles it; since R180 it lowers the damage the player takes, and nothing else.</summary>
     [Fact]
     public void G127BlueThresholdTargetAndUpgrade()
     {
@@ -214,7 +231,10 @@ public sealed class GearSetTalentTests
         var ctx = Context(("true_patriot_red_active", "true"), ("true_patriot_white_ready", "true"), ("true_patriot_blue_target", "true"));
         var result = Resolve(boosted, ctx);
         CloseTo(result.Calculation.Stats.Of("true_patriot_blue_enemy_damage_factor"), .8, 1e-12);
-        SameStatsExcept(baseline, result.Calculation.Stats, "Blue target", "true_patriot_blue_reduction", "true_patriot_blue_enemy_damage_factor");
+        // R180: Blue is a term in the damage an enemy deals the player.
+        SameStatsExcept(baseline, result.Calculation.Stats, "Blue target", "true_patriot_blue_reduction", "true_patriot_blue_enemy_damage_factor", "enemy_damage_taken_factor",
+            "time_to_armor_break", "time_to_down");
+        CloseTo(result.Calculation.Stats.Of("enemy_damage_taken_factor"), baseline.Of("enemy_damage_taken_factor") * .8, 1e-12);
         Assert.True(HasContribution(result, "true_patriot_blue_reduction", "gear_set_true_patriot", .2), "missing Blue set provenance");
         CloseTo(Stats(boosted.WithTalentSelection("backpack", "talent", ""), ctx).Of("true_patriot_blue_enemy_damage_factor"), .9, 1e-12);
         if (Compiled.Pack.Items.Any(item => item.ID == "holster_true_patriot_holster")) { boosted = boosted.WithEquipment("holster", "holster_true_patriot_holster"); }
@@ -268,7 +288,17 @@ public sealed class GearSetTalentTests
         }
     }
 
-    /// <summary>G129: Symphony's "both" branch gives both range buffs for every weapon class, and Fortissimo doubles the damage.</summary>
+    private static (string, string)[] Symphony(string branch) => branch switch
+    {
+        "" => [],
+        "both" => [("symphony_big_bonus_active", "true")],
+        "within+beyond" => [("symphony_within_active", "true"), ("symphony_beyond_active", "true")],
+        "all" => [("symphony_within_active", "true"), ("symphony_beyond_active", "true"), ("symphony_big_bonus_active", "true")],
+        "invalid" => [("symphony_within_active", "invalid"), ("symphony_beyond_active", "invalid"), ("symphony_big_bonus_active", "invalid")],
+        _ => [($"symphony_{branch}_active", "true")],
+    };
+
+    /// <summary>G129: Symphony's big bonus gives both range buffs for every weapon class, and Fortissimo doubles the damage.</summary>
     [Fact]
     public void G129SimultaneousSymphonyClassesAndFortissimo()
     {
@@ -279,7 +309,7 @@ public sealed class GearSetTalentTests
                 var b = SelectWeapon(SetBuild(Virtuoso, 4), tag);
                 if (upgrade) { b = SelectUpgrade(b, "chest", "gear_talent_fortissimo"); }
                 var baseline = Stats(b, Weapon(WeaponSlotOf(tag)));
-                var active = Resolve(b, Context(("weapon_slot", WeaponSlotOf(tag)), ("symphony_range_buff", "both")));
+                var active = Resolve(b, Context([("weapon_slot", WeaponSlotOf(tag)), .. Symphony("both")]));
                 var a = active.Calculation.Stats;
                 var damage = upgrade ? 1.2 : .6;
                 CloseTo(a.Of("weapon_damage") - baseline.Of("weapon_damage"), damage, 1e-12);
@@ -287,13 +317,16 @@ public sealed class GearSetTalentTests
                 CloseTo(a.Of("bonus_armor_percent") - baseline.Of("bonus_armor_percent"), .375, 1e-12);
                 CloseTo(a.Of("estimated_bonus_armor"), a.Of("character_armor") * .375, 1e-8);
                 ExpectSetValue(active, "weapon_damage", Virtuoso, damage);
+                // Every class's ordinary rows give way to it (R176).
+                var all = Stats(b, Context([("weapon_slot", WeaponSlotOf(tag)), .. Symphony("all")]));
+                foreach (var stat in new[] { "weapon_damage", "headshot_damage", "bonus_armor_percent" }) { CloseTo(all.Of(stat), a.Of(stat), 1e-12); }
             }
         }
     }
 
-    /// <summary>G129: the damage needs four pieces and a weapon in hand, and the range branches are exclusive.</summary>
+    /// <summary>G129: the damage needs four pieces and a weapon in hand; the two sides add, and the big bonus replaces them.</summary>
     [Fact]
-    public void G129SimultaneousSymphonyThresholdOwnershipAndExclusiveBranches()
+    public void G129SimultaneousSymphonyThresholdOwnershipAndBranches()
     {
         foreach (var pieces in new[] { 3, 4 })
         {
@@ -301,22 +334,26 @@ public sealed class GearSetTalentTests
             var baseline = Stats(b);
             foreach (var weapon in new[] { "", "secondary_weapon" })
             {
-                var active = Stats(b, Context(("weapon_slot", weapon), ("symphony_range_buff", "both")));
+                var active = Stats(b, Context([("weapon_slot", weapon), .. Symphony("both")]));
                 CloseTo(active.Of("weapon_damage"), baseline.Of("weapon_damage"), 1e-12);
                 var (hsd, armor) = pieces == 4 ? (.45, .375) : (0.0, 0.0);
                 CloseTo(active.Of("headshot_damage") - baseline.Of("headshot_damage"), hsd, 1e-12);
                 CloseTo(active.Of("bonus_armor_percent") - baseline.Of("bonus_armor_percent"), armor, 1e-12);
             }
-            foreach (var branch in new[] { "", "invalid", "within", "beyond", "both" })
+            foreach (var branch in new[] { "", "invalid", "within", "beyond", "both", "within+beyond", "all" })
             {
-                var damage = pieces != 4 ? 0 : branch == "both" ? .6 : branch is "within" or "beyond" ? .2 : 0;
-                var active = Stats(b, Context(("weapon_slot", "primary_weapon"), ("symphony_range_buff", branch)));
+                var damage = pieces != 4 ? 0 : branch is "both" or "all" ? .6 : branch is "within" or "beyond" ? .2 : branch == "within+beyond" ? .4 : 0;
+                var active = Stats(b, Context([("weapon_slot", "primary_weapon"), .. Symphony(branch)]));
                 CloseTo(active.Of("weapon_damage") - baseline.Of("weapon_damage"), damage, 1e-12);
+                // The two ordinary bonuses can be on together, and the big one replaces both (R176).
+                CloseTo(active.Of("headshot_damage") - baseline.Of("headshot_damage"), pieces != 4 ? 0 : branch is "both" or "all" ? .45 : branch.StartsWith("within", StringComparison.Ordinal) ? .3 : 0, 1e-12);
+                CloseTo(active.Of("bonus_armor_percent") - baseline.Of("bonus_armor_percent"), pieces != 4 ? 0 : branch is "both" or "all" ? .375 : branch.EndsWith("beyond", StringComparison.Ordinal) ? .25 : 0, 1e-12);
+                CloseTo(active.Of("symphony_big_bonus"), pieces == 4 && branch is ("both" or "all") ? 1 : 0, 1e-12);
             }
         }
         var stale = SelectUpgrade(SetBuild(Virtuoso, 5), "chest", "gear_talent_fortissimo").WithEquipment("chest", "chest_belstone_armory_chest");
         stale = SelectWeapon(stale, "weapon_type_assault_rifle");
-        ExpectSetValue(Resolve(stale, Context(("weapon_slot", "primary_weapon"), ("symphony_range_buff", "both"))), "weapon_damage", Virtuoso, .6);
+        ExpectSetValue(Resolve(stale, Context([("weapon_slot", "primary_weapon"), .. Symphony("both")])), "weapon_damage", Virtuoso, .6);
     }
 
     /// <summary>
@@ -351,9 +388,9 @@ public sealed class GearSetTalentTests
     public void G130SymphonyThresholdIsIndependentOfBuffEffects()
     {
         var b = SelectUpgrade(SelectWeapon(SetBuild(Virtuoso, 4), "weapon_type_assault_rifle"), "chest", "gear_talent_fortissimo");
-        foreach (var branch in new[] { "", "within", "beyond", "both" })
+        foreach (var branch in new[] { "", "within", "beyond", "both", "within+beyond" })
         {
-            var ctx = Context(("weapon_slot", "primary_weapon"), ("symphony_range_buff", branch));
+            var ctx = Context([("weapon_slot", "primary_weapon"), .. Symphony(branch)]);
             var baseline = Stats(b, ctx);
             var active = Resolve(SelectUpgrade(b, "backpack", "gear_talent_accelerando"), ctx);
             CloseTo(active.Calculation.Stats.Of("symphony_trigger_stacks"), 3, 1e-12);
@@ -390,7 +427,7 @@ public sealed class GearSetTalentTests
         foreach (var (stat, slot, talent, replacement, threshold, upgraded) in new[]
         {
             ("apex_predator_stack_duration", "chest", "gear_talent_endless_hunger", "chest_belstone_armory_chest", 10.0, 30.0),
-            ("apex_predator_disorient_radius", "backpack", "gear_talent_overwhelming_force", "backpack_belstone_armory_backpack", 5, 10),
+            ("apex_predator_disorient_radius", "backpack", "gear_talent_overwhelming_force", "backpack_belstone_armory_backpack", 10, 20), // build 6644249: 10 m, 20 m with Overwhelming Force (was 5, 10)
         })
         {
             ExpectThresholdAndHosts("gear_set_hunter_s_fury", stat, slot, talent, replacement, threshold, upgraded);
@@ -439,7 +476,7 @@ public sealed class GearSetTalentTests
         foreach (var (stat, slot, talent, replacement, threshold, upgraded) in new[]
         {
             ("crowd_control_mark_limit", "chest", "gear_talent_target_rich_environment", "chest_belstone_armory_chest", 3.0, 5.0),
-            ("crowd_control_transfer_percent", "backpack", "gear_talent_critical_measures", "backpack_belstone_armory_backpack", .6, 1.12),
+            ("crowd_control_transfer_percent", "backpack", "gear_talent_critical_measures", "backpack_belstone_armory_backpack", .65, 1.22), // build 6644249: 65%, 122% with Critical Measures (was 60%, 112%)
         })
         {
             ExpectThresholdAndHosts("gear_set_negotiator_s_dilemma", stat, slot, talent, replacement, threshold, upgraded);
@@ -601,15 +638,17 @@ public sealed class GearSetTalentTests
         {
             var b = SelectUpgrade(SetBuild("gear_set_ortiz_exuro", pieces), "backpack", "gear_talent_heatstroke");
             var r = Stats(b, Context((key, "true")));
-            CloseTo(r.Of("weapon_damage_multiplier"), pieces >= 4 ? 1.4 : 1, 1e-12);
+            // R196: bullets only.
+            CloseTo(r.Of("projectile_weapon_damage_multiplier"), pieces >= 4 ? 1.4 : 1, 1e-12);
+            CloseTo(r.Of("weapon_damage_multiplier"), 1, 1e-12);
             CloseTo(r.Of("skill_damage_multiplier"), 1, 1e-12);
             foreach (var ctx in new[] { Context(), Context((key, "false")), Context(("target_burning", "true"), ("target_status_affected", "true")) })
             {
-                CloseTo(Stats(b, ctx).Of("weapon_damage_multiplier"), 1, 1e-12);
+                CloseTo(Stats(b, ctx).Of("projectile_weapon_damage_multiplier"), 1, 1e-12);
             }
             foreach (var invalid in new[] { b.WithTalentSelection("backpack", "talent", ""), b.WithEquipment("backpack", "backpack_belstone_armory_backpack") })
             {
-                CloseTo(Stats(invalid, Context((key, "true"))).Of("weapon_damage_multiplier"), 1, 1e-12);
+                CloseTo(Stats(invalid, Context((key, "true"))).Of("projectile_weapon_damage_multiplier"), 1, 1e-12);
             }
         }
         var four = SelectUpgrade(SetBuild("gear_set_ortiz_exuro", 4), "backpack", "gear_talent_heatstroke");
@@ -631,7 +670,7 @@ public sealed class GearSetTalentTests
         {
             CloseTo(weaponOn.Calculation.Stats.Of(id), weaponOff.Of(id) * 1.4, 1e-7);
         }
-        ExpectSetValue(weaponOn, "weapon_damage_multiplier", "gear_set_ortiz_exuro", .4);
+        ExpectSetValue(weaponOn, "projectile_weapon_damage_multiplier", "gear_set_ortiz_exuro", .4);
     }
 
     /// <summary>
@@ -686,10 +725,10 @@ public sealed class GearSetTalentTests
         foreach (var pieces in new[] { 3, 4, 5 })
         {
             var b = SetBuild("gear_set_foundry_bulwark", pieces);
-            var want = pieces >= 4 ? 25000 : 0;
+            var want = pieces >= 4 ? 35000 : 0; // build 6644249: 35% over 5 s (was 25% over 10 s)
             var on = Stats(b, Context((key, "100000")));
             CloseTo(on.Of("makeshift_repair_budget"), want, 1e-10);
-            CloseTo(on.Of("makeshift_repair_average_rate"), want / 10.0, 1e-10);
+            CloseTo(on.Of("makeshift_repair_average_rate"), want / 5.0, 1e-10);
             CloseTo(Stats(b).Of("makeshift_repair_budget"), 0, 1e-12);
         }
         var four = SetBuild("gear_set_foundry_bulwark", 4);
@@ -698,9 +737,9 @@ public sealed class GearSetTalentTests
             foreach (var backpack in new[] { false, true })
             {
                 var selected = four;
-                var (budget, duration) = (25000.0, 10.0);
-                if (chest) { selected = SelectUpgrade(selected, "chest", "gear_talent_improved_materials"); duration = 5; }
-                if (backpack) { selected = SelectUpgrade(selected, "backpack", "gear_talent_process_refinery"); budget = 35000; }
+                var (budget, duration) = (35000.0, 5.0);
+                if (chest) { selected = SelectUpgrade(selected, "chest", "gear_talent_improved_materials"); duration = 3; }
+                if (backpack) { selected = SelectUpgrade(selected, "backpack", "gear_talent_process_refinery"); budget = 50000; }
                 var r = Resolve(selected, Context((key, "100000")));
                 CloseTo(r.Calculation.Stats.Of("makeshift_repair_budget"), budget, 1e-10);
                 CloseTo(r.Calculation.Stats.Of("makeshift_repair_average_rate"), budget / duration, 1e-10);
@@ -711,7 +750,7 @@ public sealed class GearSetTalentTests
         {
             CloseTo(Stats(four, Context((key, value))).Of("makeshift_repair_budget"), 0, 1e-12);
         }
-        CloseTo(Stats(four, Context((key, "10000000"))).Of("makeshift_repair_budget"), 2500000, 1e-10);
+        CloseTo(Stats(four, Context((key, "10000000"))).Of("makeshift_repair_budget"), 3500000, 1e-10);
         foreach (var skill in Compiled.Pack.ActiveSkills)
         {
             var selected = four.WithActiveSkillSelection("skill_slot_1", skill.ID);
@@ -826,7 +865,7 @@ public sealed class GearSetTalentTests
         foreach (var chest in new[] { false, true })
         {
             var selected = chest ? SelectUpgrade(b, "chest", "gear_talent_inner_core") : b;
-            var share = chest ? .75 : .4;
+            var share = chest ? .8 : .5; // build 6644249: 50%, 80% with Inner Core (was 40%, 75%)
             var r = Stats(selected);
             CloseTo(r.Of("weapon_damage"), .2 + (2 * .15 * share), 1e-12);
             CloseTo(r.Of("armor"), 170000 + (2 * 170000 * share), 1e-8);
@@ -845,8 +884,8 @@ public sealed class GearSetTalentTests
     {
         var b = SetBuild("gear_set_core_strength", 4).WithAttributeRoll("mask", "core_1", new("weapon_damage_gear_core", .02));
         var r = Stats(b);
-        CloseTo(r.Of("armor"), 68000, 1e-8);
-        CloseTo(r.Of("skill_efficiency"), .11, 1e-12);
+        CloseTo(r.Of("armor"), 85000, 1e-8); // build 6644249: 50% of 170000 (was 40%)
+        CloseTo(r.Of("skill_efficiency"), .125, 1e-12);
         foreach (var value in new[] { -.01, .151 })
         {
             CloseTo(Stats(b.WithAttributeRoll("mask", "core_1", new("weapon_damage_gear_core", value))).Of("armor"), 0, 1e-8);
@@ -855,7 +894,7 @@ public sealed class GearSetTalentTests
         b = b.WithEquipment("backpack", "backpack_ninjabike_messenger_backpack");
         CloseTo(Stats(b).Of("armor"), 0, 1e-8);
         b = b.WithTalentSelection("backpack", "talent", "gear_talent_resourceful");
-        CloseTo(Stats(b).Of("armor"), 68000, 1e-8);
+        CloseTo(Stats(b).Of("armor"), 85000, 1e-8);
     }
 
     /// <summary>G153: Stoic's assumed resistance needs four pieces; Deceit counts decoys and Polyethylene Plating raises the rate.</summary>
@@ -871,15 +910,38 @@ public sealed class GearSetTalentTests
                 foreach (var backpack in new[] { false, true })
                 {
                     var selected = b;
-                    var (targets, rate) = (2.0, .04);
+                    var (targets, rate) = (2.0, .05); // build 6644249: 5% an enemy, 8% with Polyethylene Plating (was 4%, 5%)
                     if (chest) { selected = SelectUpgrade(selected, "chest", "gear_talent_deceit"); targets = 5; }
-                    if (backpack) { selected = SelectUpgrade(selected, "backpack", "gear_talent_polyethylene_plating"); rate = .05; }
+                    if (backpack) { selected = SelectUpgrade(selected, "backpack", "gear_talent_polyethylene_plating"); rate = .08; }
                     var want = pieces < 4 ? 0 : targets * rate * 1.4;
                     var r = Stats(selected, Context(("stoic_player_targets", "2"), ("stoic_decoy_targets", "3"), ("stoic_group_agents", "4")));
                     CloseTo(r.Of("stoic_assumed_resistance"), want, 1e-12);
-                    CloseTo(r.Of("damage_resistance"), want, 1e-12);
+                    // R204: Stoic is its own damage-taken factor, outside the 90% cap, not damage resistance.
+                    CloseTo(r.Of("damage_resistance"), 0, 1e-12);
+                    CloseTo(r.Of("stoic_damage_taken_factor"), 1 - want, 1e-12);
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// G153: Stoic multiplies damage taken outside the 90% cap, with other resistance (R204): Challenger's 35% and Stoic's three
+    /// targets alone take 0.65 x 0.835 of a hit, not 1 - (0.35 + 0.165). R204's static figures.
+    /// </summary>
+    [Fact]
+    public void G153StoicMultipliesWithOtherResistance()
+    {
+        var b = SelectUpgrade(SetBuild("gear_set_aegis", 6).WithEquipment("chest", "chest_provocator"), "chest", "gear_talent_challenger");
+        foreach (var (targets, factor) in new[] { (3, .835), (8, .56) })
+        {
+            var r = Stats(b, Context(("challenger_active", "true"), ("stoic_player_targets", targets.ToString(CultureInfo.InvariantCulture)),
+                ("stoic_group_agents", "1"), ("enemy_target", "6")));
+            CloseTo(r.Of("damage_resistance"), .35, 1e-12);
+            CloseTo(r.Of("effective_damage_taken"), .65, 1e-12);
+            CloseTo(r.Of("stoic_damage_taken_factor"), factor, 1e-12);
+            CloseTo(r.Of("enemy_damage_taken_factor"), .65 * factor, 1e-12); // 0.54275 and 0.364 (r202: 0.485 and 0.21)
+            var pools = r.Of("character_armor") + r.Of("estimated_bonus_armor") + r.Of("character_health");
+            CloseTo(r.Of("effective_hp"), pools / (.65 * factor), 1e-6);
         }
     }
 
@@ -889,7 +951,7 @@ public sealed class GearSetTalentTests
     {
         var b = SelectUpgrade(SetBuild("gear_set_aegis", 4), "chest", "gear_talent_deceit");
         var r = Stats(b, Context(("stoic_player_targets", "8"), ("stoic_decoy_targets", "8"), ("stoic_group_agents", "4")));
-        CloseTo(r.Of("stoic_assumed_resistance"), .448, 1e-12);
+        CloseTo(r.Of("stoic_assumed_resistance"), .56, 1e-12); // 8 x 5% x 1.4 (was 4%)
         var baseline = Stats(b);
         foreach (var id in new[] { "equipped_weapon_damage", "character_armor", "character_health", "bonus_armor_percent", "skill_tier" })
         {
@@ -903,7 +965,7 @@ public sealed class GearSetTalentTests
         var ctx = Context(("stoic_player_targets", "2"));
         CloseTo(Stats(b, ctx).Of("stoic_assumed_resistance"), 0, 1e-12);
         b = b.WithTalentSelection("backpack", "talent", "gear_talent_resourceful");
-        CloseTo(Stats(b, ctx).Of("stoic_assumed_resistance"), .088, 1e-12);
+        CloseTo(Stats(b, ctx).Of("stoic_assumed_resistance"), .11, 1e-12);
     }
 
     /// <summary>
@@ -966,7 +1028,7 @@ public sealed class GearSetTalentTests
 
     private static bool IsCountedDamage(string id) => id is "damage" or "bleed_damage" or "burn_damage" or "cloud_damage" or "explosion_damage" or "average_damage";
 
-    /// <summary>G156: Trauma Specialist doubles a selected skill's bleed damage and lengthens its bleed by half, with four pieces on its host.</summary>
+    /// <summary>G156: Trauma Specialist adds 100% inside a selected skill's bleed damage bracket (R186) and lengthens its bleed by half, with four pieces on its host.</summary>
     [Fact]
     public void G156SelectedTraumaSkillBleed()
     {
@@ -980,11 +1042,17 @@ public sealed class GearSetTalentTests
                 var off = Resolve(b);
                 var r = Resolve(on);
                 var outputs = Outputs(r);
+                // Since R186 (ADR 0043) the +100% adds inside the skill's damage bracket, as the source's bleed formulas have it, rather than doubling
+                // the bleed: with only the set's own bonuses here that bracket is 1 + skill damage + status effects.
+                var bracket = 1 + off.Calculation.Stats.Of("effective_skill_damage") + off.Calculation.Stats.Of("effective_status_effects");
+                // The turret's and the mine's brackets also hold the Artificer's and the skill mods' terms, which are 0 in these builds; the set's three pieces give 15%.
+                foreach (var id in new[] { "artificer_skill_bonus", "skill_mod_damage" }) { CloseTo(off.Calculation.Stats.GetValueOrDefault(id), 0, 1e-12); }
+                if (pieces >= 3) { CloseTo(bracket, 1.15, 1e-12); }
                 for (var i = 0; i < outputs.Length; i++)
                 {
                     var o = outputs[i];
                     if (o.Id.StartsWith("assumed_", StringComparison.Ordinal)) { continue; } // skill DPS rates derive from the bleed channel
-                    var factor = pieces >= 4 && o.Id == "bleed_damage" ? 2 : pieces >= 4 && o.Id == "bleed_duration_seconds" ? 1.5 : 1;
+                    var factor = pieces >= 4 && o.Id == "bleed_damage" ? (bracket + 1) / bracket : pieces >= 4 && o.Id == "bleed_duration_seconds" ? 1.5 : 1;
                     var want = Outputs(off)[i].Value * factor;
                     Assert.True(Math.Abs(o.Value - want) <= 1e-8, $"{pieces} pieces, {skill.ID}/{o.Id}: {o.Value}, want {want}");
                     if (pieces == 4)

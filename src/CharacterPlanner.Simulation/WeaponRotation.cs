@@ -191,13 +191,22 @@ public sealed class WeaponRotation
         return action with { SwapCompletedAt = swapped, ReadyAt = ready };
     }
 
+    /// <summary>
+    /// Whether a weapon holds rounds apart from its magazine (ADR 0043: Hollow-Point), which it fires before its magazine: while it does, an
+    /// empty magazine is no reason to reload it, swap it away or reload it as it's drawn. Null: no weapon does.
+    /// </summary>
+    internal Func<string, bool>? HasRounds { get; set; }
+
+    // An empty magazine with no rounds apart from it to fire.
+    private bool Empty(int index, double rounds) => rounds < 1 && HasRounds?.Invoke(weapons[index].Slot) != true;
+
     /// <summary>Handle a queued external kill once the current action is ready; never consumes a round. A swap the
     /// caller doesn't allow (a raised shield barring the other weapon) is skipped.</summary>
     public WeaponAction? SwapAfterExternalKill(double time, bool swapAllowed = true)
     {
         if (!double.IsFinite(time) || time < ReadyAt) { throw new ArgumentOutOfRangeException(nameof(time)); }
         var other = 1 - active;
-        if (!swapAllowed || mode != WeaponSwapMode.AfterKill || !weapons[other].NoReload && ammo[other] < 1) { return null; }
+        if (!swapAllowed || mode != WeaponSwapMode.AfterKill || !weapons[other].NoReload && Empty(other, ammo[other])) { return null; }
         var from = weapons[active];
         var to = weapons[other];
         var next = time + SwapDuration(from, to);
@@ -217,7 +226,7 @@ public sealed class WeaponRotation
         var to = weapons[other];
         var swapped = time + SwapDuration(from, to);
         var next = swapped;
-        var reloaded = !to.NoReload && ammo[other] < 1;
+        var reloaded = !to.NoReload && Empty(other, ammo[other]);
         if (reloaded) { next += Timing(to).Reload; }
         if (!double.IsFinite(next) || next <= time) { throw new SimulationException("time-not-advancing", "Forced swap cannot advance time"); }
         if (reloaded) { CommitReload(other, next, time); }
@@ -340,13 +349,16 @@ public sealed class WeaponRotation
     /// <summary>Commit one shot at or after ReadyAt. Holstered weapons retain ammo and never reload themselves.
     /// A shot whose triggers refill the magazine leaves it full instead of spending a round. A driven fight passes
     /// the interval in effect for this shot; reload and swap times stay the weapons' own. With <paramref name="stopAt"/> the
-    /// interval ends there if that comes first (a cover boundary), so the next decision is taken then.</summary>
-    public WeaponAction Fire(double time, bool killed = false, bool refilled = false, double? interval = null, bool swapAllowed = true, double? stopAt = null)
+    /// interval ends there if that comes first (a cover boundary), so the next decision is taken then. A shot that fires a round kept
+    /// apart from the magazine (ADR 0043: Hollow-Point) passes <paramref name="spendsMagazine"/> false and leaves the magazine as it was; see
+    /// <see cref="HasRounds"/> for what the rounds left change.</summary>
+    public WeaponAction Fire(double time, bool killed = false, bool refilled = false, double? interval = null, bool swapAllowed = true, double? stopAt = null,
+        bool spendsMagazine = true)
     {
         if (!double.IsFinite(time) || time < ReadyAt) { throw new ArgumentOutOfRangeException(nameof(time)); }
         var from = weapons[active];
         var other = 1 - active;
-        var remaining = from.NoReload ? ammo[active] : refilled ? capacity[active] = Size(active, time) : ammo[active] - 1;
+        var remaining = from.NoReload ? ammo[active] : refilled ? capacity[active] = Size(active, time) : spendsMagazine ? ammo[active] - 1 : ammo[active];
         if (interval is { } given && (!double.IsFinite(given) || given <= 0)) { throw new ArgumentOutOfRangeException(nameof(interval)); }
         var next = time + (interval ?? from.Interval);
         if (stopAt < next) { next = stopAt.Value; }
@@ -357,14 +369,15 @@ public sealed class WeaponRotation
         // WhenEmpty always alternates, reloading an empty destination after the swap, so both
         // weapons keep cycling. AfterKill only swaps to a weapon that can fire immediately.
         // A swap the caller doesn't allow falls back to reloading (WhenEmpty) or continuing (AfterKill).
-        if (swapAllowed && (mode == WeaponSwapMode.WhenEmpty && remaining < 1
-            || mode == WeaponSwapMode.AfterKill && killed && (weapons[other].NoReload || ammo[other] >= 1)))
+        var empty = Empty(active, remaining);
+        if (swapAllowed && (mode == WeaponSwapMode.WhenEmpty && empty
+            || mode == WeaponSwapMode.AfterKill && killed && (weapons[other].NoReload || !Empty(other, ammo[other]))))
         {
             kind = WeaponActionKind.Swap;
             destination = other;
             next += SwapDuration(from, weapons[other]);
         }
-        else if (!from.NoReload && remaining < 1)
+        else if (!from.NoReload && empty)
         {
             kind = WeaponActionKind.Reload;
             next += Timing(from).Reload;
@@ -372,7 +385,7 @@ public sealed class WeaponRotation
             remaining = 0;
         }
         double? swappedAt = kind == WeaponActionKind.Swap ? next : null;
-        if (destination != active && !weapons[destination].NoReload && ammo[destination] < 1)
+        if (destination != active && !weapons[destination].NoReload && Empty(destination, ammo[destination]))
         {
             next += Timing(weapons[destination]).Reload;
             reloadedDestination = true;

@@ -6,7 +6,8 @@ namespace CharacterPlanner.Core.Tests.GameMaths;
 /// <summary>
 /// Enemy targets and time to kill (F32), ported from Go's enemy_targets_g292_test.go. Go read the reference
 /// targets from data/sources/division-2-npc-targets.json, which isn't part of this repository; the profiles and the
-/// one- and four-player multipliers it used are copied here verbatim.
+/// one- and four-player multipliers it used are copied here verbatim, except the Legendary rows: build 6644249 raised
+/// Legendary's difficulty formula from 3.9 to 10.6, so they are the old rows times 10.6 / 3.9.
 /// </summary>
 public sealed class EnemyTargetTests
 {
@@ -39,8 +40,8 @@ public sealed class EnemyTargetTests
         ("normal", "Challenging", 4, 2410.9406481602637, 1393.6073110752968),
         ("normal", "Heroic", 1, 2355.859978246335, 2355.859978246335),
         ("normal", "Heroic", 4, 4075.637762366159, 2355.859978246335),
-        ("normal", "Legendary", 1, 2588.127863425551, 2588.127863425551),
-        ("normal", "Legendary", 4, 4477.461203726203, 2588.127863425551),
+        ("normal", "Legendary", 1, 7034.39880828483, 7034.39880828483),
+        ("normal", "Legendary", 4, 12169.509938332756, 7034.39880828483),
         ("normal", "Master", 1, 2986.301380875636, 2986.301380875636),
         ("normal", "Master", 4, 5166.30138891485, 2986.301380875636),
         ("veteran", "Normal", 1, 663.6225290834745, 829.5281613543432),
@@ -51,8 +52,8 @@ public sealed class EnemyTargetTests
         ("veteran", "Challenging", 4, 2410.9406481602637, 2787.2146221505936),
         ("veteran", "Heroic", 1, 2355.859978246335, 2944.8249728079186),
         ("veteran", "Heroic", 4, 4075.637762366159, 4711.71995649267),
-        ("veteran", "Legendary", 1, 2588.127863425551, 3235.1598292819385),
-        ("veteran", "Legendary", 4, 4477.461203726203, 5176.255726851102),
+        ("veteran", "Legendary", 1, 7034.39880828483, 8792.998510356038),
+        ("veteran", "Legendary", 4, 12169.509938332756, 14068.79761656966),
         ("veteran", "Master", 1, 2986.301380875636, 3732.876726094545),
         ("veteran", "Master", 4, 5166.30138891485, 5972.602761751273),
         ("elite", "Normal", 1, 663.6225290834745, 1659.0563227086864),
@@ -63,8 +64,8 @@ public sealed class EnemyTargetTests
         ("elite", "Challenging", 4, 2410.9406481602637, 5922.831072070011),
         ("elite", "Heroic", 1, 2355.859978246335, 5889.649945615837),
         ("elite", "Heroic", 4, 4075.637762366159, 10012.404907546923),
-        ("elite", "Legendary", 1, 2588.127863425551, 6470.319658563877),
-        ("elite", "Legendary", 4, 4477.461203726203, 10999.543419558591),
+        ("elite", "Legendary", 1, 7034.39880828483, 17585.997020712075),
+        ("elite", "Legendary", 4, 12169.509938332756, 29896.194935210526),
         ("elite", "Master", 1, 2986.301380875636, 7465.75345218909),
         ("elite", "Master", 4, 5166.30138891485, 12691.780868721453),
         ("named", "Normal", 1, 663.6225290834745, 3981.7351745008473),
@@ -75,8 +76,8 @@ public sealed class EnemyTargetTests
         ("named", "Challenging", 4, 2410.9406481602637, 20904.10966612945),
         ("named", "Heroic", 1, 2355.859978246335, 14135.159869478008),
         ("named", "Heroic", 4, 4075.637762366159, 35337.89967369502),
-        ("named", "Legendary", 1, 2588.127863425551, 15528.767180553306),
-        ("named", "Legendary", 4, 4477.461203726203, 38821.917951383264),
+        ("named", "Legendary", 1, 7034.39880828483, 42206.39284970898),
+        ("named", "Legendary", 4, 12169.509938332756, 105515.98212427244),
         ("named", "Master", 1, 2986.301380875636, 17917.808285253814),
         ("named", "Master", 4, 5166.30138891485, 44794.52071313454),
     ];

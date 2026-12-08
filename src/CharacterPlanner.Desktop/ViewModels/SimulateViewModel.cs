@@ -30,6 +30,7 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
     private int refreshPosted;
     private string? message;
     private bool enemiesShrink;
+    private bool leaveCover;
     private string fightLength = "60", fights = "500", swaps = NoSwaps, swapTime = "1", distance = "", seed = "1", pickupDelay = "2", pickupChance = "100", clearKills = "", peekSeconds = "", coverSeconds = "", peekHitPercent = "", enemiesAtOnce = "", armorKits = "", armorKitAtPercent = "", focusSeconds = "", enemySpacing = "";
     private bool averageFight, incoming, includeSkills, includeShield, captureEvents;
     private bool driveBuffs = true;
@@ -166,6 +167,8 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
     public string EnemySpacing { get => enemySpacing; set { if (SetProperty(ref enemySpacing, value ?? "")) { Check(); } } }
     /// <summary>Nobody replaces the last enemies, so fire falls with each kill; Targets to clear says how many there are.</summary>
     public bool EnemiesShrink { get => enemiesShrink; set { if (SetProperty(ref enemiesShrink, value)) { Check(); } } }
+    /// <summary>The open cover cycle (ADR 0049): the peek time is spent in the open, shooting, and the fight starts behind cover.</summary>
+    public bool LeaveCover { get => leaveCover; set { if (SetProperty(ref leaveCover, value)) { Check(); } } }
     /// <summary>Seconds on each enemy before moving to the next (ADR 0011); empty to shoot each until it dies. There is no default.</summary>
     public string FocusSeconds { get => focusSeconds; set { if (SetProperty(ref focusSeconds, value ?? "")) { Check(); } } }
     /// <summary>The armor kits carried (ADR 0010); empty for none.</summary>
@@ -274,7 +277,7 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
         Invalidate(null);
         Problem = Validate(FightLength, Fights, SwapTime, Distance, pickupDelay: PickupDelay, pickupChance: PickupChance, clearKills: ClearKills,
             peekSeconds: PeekSeconds, coverSeconds: CoverSeconds, peekHitPercent: PeekHitPercent, incoming: Incoming, enemiesAtOnce: EnemiesAtOnce,
-            armorKits: ArmorKits, armorKitAtPercent: ArmorKitAtPercent, focusSeconds: FocusSeconds, enemySpacing: EnemySpacing);
+            armorKits: ArmorKits, armorKitAtPercent: ArmorKitAtPercent, focusSeconds: FocusSeconds, enemySpacing: EnemySpacing, leaveCover: LeaveCover);
         if (Problem is not null) { return; }
         var cover = PeekSeconds.Trim().Length > 0;
         var enemies = EnemiesAtOnce.Trim().Length > 0;
@@ -369,7 +372,8 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
         var names = pack.Pack.Talents.ToDictionary(talent => talent.ID, talent => talent.Name, StringComparer.Ordinal);
         // A buff hive owns its charges' rule (ADR 0031).
         foreach (var skill in pack.Pack.ActiveSkills) { names.TryAdd(skill.ID, skill.Name); }
-        ImmutableArray<Choice> keys = [.. pack.Pack.Simulation.Triggers.Where(rule => talents.Contains(rule.Talent) && rule.Key.Length > 0)
+        // A cycle's key is never off, so a skill can't wait for it (ADR 0041).
+        ImmutableArray<Choice> keys = [.. pack.Pack.Simulation.Triggers.Where(rule => talents.Contains(rule.Talent) && rule.Key.Length > 0 && rule.Kind != "cycle")
             .Select(rule => new Choice(rule.Key, $"{names.GetValueOrDefault(rule.Talent, rule.Talent)}: {rule.Key}"))
             // A selected skill's zone mark sets a key too (ADR 0036).
             .Concat(pack.Pack.Simulation.Skills.Where(rule => DriveBuffs && rule.Zones is { Key.Length: > 0 } && snapshot.State.Build.ActiveSkillSelections.Values.Contains(rule.Skill))
@@ -402,7 +406,8 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
             ClearKills = ClearCount(),
             TargetSequence = [.. TargetSequence.Select(choice => int.Parse(choice.Id, CultureInfo.InvariantCulture))],
             TargetDistances = TargetDistances,
-            PeekSeconds = Optional(PeekSeconds),
+            PeekSeconds = LeaveCover ? null : Optional(PeekSeconds),
+            OpenSeconds = LeaveCover ? Optional(PeekSeconds) : null,
             CoverSeconds = Optional(CoverSeconds),
             PeekHitShare = Optional(PeekHitPercent) / 100,
             EnemiesAtOnce = EnemyCount(),
@@ -525,7 +530,7 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
     public static string? Validate(string fightLength, string fights, string swapTime, string distance, IFormatProvider? culture = null,
         string pickupDelay = "2", string pickupChance = "100", string clearKills = "",
         string peekSeconds = "", string coverSeconds = "", string peekHitPercent = "", bool incoming = false, string enemiesAtOnce = "",
-        string armorKits = "", string armorKitAtPercent = "", string focusSeconds = "", string enemySpacing = "")
+        string armorKits = "", string armorKitAtPercent = "", string focusSeconds = "", string enemySpacing = "", bool leaveCover = false)
     {
         culture ??= CultureInfo.CurrentCulture;
         if (!double.TryParse(fightLength.Trim(), NumberStyles.Float, culture, out var seconds) || !double.IsFinite(seconds) || seconds <= 0 || seconds > SimulationLimits.MaximumFightDuration)
@@ -552,7 +557,9 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
         if (peek != coverSeconds.Trim().Length > 0) { return "A cover cycle needs the peek time and the cover time"; }
         var peekHit = peekHitPercent.Trim().Length > 0;
         if (peekHit && !peek) { return "The hit chance while peeking needs a cover cycle: set the peek time and the cover time"; }
-        if (incoming && peek && !peekHit) { return "A cover cycle under incoming fire needs the hit chance while peeking"; }
+        if (leaveCover && !peek) { return "Leaving cover to shoot needs a cover cycle: set the peek time (here, the time in the open) and the cover time"; }
+        // Leaving cover, the player doesn't peek: enemy fire lands at its normal chance in the open (ADR 0049).
+        if (incoming && peek && !peekHit && !leaveCover) { return "A cover cycle under incoming fire needs the hit chance while peeking"; }
         if (enemiesAtOnce.Trim() is { Length: > 0 } group && (!int.TryParse(group, NumberStyles.None, culture, out var enemies) ||
             enemies is < DummyFightOptions.MinimumEnemiesAtOnce or > DummyFightOptions.MaximumEnemiesAtOnce))
         { return $"Enemies at once must be a whole number from {DummyFightOptions.MinimumEnemiesAtOnce} to {DummyFightOptions.MaximumEnemiesAtOnce}, or empty for one at a time"; }

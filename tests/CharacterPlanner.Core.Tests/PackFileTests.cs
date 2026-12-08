@@ -339,6 +339,24 @@ public sealed class PackFileTests
     }
 
     [Theory]
+    [InlineData("loss")]
+    [InlineData("also")]
+    [InlineData("phases")]
+    [InlineData("weaponTags")]
+    [InlineData("weaponTypes")]
+    [InlineData("anyStatusExcept")]
+    public void AnEmptyListReadsAsOneLeftOut(string list)
+    {
+        // A fight compares whole rules, which compare their arrays by reference.
+        var rule = new SimTriggerDefinition { Talent = "t", Key = "k", Kind = "status", Status = "any" };
+        var pack = Tiny with { Simulation = Tiny.Simulation with { Triggers = [rule] } };
+        var simulation = Encoding.UTF8.GetString(PackWriter.Write(pack)[PackFiles.Simulation].Span);
+        Assert.Contains("\"kind\": \"status\"", simulation, StringComparison.Ordinal);
+        var read = Read(WithFile(PackFiles.Simulation, simulation.Replace("\"kind\": \"status\"", $"\"kind\": \"status\", \"{list}\": []", StringComparison.Ordinal), pack));
+        Assert.Equal(rule, Assert.Single(Assert.IsType<GamePack>(read.Pack).Simulation.Triggers));
+    }
+
+    [Theory]
     [InlineData("\"neither\"")]
     [InlineData("\"\"")]
     [InlineData("1")]

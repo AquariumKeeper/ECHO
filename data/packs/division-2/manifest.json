@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "id": "division_2",
   "name": "The Division 2",
-  "version": "y8s3.3-pve.2026-11-24.r168.candidate.1",
-  "gameVersion": "Year 8 Season 3 · Title Update Y8S3.3 (PvE)",
+  "version": "y8s4-pve.2026-12-07.r221.candidate.1",
+  "gameVersion": "Year 8 Season 4 · Spearfall (PvE)",
   "description": "Plan a level-40 PvE build for The Division 2. Configure gear, weapons, skills, specialization, SHD Watch and item Expertise to preview armor, health, weapon damage, DPS, skill damage and recovery estimates. Modeled permanent bonuses apply automatically; use Assumptions for conditional effects. Assumptions are view settings and are not saved or shared. Estimates use community references and need live-game verification. Some talents and skill outputs remain unmodeled; combat events, ammunition and PvP normalization are not simulated. Fights reach Overcharge only through talents that grant it, Energize and Future Perfect; other Overcharge is a preview.",
   "capabilities": [
     "weapons",
@@ -17,24 +17,24 @@
   ],
   "files": {
     "presentation.json": {
-      "sha256": "ff5c53ebe81229b726e2e427c934d3353e0316f5a960aac6c5682bac78452047",
-      "bytes": 20263
+      "sha256": "9098eff537e35d3bf8f4817af08c9ad7ddd111741753452938299bd23da65009",
+      "bytes": 20220
     },
     "provenance.md": {
-      "sha256": "9917ce6e3b007ef70a3db1bf488beb6e9a410fe8b000f772aea65a42f064cc6f",
-      "bytes": 272908
+      "sha256": "8af855f5f58a333b6ce33a4b07ef947c91afadfea1c14dea053ec0bfc2a1e1d1",
+      "bytes": 305839
     },
     "share-codes.json": {
       "sha256": "7ad28718e2f57edbee9512fcbe778df324b3a931ccccf976efaeeb7fa02c4087",
       "bytes": 209
     },
     "simulation.json": {
-      "sha256": "1004717eb7df3d3b244d77a0aaf0ebbfc9de2eaa9a80d100a0a536ad97b7e32c",
-      "bytes": 61946
+      "sha256": "fb4005db81e1b0a66f0cbca8c2bce63b883e98ce13d07447bf2df919a8436b10",
+      "bytes": 88866
     },
     "rules.json": {
-      "sha256": "fe4b60cc18cbe32df7f47d37da8e6f3151608afc7eca16d37e5a91514f13d95d",
-      "bytes": 2639888
+      "sha256": "da178031a83206d50e38d2d67a844d6c373b179be521bfdc3cab971f783adde9",
+      "bytes": 2742693
     }
   },
   "assetsSha256": "5d935a3700a533d6cd8549b93fd9045ecb34ee0937fb50f9b73353459203ef3d"

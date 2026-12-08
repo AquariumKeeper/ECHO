@@ -43,12 +43,12 @@ public sealed class WeaponTalentHostTests
 
     private static readonly G41Case[] G41Cases =
     [
-        new("weapon_talent_ranger", "", "weapon_damage_multiplier", .02, "", 0, false),
-        new("weapon_talent_perfect_ranger", "", "weapon_damage_multiplier", .02, "", 0, false),
-        new("weapon_talent_pressure_point", "target_status_affected", "weapon_damage_multiplier", .15, "", 0, false),
-        new("weapon_talent_perfect_pressure_point", "target_status_affected", "weapon_damage_multiplier", .20, "", 0, false),
-        new("weapon_talent_behind_you", "target_not_targeting_player", "weapon_damage_multiplier", .20, "", 0, false),
-        new("weapon_talent_perfect_behind_you", "target_not_targeting_player", "weapon_damage_multiplier", .25, "", 0, false),
+        new("weapon_talent_ranger", "", "projectile_weapon_damage_multiplier", .02, "", 0, false),
+        new("weapon_talent_perfect_ranger", "", "projectile_weapon_damage_multiplier", .02, "", 0, false),
+        new("weapon_talent_pressure_point", "target_status_affected", "projectile_weapon_damage_multiplier", .15, "", 0, false),
+        new("weapon_talent_perfect_pressure_point", "target_status_affected", "projectile_weapon_damage_multiplier", .20, "", 0, false),
+        new("weapon_talent_behind_you", "target_not_targeting_player", "projectile_weapon_damage_multiplier", .20, "", 0, false),
+        new("weapon_talent_perfect_behind_you", "target_not_targeting_player", "projectile_weapon_damage_multiplier", .25, "", 0, false),
         new("weapon_talent_outsider", "outsider_active", "accuracy", 1, "optimal_range", 1, false),
         new("weapon_talent_perfect_outsider", "outsider_active", "accuracy", 1.25, "optimal_range", 1.5, false),
         new("weapon_talent_near_sighted", "", "stability", .8, "optimal_range", -.35, true),
@@ -307,17 +307,17 @@ public sealed class WeaponTalentHostTests
                 NoErrors(result, what);
                 var wantBonus = .02 * Math.Floor(distance / step);
                 var s = result.Calculation.Stats;
-                Near(s.Of("weapon_damage_multiplier"), baseline.Of("weapon_damage_multiplier") + wantBonus, 1e-12, $"{what} weapon_damage_multiplier");
-                Near(s.Of("equipped_weapon_damage"), s.Of("weapon_base_damage") * (1 + s.Of("weapon_damage") + s.Of("assault_rifle_damage")) * s.Of("weapon_damage_multiplier") * (1 + s.Of("total_weapon_damage")), 1e-8, $"{what} equipped_weapon_damage");
-                Assert.True(wantBonus == 0 || HasContribution(result, "weapon_damage_multiplier", "talent", talent), $"{what} produced no provenance");
+                Near(s.Of("projectile_weapon_damage_multiplier"), baseline.Of("projectile_weapon_damage_multiplier") + wantBonus, 1e-12, $"{what} projectile_weapon_damage_multiplier");
+                Near(s.Of("equipped_weapon_damage"), s.Of("weapon_base_damage") * (1 + s.Of("weapon_damage") + s.Of("assault_rifle_damage")) * s.Of("weapon_damage_multiplier") * s.Of("projectile_weapon_damage_multiplier") * (1 + s.Of("total_weapon_damage")), 1e-8, $"{what} equipped_weapon_damage");
+                Assert.True(wantBonus == 0 || HasContribution(result, "projectile_weapon_damage_multiplier", "talent", talent), $"{what} produced no provenance");
             }
             foreach (var invalid in new[] { "-1", "101", "2.5", "NaN" })
             {
                 var result = Resolve(b, Context(("weapon_slot", host.Slot), ("ranger_target_distance_m", invalid)));
                 Assert.True(HasDiagnostic(result, "context-value-invalid", "ranger_target_distance_m"), $"{talent}: invalid distance \"{invalid}\" has no context-value-invalid diagnostic");
-                Near(result.Calculation.Stats.Of("weapon_damage_multiplier"), baseline.Of("weapon_damage_multiplier"), 1e-12, $"{talent} at invalid distance \"{invalid}\"");
+                Near(result.Calculation.Stats.Of("projectile_weapon_damage_multiplier"), baseline.Of("projectile_weapon_damage_multiplier"), 1e-12, $"{talent} at invalid distance \"{invalid}\"");
             }
-            Near(Stats(b, Weapon(host.Slot)).Of("weapon_damage_multiplier"), baseline.Of("weapon_damage_multiplier"), 1e-12, $"{talent} without a distance");
+            Near(Stats(b, Weapon(host.Slot)).Of("projectile_weapon_damage_multiplier"), baseline.Of("projectile_weapon_damage_multiplier"), 1e-12, $"{talent} without a distance");
         }
     }
 
@@ -365,7 +365,7 @@ public sealed class WeaponTalentHostTests
                 Assert.False(HasContribution(wrongSlotResult, tc.Stat, "talent", tc.Talent), $"{what} leaked into selected {wrongSlot}");
                 Near(Stats(b).Of(tc.Stat), bs.Of(tc.Stat), 1e-12, $"{what} without a selected weapon");
                 Near(s.Of("weapon_optimal_range"), bs.Of("weapon_optimal_range"), 1e-12, $"{what} weapon_optimal_range");
-                if (!tc.Passive || tc.Stat == "weapon_damage_multiplier")
+                if (!tc.Passive || tc.Stat == "projectile_weapon_damage_multiplier")
                 {
                     Near(s.Of("equipped_weapon_damage"), ExpectedWeaponDamage(s, host.Tags), 1e-8, $"{what} equipped_weapon_damage");
                 }
@@ -375,7 +375,7 @@ public sealed class WeaponTalentHostTests
     }
 
     /// <summary>
-    /// G41: Perfect Pressure Point's multiplier composes with Glass Cannon in the weapon damage multiplier, beside
+    /// G41: Perfect Pressure Point's bullets-only multiplier composes with Glass Cannon's weapon damage multiplier, beside
     /// the additive gear core, Watch and Expertise and Vigilance's total weapon damage.
     /// </summary>
     [Fact]
@@ -398,10 +398,11 @@ public sealed class WeaponTalentHostTests
         NoErrors(result, "Perfect Pressure Point composition");
         var s = result.Calculation.Stats;
         CloseTo(s.Of("weapon_damage"), .45, 1e-12); // 15% gear core + 10% Watch + 20% Expertise.
-        CloseTo(s.Of("weapon_damage_multiplier"), 1.25 * 1.20, 1e-12);
+        CloseTo(s.Of("weapon_damage_multiplier"), 1.25, 1e-12);
+        CloseTo(s.Of("projectile_weapon_damage_multiplier"), 1.20, 1e-12);
         CloseTo(s.Of("total_weapon_damage"), .25, 1e-12);
         CloseTo(s.Of("equipped_weapon_damage"), ExpectedWeaponDamage(s, host.Tags), 1e-8);
-        foreach (var (stat, id) in new[] { ("weapon_damage_multiplier", talent), ("weapon_damage_multiplier", "gear_talent_glass_cannon"), ("total_weapon_damage", "gear_talent_vigilance") })
+        foreach (var (stat, id) in new[] { ("projectile_weapon_damage_multiplier", talent), ("weapon_damage_multiplier", "gear_talent_glass_cannon"), ("total_weapon_damage", "gear_talent_vigilance") })
         {
             Assert.True(HasContribution(result, stat, "talent", id), $"{stat} missing {id} provenance");
         }
@@ -492,7 +493,8 @@ public sealed class WeaponTalentHostTests
                 _ => 0,
             };
         }
-        return s.Of("weapon_base_damage") * (1 + s.Of("weapon_damage") + byType) * s.Of("weapon_damage_multiplier") * (1 + s.Of("total_weapon_damage"));
+        return s.Of("weapon_base_damage") * (1 + s.Of("weapon_damage") + byType) * s.Of("weapon_damage_multiplier") * s.Of("projectile_weapon_damage_multiplier")
+            * (1 + s.Of("total_weapon_damage"));
     }
 
     /// <summary>Go's findTalentHost: the item offers the talent on one of its talent slots.</summary>

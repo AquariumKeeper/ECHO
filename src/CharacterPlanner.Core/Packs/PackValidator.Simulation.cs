@@ -6,11 +6,14 @@ public static partial class PackValidator
     {
         // The selector a fight's cover cycle holds on (ADR 0009; the simulator's DummyFightOptions.CoverInput).
         private const string CoverSelector = "in_cover";
+        // Full armor follows the player's armor in fights under enemy fire, and is on without it (ADR 0050).
+        private const string FullArmorSelector = "full_armor";
         private static readonly HashSet<string> Events = ["", "shot", "hit", "body_hit", "headshot", "crit", "kill", "crit_kill", "headshot_kill", "reload", "reload_empty", "reload_end",
-            "unarmored_hit", "swap", "swap_after_kill", "armor_break", "damaged", "swapped", "skill_hit", "status_applied", "shield_break", "second", "pickup", "target_death", "crit_pellet", "hit_pellet", "target_changed", "armor_kit", "kit_ability", "skill_kill", "skill_charge", "skill_out"];
+            "unarmored_hit", "swap", "swap_after_kill", "armor_break", "damaged", "swapped", "skill_hit", "status_applied", "shield_break", "shield_hit", "skill_repair", "talent_repair", "revive", "downed", "second", "pickup", "target_death", "crit_pellet", "hit_pellet", "target_changed", "armor_kit", "kit_ability", "skill_kill", "skill_charge", "skill_out", "skill_use",
+            SimAlternation.NearKill, SimAlternation.FarKill, SimAlternation.Full];
         // Poison is a damage status beside burn and bleed from 2026-11-19 (ADR 0024).
         private static readonly HashSet<string> Statuses = [.. GamePack.FightStatuses];
-        private static readonly HashSet<string> TriggerKinds = ["buff", "stacks", "status", "magazine", "distance", "pellets", "ready", "lockout", "cycle", "target", "count", "bonus_armor"];
+        private static readonly HashSet<string> TriggerKinds = ["buff", "stacks", "status", "magazine", "distance", "pellets", "ready", "lockout", "cycle", "target", "count", "bonus_armor", "rounds"];
 
         public void Simulation()
         {
@@ -21,6 +24,20 @@ public static partial class PackValidator
             PlayerStatusGates();
             ArmorKit();
             HeadshotCycles();
+            Pools();
+            CoverStacks();
+            ArmorPasses();
+            TargetCounts();
+            SkillStacks();
+            BonusArmorStacks();
+            RepairStacks();
+            SwapStacks();
+            DecoyDraws();
+            SkillsIdle();
+            SkillClocks();
+            CoverTimers();
+            SkillAgents();
+            Alternations();
             NextHitBonuses();
             SkillsAside();
             var talents = pack.Talents.Select(talent => talent.ID).ToHashSet(StringComparer.Ordinal);
@@ -39,10 +56,13 @@ public static partial class PackValidator
             var skillIds = pack.ActiveSkills.Select(skill => skill.ID).ToHashSet(StringComparer.Ordinal);
             var weaponSlots = pack.Slots.Where(slot => slot.Weapon).Select(slot => slot.ID).ToHashSet(StringComparer.Ordinal);
             var weaponTags = pack.Items.Where(item => weaponSlots.Contains(item.Slot)).SelectMany(item => item.Tags).ToHashSet(StringComparer.Ordinal);
+            // Talents some gear carries and no weapon does: worn for a whole fight, whichever weapon is in hand.
+            var offered = pack.Items.ToLookup(item => weaponSlots.Contains(item.Slot), item => item.TalentSlots.SelectMany(slot => slot.Choices));
+            var gearTalents = offered[false].SelectMany(choices => choices).Except(offered[true].SelectMany(choices => choices), StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
             var triggers = pack.Simulation.Triggers;
             var stats = pack.Stats.Select(stat => stat.ID).ToHashSet(StringComparer.Ordinal);
             // Keys a gated status rule may read: driven buff, ready and stacks state.
-            var gateKinds = triggers.Where(rule => rule.Kind is "buff" or "ready" or "stacks").GroupBy(rule => rule.Key, StringComparer.Ordinal)
+            var gateKinds = triggers.Where(rule => rule.Kind is "buff" or "ready" or "stacks" or "rounds").GroupBy(rule => rule.Key, StringComparer.Ordinal)
                 .ToDictionary(group => group.Key, group => group.First().Kind, StringComparer.Ordinal);
             for (var i = 0; i < triggers.Length; i++)
             {
@@ -59,17 +79,49 @@ public static partial class PackValidator
                         "skill_out alone, of a skill whose rule has a window; no other rule gains on either");
                     continue;
                 }
-                // ADR 0033: a refill of the weapon put away on each swap belongs to a skill_out buff alone.
-                // Its key is its own, so nothing else turns the refill on.
-                if (rule.RefillOnSwap && (rule.On != "skill_out" || triggers.Count(other => other.Key == rule.Key) > 1))
-                { Error("bad-sim-trigger", path + ".refillOnSwap", "refillOnSwap goes on a skill_out buff alone, whose key no other rule holds"); }
+                // ADR 0033: a refill of the weapon put away on each swap belongs to a skill_out buff, whose key is its own, so nothing else turns
+                // the refill on; or, whatever the count (ADR 0040), to stacks of tagged weapons.
+                if (!rule.RefillOnSwapFits || rule.RefillOnSwap && rule.On == "skill_out" && triggers.Count(other => other.Key == rule.Key) > 1)
+                {
+                    Error("bad-sim-trigger", path + ".refillOnSwap", "refillOnSwap goes on a skill_out buff alone, whose key no other rule holds, or on a stacks rule with an event and weaponTags, " +
+                        "and no requires or assumeWithoutDistance");
+                }
+                // ADR 0040: On Point's bonus spends its stacks, which are one rule's.
+                if (rule.SpendsStacks.Length > 0 && (!rule.SpendsStacksFits || triggers.Count(other => other.Key == rule.Key) > 1 ||
+                    triggers.Count(other => other.SpendsStacks == rule.SpendsStacks) > 1 ||
+                    triggers.Where(other => other.Key == rule.SpendsStacks).ToArray() is not [var spent] || !rule.CanSpend(spent)))
+                {
+                    Error("bad-sim-trigger", path + ".spendsStacks", "spendsStacks needs a timed buff on an event with a key of its own and no also, gate, count, every, chance, refresh, cancel, consume, " +
+                        "target_death, activeAfter or shareCopies, and the key of one stacks rule of its talent with no time, loss, pool, bank, count, requires, purge or consume, gained on none of its events, " +
+                        "whose resets are its own, that no other rule spends; both assume without a distance or neither");
+                }
+                if (rule.ScaleStat.Length > 0 && (rule.Kind != "cycle" || !stats.Contains(rule.ScaleStat)))
+                { Error("bad-sim-trigger", path + ".scaleStat", "scaleStat needs a cycle rule and a declared stat"); }
+                if (rule.LimitStat.Length > 0 && (!rule.MarksEnemy || !stats.Contains(rule.LimitStat)))
+                { Error("bad-sim-trigger", path + ".limitStat", "limitStat needs a buff held on each enemy (a target_death reset or consume) and a declared stat"); }
+                // ADR 0052: a marked death's gain per skill that reached the enemy, on a stacks rule on target_death gated by a mark held on each
+                // enemy (the only rule holding that key, so its run start is the mark's), naming skills a simulation skill rule makes, each
+                // once. Its gains come only from those deaths: no alternating grants, and no other rule gains its key.
+                if (!rule.GainPerSkill.IsDefaultOrEmpty && (rule.Kind != "stacks" || rule.On != "target_death" || rule.WhileValue.Length > 0 ||
+                    triggers.Count(mark => mark.Key == rule.WhileKey) != 1 ||
+                    !triggers.Any(mark => mark.Key == rule.WhileKey && mark.Kind == "buff" && mark.MarksEnemy) ||
+                    !rule.Also.IsDefaultOrEmpty || triggers.Count(other => other.Key == rule.Key) != 1 ||
+                    rule.GainPerSkill.Any(skill => !pack.Simulation.Skills.Any(entry => entry.Skill == skill)) ||
+                    rule.GainPerSkill.Distinct(StringComparer.Ordinal).Count() != rule.GainPerSkill.Length))
+                { Error("bad-sim-trigger", path + ".gainPerSkill", "gainPerSkill needs a stacks rule on target_death whose whileKey is the one buff held on each enemy on that key, gaining its key alone, and distinct skills a simulation skill rule makes"); }
+                if (rule.LimitBlocks && rule.LimitStat.Length == 0)
+                { Error("bad-sim-trigger", path + ".limitBlocks", "limitBlocks shapes a limitStat, so it needs one"); }
+                if (!rule.NoRenewFits)
+                { Error("bad-sim-trigger", path + ".noRenew", "noRenew needs a buff with an event and a duration, and no refreshOn, cooldownFromEnd or gainAtLockoutEnd"); }
+                if (!rule.RefillAtEndFits)
+                { Error("bad-sim-trigger", path + ".refillAtEnd", "refillAtEnd needs a buff with an event and a duration, and no cancelOn, lockout or target_death"); }
                 // ADR 0032: a skill_out buff is held for the use, so it takes no duration of its own.
                 if (rule.On == "skill_out" && (rule.Duration != 0 || rule.DurationStat.Length > 0))
                 { Error("bad-sim-trigger", path + ".duration", "A skill_out buff lasts as long as its skill's use, so it takes no duration"); }
                 // Held while out, it's turned on by each deployment alone: no gate, count, chance or spacing, and nothing ends it early.
                 if (rule.On == "skill_out" && (rule.ConsumeOn.Length > 0 || rule.ResetOn.Length > 0 || rule.AlsoResetOn.Length > 0 || rule.CancelOn.Length > 0 ||
-                    rule.RefreshOn.Length > 0 || rule.Every != 0 || rule.Chance != 1 || rule.Count != 0 || rule.Within != 0 || rule.WhileKey.Length > 0 ||
-                    rule.WhileStatus.Length > 0 || rule.WhilePlayerStatus.Length > 0 || rule.WhileArmorBelow != 0 || rule.WhileStatAtLeast is not null ||
+                    rule.RefreshOn.Length > 0 || rule.Every != 0 || rule.EveryStat.Length > 0 || rule.Chance != 1 || rule.Count != 0 || rule.Within != 0 || rule.Beyond != 0 || rule.WhileKey.Length > 0 ||
+                    rule.WhileStatus.Length > 0 || rule.WhilePlayerStatus.Length > 0 || rule.WhileArmorBelow != 0 || rule.HasStatGate ||
                     rule.GainAtLockoutEnd || rule.FromFirstGain))
                 { Error("bad-sim-trigger", path, "A skill_out buff is held while its skill is out: no gate, count, chance, spacing, consume, reset, cancel or refresh"); }
                 if (rule.ForceHeadshot && !(rule.Kind == "ready" && rule.On is "hit" or "shot" || rule.Kind == "stacks" && rule.ConsumeOn is "hit" or "shot"))
@@ -82,11 +134,44 @@ public static partial class PackValidator
                     rule.GainWhileHolstered > 0 && (rule.Kind != "stacks" || rule.WeaponTags.IsDefaultOrEmpty))
                 { Error("bad-sim-trigger", path + ".gainWhileHolstered", "gainWhileHolstered needs a stacks rule with weaponTags and a period above 0"); }
                 if (GrantError(rule) is { } grantError) { Error("bad-sim-trigger", path + ".grant", grantError); }
+                // ADR 0053: a cooldown grant naming one skill (In Plain Sight's Decoy reset), one a fight rule makes, not a shield. Held
+                // with no delay it lands as the skill's cooldown starts, which must come after its use (from its end, unstocked): a
+                // cooldown starting at a use isn't cut at that moment, so the grant would be spent for nothing.
+                if (rule.GrantSkill.Length > 0 && (rule.Grant is not ("skill_cooldown" or "skill_cooldown_seconds") ||
+                    !pack.Simulation.Skills.Any(skill => skill.Skill == rule.GrantSkill && skill.Shield.Length == 0 &&
+                        (rule.GrantHoldDelay > 0 || skill.CooldownFromEnd && skill.Stock.Length == 0))))
+                { Error("bad-sim-trigger", path + ".grantSkill", "grantSkill needs a skill_cooldown or skill_cooldown_seconds grant and a skill a simulation skill rule makes, not a shield; without grantHoldDelay, one whose cooldown runs from its use's end, unstocked"); }
                 if (!double.IsFinite(rule.MaxMagazine) || rule.MaxMagazine < 0 || rule.MaxMagazine > 1 || rule.MaxMagazine > 0 && rule.Kind != "stacks")
                 { Error("bad-sim-trigger", path + ".maxMagazine", "maxMagazine needs a stacks rule and a share of the magazine above 0 up to 1"); }
-                if (rule.WhileKey.Length > 0 && (rule.Kind is not ("status" or "buff" or "ready") || rule.On.Length == 0 || rule.WhileKey == rule.Key ||
+                if (!rule.LossFits)
+                {
+                    Error("bad-sim-trigger", path + ".loss", "loss and lossEvery go together on a stacks rule without a duration, refresh, decay, fromFirstGain, refreshOn, pool, gainWhileHolstered or " +
+                        "target_death: rows in order of above, the first 0, with amounts of 1 or more, every 0.1 to 600 seconds; lossFromRise needs them, and no firingEvery");
+                }
+                if (!rule.FiringFits)
+                {
+                    Error("bad-sim-trigger", path + ".firingEvery", "firingEvery needs a stacks rule on shot alone with a loss no more often, every 0.1 to 600 seconds, and no every, count, status gate, " +
+                        "weapon tags or types, reset, consume, purge or refill");
+                }
+                if (!rule.MaxWithFits)
+                { Error("bad-sim-trigger", path + ".maxWith", "maxWith needs a stacks rule without a maxMagazine or pool, and a max above its own, up to 10000"); }
+                else if (rule.MaxWith is { } raised)
+                {
+                    if (!gearTalents.Contains(raised.Talent)) { Error("bad-sim-trigger", path + ".maxWith.talent", $"{Q(raised.Talent)} isn't a talent that only gear can carry"); }
+                    if (pack.NumericContextInputs.FirstOrDefault(input => input.ID == rule.Key) is { } raisedInput && raisedInput.Max < raised.Max)
+                    { Error("bad-sim-trigger", path + ".maxWith.max", $"{Q(rule.Key)} has no room for {raised.Max} stacks"); }
+                }
+                // ADR 0041: a buff, ready or stacks rule may read a cycle's value instead.
+                var cycleGate = rule.WhileValue.Length > 0;
+                if (cycleGate && (rule.Kind is not ("buff" or "ready" or "stacks") || rule.On.Length == 0 || rule.WhileFull || rule.GainWhileHolstered > 0 || rule.WhileArmorBelow > 0 ||
+                    triggers.Where(other => other.Key == rule.WhileKey).ToArray() is not [{ Kind: "cycle" } cycle] || cycle.Talent != rule.Talent || !cycle.Phases.Any(phase => phase.Value == rule.WhileValue)))
+                {
+                    Error("bad-sim-trigger", path + ".whileValue", "whileValue needs a buff, ready or stacks rule with an event and no whileFull, whileArmorBelow or gainWhileHolstered, whose whileKey is " +
+                        "one cycle rule's key, of its own talent, with that value among its phases");
+                }
+                else if (!cycleGate && rule.WhileKey.Length > 0 && (rule.Kind is not ("status" or "buff" or "ready" or "stacks" or "rounds") || rule.On.Length == 0 || rule.GainWhileHolstered > 0 || rule.WhileKey == rule.Key ||
                     !gateKinds.TryGetValue(rule.WhileKey, out var gate) || rule.WhileFull && gate != "stacks"))
-                { Error("bad-sim-trigger", path + ".whileKey", "whileKey needs a status, buff or ready rule with an event and another buff, ready or stacks rule's key; whileFull needs a stacks key"); }
+                { Error("bad-sim-trigger", path + ".whileKey", "whileKey needs a status, buff, ready, stacks or rounds rule with an event, and no gainWhileHolstered, and another buff, ready, stacks or rounds rule's key; whileFull needs a stacks key"); }
                 else if (rule.WhileFull && rule.WhileKey.Length == 0) { Error("bad-sim-trigger", path + ".whileFull", "whileFull needs a whileKey"); }
                 if (!double.IsFinite(rule.WhileArmorBelow) || rule.WhileArmorBelow < 0 || rule.WhileArmorBelow > 1 ||
                     rule.WhileArmorBelow > 0 && (rule.Kind is not ("buff" or "ready") || rule.On.Length == 0))
@@ -96,8 +181,8 @@ public static partial class PackValidator
                 else if (rule.EveryGroup.Length > 0 && triggers.Where(other => other.EveryGroup == rule.EveryGroup) is var members &&
                     (members.Select(other => other.Talent).Distinct(StringComparer.Ordinal).Count() < 2 || members.Any(other => other.Every != rule.Every)))
                 { Error("bad-sim-trigger", path + ".everyGroup", "everyGroup needs rules from two or more talents, all with the same every"); }
-                if (!double.IsFinite(rule.Chance) || rule.Chance <= 0 || rule.Chance > 1 || rule.Chance < 1 && (rule.Kind is not ("buff" or "ready") || rule.On.Length == 0))
-                { Error("bad-sim-trigger", path + ".chance", "chance needs a buff or ready rule with an event and a share above 0 up to 1"); }
+                if (!double.IsFinite(rule.Chance) || rule.Chance <= 0 || rule.Chance > 1 || rule.Chance < 1 && (rule.Kind is not ("buff" or "ready" or "rounds") || rule.On.Length == 0))
+                { Error("bad-sim-trigger", path + ".chance", "chance needs a buff, ready or rounds rule with an event and a share above 0 up to 1"); }
                 if (rule.RequiresContext is not null)
                 {
                     if (rule.Kind is not ("buff" or "ready" or "stacks") || rule.On.Length == 0)
@@ -107,17 +192,70 @@ public static partial class PackValidator
                     if (rule.RequiresContext.ContainsKey(GamePack.FightContextSelector))
                     { Error("bad-sim-trigger", path + ".requires." + GamePack.FightContextSelector, "A fight rule always runs in a fight; fight_context gates modifiers only"); }
                     // The fight decides once, at its start, so a key some rule changes during it can't gate a rule.
+                    // Nor full armor, always full at the start, which the fight then follows (ADR 0050).
+                    foreach (var key in rule.RequiresContext.Keys.Where(ArmorKey).Order(StringComparer.Ordinal))
+                    { Error("bad-sim-trigger", path + ".requires." + key, $"{Q(key)} follows the player's armor in fights, and a rule's requires is decided at the start, where armor is full"); }
+                    // Nor a Decoy draw's key (ADR 0053), off at the start, before any Decoy is out.
+                    foreach (var key in rule.RequiresContext.Keys.Where(DrawKey).Order(StringComparer.Ordinal))
+                    { Error("bad-sim-trigger", path + ".requires." + key, $"{Q(key)} follows a Decoy's draw in fights, and a rule's requires is decided at the start, before any Decoy is out"); }
+                    // Nor a cover timer's key (ADR 0057), which follows time in cover.
+                    foreach (var key in rule.RequiresContext.Keys.Where(TimerKey).Order(StringComparer.Ordinal))
+                    { Error("bad-sim-trigger", path + ".requires." + key, $"{Q(key)} follows time in cover in fights, and a rule's requires is decided at the start"); }
+                    // Nor an idle key (ADR 0056), which follows the skills' uses and cooldowns.
+                    foreach (var key in rule.RequiresContext.Keys.Where(key => IdleKey(key) || AgentKey(key)).Order(StringComparer.Ordinal))
+                    { Error("bad-sim-trigger", path + ".requires." + key, $"{Q(key)} follows the skills' uses and cooldowns in fights, and a rule's requires is decided at the start"); }
                     foreach (var key in rule.RequiresContext.Keys.Where(key => triggers.Any(other => other.Key == key) ||
-                        pack.Simulation.Skills.Any(skill => skill.Zones?.Key == key)).Order(StringComparer.Ordinal))
+                        pack.Simulation.Skills.Any(skill => skill.Zones?.Key == key) || CoverStacksKey(key) || SkillStacksKey(key) || ArmorStacksKey(key) || RepairStacksKey(key) || SwapStacksKey(key) || ClockKey(key)).Order(StringComparer.Ordinal))
                     { Error("bad-sim-trigger", $"{path}.requires.{key}", $"{Q(key)} is driven by a rule, so it can't gate one; use whileKey"); }
                 }
                 if (rule.WhileStatAtLeast is { } statGate && (rule.Kind is not ("buff" or "ready") || rule.On.Length == 0 || !stats.Contains(statGate.Stat) ||
                     !double.IsFinite(statGate.Value) || rule.WhileKey.Length > 0 || rule.WhileArmorBelow > 0))
                 { Error("bad-sim-trigger", path + ".whileStatAtLeast", "whileStatAtLeast needs a buff or ready rule with an event, a known stat, a finite value and no other gate"); }
-                if ((rule.On == "target_death" || rule.Also.Any(gain => gain.On == "target_death")) && rule.Kind is not ("buff" or "stacks" or "ready" or "lockout"))
-                { Error("bad-sim-trigger", path + ".on", "target_death reaches buff, stacks, ready and lockout rules only"); }
-                if (rule.DurationStat.Length > 0 && (rule.Kind is not ("buff" or "ready") || rule.Duration != 0 || !stats.Contains(rule.DurationStat)))
-                { Error("bad-sim-trigger", path + ".durationStat", "durationStat needs a buff or ready rule without a duration and a declared stat"); }
+                // ADR 0058: its complement, below a value; one stat gate a rule.
+                if (rule.WhileStatBelow is { } belowGate && (rule.Kind is not ("buff" or "ready") || rule.On.Length == 0 || !stats.Contains(belowGate.Stat) ||
+                    !double.IsFinite(belowGate.Value) || rule.WhileKey.Length > 0 || rule.WhileArmorBelow > 0 || rule.WhileStatAtLeast is not null))
+                { Error("bad-sim-trigger", path + ".whileStatBelow", "whileStatBelow needs a buff or ready rule with an event, a known stat, a finite value and no other gate"); }
+                if ((rule.On == "target_death" || rule.Also.Any(gain => gain.On == "target_death")) && rule.Kind is not ("buff" or "stacks" or "ready" or "lockout" or "rounds"))
+                { Error("bad-sim-trigger", path + ".on", "target_death reaches buff, stacks, ready, lockout and rounds rules only"); }
+                if ((rule.On == "skill_use" || rule.Also.Any(gain => gain.On == "skill_use") || rule.OtherEvents.Contains("skill_use")) && rule.Kind is not ("buff" or "stacks" or "ready" or "lockout" or "rounds"))
+                { Error("bad-sim-trigger", path + ".on", "skill_use reaches buff, stacks, ready, lockout and rounds rules only (ADR 0044)"); }
+                // A rounds key (ADR 0043) is the rounds' own: on while the weapon in hand has some, so no other kind of rule may drive it.
+                if (rule.MaxMagazines != 0 && rule.Kind != "rounds")
+                { Error("bad-sim-trigger", path + ".maxMagazines", "maxMagazines caps a rounds rule's rounds only"); }
+                if (rule.Kind == "rounds" && triggers.Any(other => other.Key == rule.Key && other.Kind != "rounds"))
+                { Error("bad-sim-trigger", path + ".key", $"{Q(rule.Key)} is a rounds key, so only rounds rules may hold it"); }
+                // ADR 0044: a cooldown from a stat, in place of every; and a gate on another skill cooling, on a skill's use.
+                if (rule.EveryStat.Length > 0 && (rule.Kind is not ("buff" or "ready") || rule.On.Length == 0 || rule.Every != 0 || rule.EveryGroup.Length > 0 || rule.EveryPerType ||
+                    rule.CooldownFromEnd || !stats.Contains(rule.EveryStat)))
+                { Error("bad-sim-trigger", path + ".everyStat", "everyStat needs a buff or ready rule with an event, without every, everyGroup, everyPerType or cooldownFromEnd, and a declared stat"); }
+                if (rule.WhileOtherSkillCooling && (rule.Kind is not ("buff" or "ready") || rule.On != "skill_use" || rule.Also.Length > 0))
+                { Error("bad-sim-trigger", path + ".whileOtherSkillCooling", "whileOtherSkillCooling needs a buff or ready rule on skill_use, with no other gains"); }
+                // ADR 0058: a talent's repair sends talent_repair, so a rule hearing it can't grant one, or it would feed itself; nor refill,
+                // as the event can come in the middle of a shot, before it spends its round.
+                if ((rule.Grant is "armor_repair" or "missing_armor_repair" || rule.Refill) && (rule.On == "talent_repair" || rule.Also.Any(gain => gain.On == "talent_repair")))
+                { Error("bad-sim-trigger", path + ".grant", "A rule gaining on talent_repair can't grant an armor repair or refill"); }
+                // ADR 0046: a status put on at once when the player's statuses newly go on, each drawing its chance.
+                if (!rule.ApplyNowFits || rule.OnStatuses.Any(status => !Statuses.Contains(status)) || rule.ChanceStat.Length > 0 && !stats.Contains(rule.ChanceStat))
+                { Error("bad-sim-trigger", path + ".applyNow", "applyNow, onStatuses and chanceStat go on a status rule on status_applied with a duration: distinct known statuses, not its own, and a declared stat; no count, every, within, whileKey, also or applyOnHit"); }
+                // ADR 0046: a buff on a status newly on from the player (Ember Engine's debuff), lasting that status's run, held off by a roll's flag.
+                if (!rule.NewlyOnFits || rule.WhileNewlyOn.Length > 0 && !Statuses.Contains(rule.WhileNewlyOn) ||
+                    rule.DurationBonusStat.Length > 0 && (!rule.DurationFromStatus || !stats.Contains(rule.DurationBonusStat)) ||
+                    rule.BlockedBy.Length > 0 && !triggers.Any(other => other.Talent == rule.BlockedBy && other.ApplyNow && other.BlockFor > 0))
+                { Error("bad-sim-trigger", path + ".whileNewlyOn", "whileNewlyOn needs a known status on a buff on status_applied with no other gains or whileStatus; durationFromStatus stands for its duration, durationBonusStat (a declared stat) needs it, and blockedBy names the talent of an applyNow rule with a blockFor"); }
+                // ADR 0055: a buff on any of several statuses newly on, from any source (Galvanize's four).
+                if (!rule.AnyNewlyOnFits || rule.WhileAnyNewlyOn.Any(status => !Statuses.Contains(status)))
+                { Error("bad-sim-trigger", path + ".whileAnyNewlyOn", "whileAnyNewlyOn needs distinct known statuses on a buff on status_applied with no other gains, whileStatus or whileNewlyOn"); }
+                // ADR 0045: a bonus for the skill used, held per skill slot, so its key is that rule's alone and nothing in the player's state reads it.
+                if (!rule.ForSkillUsedFits || rule.ForSkillUsed && (triggers.Any(other => other.Key == rule.Key && !other.ForSkillUsed) ||
+                    triggers.Any(other => other.WhileKey == rule.Key)))
+                { Error("bad-sim-trigger", path + ".forSkillUsed", "forSkillUsed needs a timed buff on skill_use, with no also or whileOtherSkillCooling, on a key no other kind of rule holds and no rule gates on"); }
+                // A rule that steps aside without a distance leaves its key to the user, so every rule holding the key must, and no gate may read it.
+                if (rule.AssumeWithoutDistance && rule.Kind is "buff" or "stacks" && triggers.Any(other => other.Key == rule.Key && !other.AssumeWithoutDistance))
+                { Error("bad-sim-trigger", path + ".assumeWithoutDistance", $"Every rule on {Q(rule.Key)} assumes without a distance, or none"); }
+                if (rule.WhileKey.Length > 0 && triggers.Any(other => other.Key == rule.WhileKey && other.AssumeWithoutDistance))
+                { Error("bad-sim-trigger", path + ".whileKey", $"{Q(rule.WhileKey)} is the user's setting in a fight without a distance, so it can't gate a rule"); }
+                if (rule.DurationStat.Length > 0 && (!(rule.Kind is "buff" or "ready" || rule.Kind == "stacks" && rule.On.Length > 0 && rule.GainWhileHolstered == 0) || rule.Duration != 0 || !stats.Contains(rule.DurationStat)))
+                { Error("bad-sim-trigger", path + ".durationStat", "durationStat needs a buff or ready rule, or a stacks rule with an event and no gainWhileHolstered, without a duration and a declared stat"); }
                 if (rule.GrantAmountStat.Length > 0 && !stats.Contains(rule.GrantAmountStat))
                 { Error("unknown-stat", path + ".grantAmountStat", $"Unknown stat {Q(rule.GrantAmountStat)}"); }
                 if (rule.ActiveAfter != 0 && (rule.Kind is not ("buff" or "ready") || rule.On.Length == 0 || !double.IsFinite(rule.ActiveAfter) ||
@@ -135,6 +273,7 @@ public static partial class PackValidator
                     { Error("bad-sim-trigger", path + ".weaponTags", "weaponTags must be distinct tags carried by some weapon item"); }
                 }
                 Integer(rule.Max, path + ".max", "A trigger max");
+                Integer(rule.MaxWith?.Max ?? 0, path + ".maxWith.max", "A trigger's raised max");
                 Integer(rule.Count, path + ".count", "A trigger count");
                 Integer(rule.Gain, path + ".gain", "A trigger gain");
                 Integer(rule.AtLeast, path + ".atLeast", "A trigger atLeast");
@@ -149,6 +288,30 @@ public static partial class PackValidator
                 selectors.TryGetValue(rule.Key, out var condition);
                 if (!numericInputs.Contains(rule.Key) && condition is null)
                 { Error("unknown-selector", path + ".key", $"Trigger key {Q(rule.Key)} is neither a numeric input nor a declared selector"); }
+                // Full armor and the armor passes' keys follow the player's armor (ADR 0050), so no rule holds them.
+                if (ArmorKey(rule.Key)) { Error("bad-sim-trigger", path + ".key", $"{Q(rule.Key)} is set from the player's armor in fights, so no rule may hold it"); }
+                // A Decoy draw's key follows the Decoy (ADR 0053), so no rule holds it either.
+                if (DrawKey(rule.Key)) { Error("bad-sim-trigger", path + ".key", $"{Q(rule.Key)} is set from a Decoy's draw in fights, so no rule may hold it"); }
+                if (TimerKey(rule.Key)) { Error("bad-sim-trigger", path + ".key", $"{Q(rule.Key)} is set from time in cover in fights, so no rule may hold it"); }
+                if (IdleKey(rule.Key) || AgentKey(rule.Key)) { Error("bad-sim-trigger", path + ".key", $"{Q(rule.Key)} is set from the skills' uses and cooldowns in fights, so no rule may hold it"); }
+                if (ArmorKey(rule.Bank)) { Error("bad-sim-trigger", path + ".bank", $"{Q(rule.Bank)} is set from the player's armor in fights, so no rule may bank on it"); }
+                // A target count's keys follow the enemies targeting the player (ADR 0051), so no rule holds them either.
+                if (TargetCountKey(rule.Key)) { Error("bad-sim-trigger", path + ".key", $"{Q(rule.Key)} is set from the enemies targeting the player in fights, so no rule may hold it"); }
+                if (TargetCountKey(rule.Bank)) { Error("bad-sim-trigger", path + ".bank", $"{Q(rule.Bank)} is set from the enemies targeting the player in fights, so no rule may bank on it"); }
+                // A slot count's key follows its skill slot's cooling (ADR 0054), so no rule holds it either.
+                if (SkillStacksKey(rule.Key)) { Error("bad-sim-trigger", path + ".key", $"{Q(rule.Key)} is set from a skill slot's cooling in fights, so no rule may hold it"); }
+                if (SkillStacksKey(rule.Bank)) { Error("bad-sim-trigger", path + ".bank", $"{Q(rule.Bank)} is set from a skill slot's cooling in fights, so no rule may bank on it"); }
+                // So does a bonus armor count's (ADR 0059), from the player's bonus armor.
+                if (ArmorStacksKey(rule.Key)) { Error("bad-sim-trigger", path + ".key", $"{Q(rule.Key)} is set from the player's bonus armor in fights, so no rule may hold it"); }
+                if (ArmorStacksKey(rule.Bank)) { Error("bad-sim-trigger", path + ".bank", $"{Q(rule.Bank)} is set from the player's bonus armor in fights, so no rule may bank on it"); }
+                // And a repairing count's (ADR 0059), from hits taken.
+                if (RepairStacksKey(rule.Key)) { Error("bad-sim-trigger", path + ".key", $"{Q(rule.Key)} is set from hits taken in fights, so no rule may hold it"); }
+                if (RepairStacksKey(rule.Bank)) { Error("bad-sim-trigger", path + ".bank", $"{Q(rule.Bank)} is set from hits taken in fights, so no rule may bank on it"); }
+                // And a swap count's (ADR 0059), from the weapon's hits and swaps.
+                if (SwapStacksKey(rule.Key)) { Error("bad-sim-trigger", path + ".key", $"{Q(rule.Key)} is set from a weapon's hits and swaps in fights, so no rule may hold it"); }
+                if (SwapStacksKey(rule.Bank)) { Error("bad-sim-trigger", path + ".bank", $"{Q(rule.Bank)} is set from a weapon's hits and swaps in fights, so no rule may bank on it"); }
+                if (ClockKey(rule.Key)) { Error("bad-sim-trigger", path + ".key", $"{Q(rule.Key)} is set from a skill clock in fights, so no rule may hold it"); }
+                if (ClockKey(rule.Bank)) { Error("bad-sim-trigger", path + ".bank", $"{Q(rule.Bank)} is set from a skill clock in fights, so no rule may bank on it"); }
                 if (rule.Kind is not ("cycle" or "distance" or "magazine")) { continue; }
                 for (var phase = 0; phase < rule.Phases.Length; phase++)
                 {
@@ -247,9 +410,9 @@ public static partial class PackValidator
                     { Error("bad-sim-skill", path + ".zones", $"zones needs a count and a health, and these and its factor are preview outputs of {Q(rule.Skill)}"); }
                     Stat(zones.Share, path + ".zones.share");
                     Stat(zones.Multiplier, path + ".zones.multiplier");
-                    if (zones.Key.Length > 0 && (!selectors.TryGetValue(zones.Key, out var marked) || marked.Values is not ["true"] || zones.Key == CoverSelector || triggers.Any(trigger => trigger.Key == zones.Key || trigger.Bank == zones.Key) ||
-                        pack.Simulation.HeadshotCycles.Any(cycle => cycle.Key == zones.Key)))
-                    { Error("bad-sim-skill", path + ".zones.key", "A zones key is a selector with only the value true, not the cover, that no trigger or headshot cycle holds"); }
+                    if (zones.Key.Length > 0 && (!selectors.TryGetValue(zones.Key, out var marked) || marked.Values is not ["true"] || zones.Key == CoverSelector || ArmorKey(zones.Key) || triggers.Any(trigger => trigger.Key == zones.Key && !trigger.MarksEnemy || trigger.Bank == zones.Key) ||
+                        pack.Simulation.HeadshotCycles.Any(cycle => cycle.Key == zones.Key) || pack.Simulation.Pools.Any(pool => pool.Key == zones.Key) || CoverStacksKey(zones.Key)))
+                    { Error("bad-sim-skill", path + ".zones.key", "A zones key is a selector with only the value true, not the cover, that no headshot cycle and no trigger holds, but a buff on each enemy (target_death)"); }
                 }
                 // ADR 0037: a skill reviving its user does nothing else, and its cooldown runs from its end, which a revive brings forward.
                 if (rule.Revive is { } revive)
@@ -368,9 +531,11 @@ public static partial class PackValidator
                     if (rule.RequiresContext.ContainsKey(GamePack.FightContextSelector))
                     { Error("bad-sim-skill", path + ".requires." + GamePack.FightContextSelector, "A fight rule always runs in a fight; fight_context gates modifiers only"); }
                     // The gate is read once, so a key the fight sets as it goes can't be one: a trigger's, a headshot cycle's (ADR 0021),
-                    // a zone mark's (ADR 0036), or the cover a cover cycle holds.
+                    // a pool's (ADR 0048), a cover count's (ADR 0049), a zone mark's (ADR 0036), the cover a cover cycle holds, full armor
+                    // (ADR 0050), a target count's (ADR 0051), a Decoy draw's (ADR 0053), a slot count's (ADR 0054) or an idle key (ADR 0056).
                     foreach (var key in rule.RequiresContext.Keys.Where(key => pack.Simulation.Triggers.Any(other => other.Key == key) ||
-                        pack.Simulation.HeadshotCycles.Any(cycle => cycle.Key == key) || skills.Any(other => other.Zones?.Key == key) || key == CoverSelector).Order(StringComparer.Ordinal))
+                        pack.Simulation.HeadshotCycles.Any(cycle => cycle.Key == key) || pack.Simulation.Pools.Any(pool => pool.Key == key) || CoverStacksKey(key) || skills.Any(other => other.Zones?.Key == key) || key == CoverSelector || ArmorKey(key) ||
+                        TargetCountKey(key) || DrawKey(key) || IdleKey(key) || TimerKey(key) || AgentKey(key) || SkillStacksKey(key) || ArmorStacksKey(key) || RepairStacksKey(key) || SwapStacksKey(key) || ClockKey(key)).Order(StringComparer.Ordinal))
                     { Error("bad-sim-skill", $"{path}.requires.{key}", $"{Q(key)} is driven in fights, so it can't gate a skill"); }
                 }
             }
@@ -384,6 +549,19 @@ public static partial class PackValidator
                 else if (!damaged.Add(rule.Status)) { Error("bad-sim-status-damage", path + ".status", $"Status {Q(rule.Status)} has two damage rules"); }
                 Stat(rule.Tick, path + ".tick");
                 if (rule.ArmorBonus.Length > 0) { Stat(rule.ArmorBonus, path + ".armorBonus"); }
+                if (rule.DurationBonus.Length > 0) { Stat(rule.DurationBonus, path + ".durationBonus"); }
+                // ADR 0046: the key is a true-only selector that only buffs held on each enemy turn on, and no rule gates on.
+                if (rule.TakenFactor is { } factor)
+                {
+                    Stat(factor.Stat, path + ".takenFactor.stat");
+                    var holders = pack.Simulation.Triggers.Where(other => other.Key == factor.Key).ToArray();
+                    if (pack.Selectors.FirstOrDefault(selector => selector.ID == factor.Key) is not { Values: ["true"] } || holders.Length == 0 ||
+                        holders.Any(other => other.Kind != "buff" || other.ResetOn != "target_death" || other.ForSkillUsed) ||
+                        pack.Simulation.Triggers.Any(other => other.WhileKey == factor.Key || other.RequiresContext?.ContainsKey(factor.Key) == true) ||
+                        pack.Simulation.Blasts.Any(blast => blast.WhileKeys.Contains(factor.Key)) || pack.Simulation.Skills.Any(skill => skill.Zones?.Key == factor.Key) ||
+                        statusDamage.Count(other => other.TakenFactor?.Key == factor.Key) > 1)
+                    { Error("bad-sim-status-damage", path + ".takenFactor.key", "takenFactor's key needs a true-only selector held only by buffs reset on target_death (not forSkillUsed), that no rule, blast or requires gates on, no zone mark sets and no other status's factor names"); }
+                }
                 if (!(rule.Period >= MinimumTickPeriod && rule.Period <= MaximumTickPeriod))
                 { Error("bad-sim-status-damage", path + ".period", $"A tick period must be from {MinimumTickPeriod} to {MaximumTickPeriod} seconds"); }
             }
@@ -450,7 +628,24 @@ public static partial class PackValidator
                 var path = $"simulation.spreads[{i}]";
                 if (!talents.Contains(rule.Talent)) { Error("bad-sim-spread", path + ".talent", $"Unknown talent {Q(rule.Talent)}"); }
                 else if (!spreading.Add(rule.Talent)) { Error("bad-sim-spread", path + ".talent", $"Talent {Q(rule.Talent)} has two spreads"); }
-                if (!double.IsFinite(rule.Within) || rule.Within <= 0 || rule.Within > SimSpreadDefinition.MaximumWithin)
+                // ADR 0047: a chain from one skill's own burn or bleed, its reach from a stat or its within, repeating while that status holds.
+                if (rule.FromSkill.Length > 0)
+                {
+                    // Its own status's rate (statusRate) is what the chain reads, at the skill's ticks; the copies tick by the status's row.
+                    if (pack.Simulation.Skills.FirstOrDefault(skill => skill.Skill == rule.FromSkill) is not { Status: "burning" or "bleeding", StatusRate.Length: > 0 } row)
+                    { Error("bad-sim-spread", path + ".fromSkill", "fromSkill needs a skill whose fight row applies burning or bleeding with a statusRate"); }
+                    else if (!pack.Simulation.StatusDamage.Any(damage => damage.Status == row.Status))
+                    { Error("bad-sim-spread", path + ".fromSkill", $"A chain of {Q(row.Status)} needs its statusDamage row, for the copies to tick"); }
+                    if (rule.SkillStatuses || rule.Every != 0) { Error("bad-sim-spread", path + ".fromSkill", "A chain from a skill takes no skillStatuses and no every"); }
+                    if (!double.IsFinite(rule.Repeat) || rule.Repeat is < 0.1 or > 60) { Error("bad-sim-spread", path + ".repeat", "A chain from a skill repeats every 0.1 to 60 seconds"); }
+                }
+                else if (rule.WithinStat.Length > 0 || rule.Repeat != 0) { Error("bad-sim-spread", path + ".fromSkill", "withinStat and repeat need fromSkill"); }
+                if (rule.WithinStat.Length > 0)
+                {
+                    if (!stats.Contains(rule.WithinStat)) { Error("bad-sim-spread", path + ".withinStat", $"Unknown stat {Q(rule.WithinStat)}"); }
+                    if (rule.Within != 0) { Error("bad-sim-spread", path + ".within", "A spread takes within or withinStat, not both"); }
+                }
+                else if (!double.IsFinite(rule.Within) || rule.Within <= 0 || rule.Within > SimSpreadDefinition.MaximumWithin)
                 { Error("bad-sim-spread", path + ".within", $"A spread reaches above 0 up to {SimSpreadDefinition.MaximumWithin:G} metres"); }
                 if (!double.IsFinite(rule.Every) || rule.Every is < 0 or > 600) { Error("bad-sim-spread", path + ".every", "A spread's cooldown is from 0 to 600 seconds"); }
                 if (rule.SkillStatuses && !SkillCopiesTick()) { Error("bad-sim-spread", path + ".skillStatuses", SkillCopiesTickMessage); }
@@ -472,6 +667,21 @@ public static partial class PackValidator
                 if (!double.IsFinite(rule.StatusDuration) || rule.StatusDuration is <= 0 or > 600) { Error("bad-sim-trap", path + ".statusDuration", "A trap's status lasts above 0 up to 600 seconds"); }
                 if (!double.IsFinite(rule.Every) || rule.Every is < 0 or > 600) { Error("bad-sim-trap", path + ".every", "A trap's cooldown is from 0 to 600 seconds"); }
                 if (!double.IsFinite(rule.Cut) || rule.Cut is < 0 or > 600) { Error("bad-sim-trap", path + ".cut", "A trap's cut is from 0 to 600 seconds"); }
+            }
+            // A talent's share of a pellet's damage to others holding its key (ADR 0042): one per talent, on a crit pellet, on its own buff held per enemy.
+            var sharing = new HashSet<string>(StringComparer.Ordinal);
+            var shares = pack.Simulation.Shares;
+            for (var i = 0; i < shares.Length; i++)
+            {
+                var rule = shares[i];
+                var path = $"simulation.shares[{i}]";
+                if (!talents.Contains(rule.Talent)) { Error("bad-sim-share", path + ".talent", $"Unknown talent {Q(rule.Talent)}"); }
+                else if (!sharing.Add(rule.Talent)) { Error("bad-sim-share", path + ".talent", $"Talent {Q(rule.Talent)} has two shares"); }
+                if (rule.On != "crit_pellet") { Error("bad-sim-share", path + ".on", "A share goes on crit_pellet"); }
+                if (!pack.Simulation.Triggers.Any(trigger => trigger.Talent == rule.Talent && trigger.Key == rule.Key && trigger.MarksEnemy) ||
+                    pack.Simulation.Triggers.Any(trigger => trigger.Key == rule.Key && !trigger.MarksEnemy))
+                { Error("bad-sim-share", path + ".key", "A share's key is its talent's buff held on each enemy, and only such buffs hold it"); }
+                Stat(rule.Share, path + ".share");
             }
             // A talent's redirect of weapon damage to another enemy (ADR 0013, Bewildered): one per talent.
             var redirecting = new HashSet<string>(StringComparer.Ordinal);
@@ -498,17 +708,49 @@ public static partial class PackValidator
                 { Error("bad-sim-blast", path + ".on", "A blast needs an event about an enemy: a hit or a kill, by the weapon or a skill"); }
                 else if (!blasting.Add((rule.Talent, rule.On))) { Error("bad-sim-blast", path + ".on", $"Talent {Q(rule.Talent)} has two blasts on {Q(rule.On)}"); }
                 if (rule.Amount.Length > 0) { Stat(rule.Amount, path + ".amount"); }
-                if (rule.Amount.Length == 0 && rule.Status.Length == 0 && rule.Mark.Length == 0)
+                // ADR 0041: Full Flag's gate on the dead enemy's keys, and its size from the dead enemy's pools.
+                if (rule.WhileKeys.Distinct(StringComparer.Ordinal).Count() != rule.WhileKeys.Length ||
+                    rule.WhileKeys.Any(key => !pack.Simulation.Triggers.Any(trigger => trigger.Key == key && trigger.Kind is "buff" or "ready" or "stacks")))
+                { Error("bad-sim-blast", path + ".whileKeys", "whileKeys are distinct keys of buff, ready or stacks rules"); }
+                if (rule.AmountFromVictim && rule.Amount.Length > 0) { Error("bad-sim-blast", path + ".amountFromVictim", "A blast takes amount or amountFromVictim, not both"); }
+                if (rule.VictimArmorShare.Length > 0)
+                {
+                    if (!rule.AmountFromVictim) { Error("bad-sim-blast", path + ".victimArmorShare", "victimArmorShare needs amountFromVictim"); }
+                    Stat(rule.VictimArmorShare, path + ".victimArmorShare");
+                }
+                // A blast as big as its dead enemy can kill a fresh one, so it needs keys held on each enemy, which a fresh one hasn't: the chain ends.
+                if (rule.AmountFromVictim && (rule.WhileKeys.IsDefaultOrEmpty || rule.WhileKeys.Any(key => !pack.Simulation.Triggers.Where(trigger => trigger.Key == key)
+                        .All(trigger => trigger.ResetOn == "target_death" || trigger.AlsoResetOn == "target_death" || trigger.ConsumeOn == "target_death"))))
+                { Error("bad-sim-blast", path + ".whileKeys", "amountFromVictim needs whileKeys, each held on each enemy (every rule on it cleared at target_death)"); }
+                if (rule.ReceiverFactor.Length > 0)
+                {
+                    if (rule.Amount.Length == 0 && !rule.AmountFromVictim) { Error("bad-sim-blast", path + ".receiverFactor", "receiverFactor needs a blast that deals damage"); }
+                    Stat(rule.ReceiverFactor, path + ".receiverFactor");
+                }
+                if (rule.AmountFromVictim && rule.On is not ("kill" or "headshot_kill" or "skill_kill"))
+                { Error("bad-sim-blast", path + ".amountFromVictim", "amountFromVictim needs a kill, whose enemy's pools it reads"); }
+                if (rule.Amount.Length == 0 && !rule.AmountFromVictim && rule.Status.Length == 0 && rule.Mark.Length == 0)
                 { Error("bad-sim-blast", path + ".amount", "A blast needs an amount, a status or a mark"); }
                 if (rule.Mark.Length > 0 && !pack.Simulation.Triggers.Any(trigger => trigger.Talent == rule.Talent && trigger.Key == rule.Mark && trigger.Kind == "stacks" &&
-                    (trigger.ResetOn == "target_death" || trigger.ConsumeOn == "target_death") && trigger.Pool.Length == 0 && trigger.Bank.Length == 0))
-                { Error("bad-sim-blast", path + ".mark", $"A blast's mark names a stacks rule of {Q(rule.Talent)} cleared at target_death, held per enemy, with no pool or bank"); }
-                if (!double.IsFinite(rule.Within) || rule.Within <= 0 || rule.Within > SimBlastDefinition.MaximumWithin)
+                    (trigger.ResetOn == "target_death" || trigger.ConsumeOn == "target_death") && trigger.Pool.Length == 0 && trigger.Bank.Length == 0 && trigger.WhileKey.Length == 0))
+                { Error("bad-sim-blast", path + ".mark", $"A blast's mark names a stacks rule of {Q(rule.Talent)} cleared at target_death, held per enemy, with no pool, bank or whileKey"); }
+                if (rule.WithinStat.Length > 0)
+                {
+                    if (rule.Within != 0) { Error("bad-sim-blast", path + ".within", "A blast takes within or withinStat, not both"); }
+                    Stat(rule.WithinStat, path + ".withinStat");
+                }
+                else if (!double.IsFinite(rule.Within) || rule.Within <= 0 || rule.Within > SimBlastDefinition.MaximumWithin)
                 { Error("bad-sim-blast", path + ".within", $"A blast reaches above 0 up to {SimBlastDefinition.MaximumWithin:G} metres"); }
                 if (rule.Status.Length > 0 ? !Statuses.Contains(rule.Status) || !double.IsFinite(rule.StatusDuration) || rule.StatusDuration is <= 0 or > 600 : rule.StatusDuration != 0)
                 { Error("bad-sim-blast", path + ".status", "A blast's status needs a known status and a duration above 0 up to 600; without one, no duration"); }
                 else if (DamagingStatuses.Contains(rule.Status) && !pack.Simulation.StatusDamage.Any(damage => damage.Status == rule.Status))
                 { Error("bad-sim-blast", path + ".status", $"A blast's {Q(rule.Status)} needs a statusDamage row to tick"); }
+                if (rule.FixedDuration && rule.Status.Length == 0) { Error("bad-sim-blast", path + ".fixedDuration", "fixedDuration needs a status"); }
+                if (!double.IsFinite(rule.TargetWithin) || rule.TargetWithin < 0 || rule.TargetWithin > SimBlastDefinition.MaximumWithin)
+                { Error("bad-sim-blast", path + ".targetWithin", $"targetWithin is up to {SimBlastDefinition.MaximumWithin:G} metres, or 0 for any"); }
+                // A marked rule's key would read 0 where the blast can't go off, not the user's setting.
+                if (rule.TargetWithin > 0 && rule.Mark.Length > 0) { Error("bad-sim-blast", path + ".targetWithin", "A blast that marks takes no targetWithin"); }
+                if (rule.WeaponOnly && rule.On is "skill_hit" or "skill_kill") { Error("bad-sim-blast", path + ".weaponOnly", "A skill's event has no weapon behind it"); }
             }
         }
 
@@ -529,13 +771,505 @@ public static partial class PackValidator
                 else if (!seen.Add(cycle.Talent)) { Error("bad-sim-headshot-cycle", path + ".talent", $"Talent {Q(cycle.Talent)} has two cycles"); }
                 if (!weaponTags.Contains(cycle.WeaponTag)) { Error("bad-sim-headshot-cycle", path + ".weaponTag", $"No weapon carries the tag {Q(cycle.WeaponTag)}"); }
                 var selector = pack.Selectors.FirstOrDefault(entry => entry.ID == cycle.Key);
-                if (selector is null || selector.Values.Length != 1 || selector.Values[0] != "true" || driven.Contains(cycle.Key))
+                if (selector is null || selector.Values.Length != 1 || selector.Values[0] != "true" || driven.Contains(cycle.Key) || ArmorKey(cycle.Key))
                 { Error("bad-sim-headshot-cycle", path + ".key", "A cycle's key needs a selector with only the value true that no trigger drives"); }
                 foreach (var (stat, field) in new[] { (cycle.Repair, "repair"), (cycle.BonusArmorCap, "bonusArmorCap"), (cycle.Allowance, "allowance") })
                 {
                     if (!stats.Contains(stat)) { Error("unknown-stat", $"{path}.{field}", $"Unknown stat {Q(stat)}"); }
                 }
                 if (cycle.KillFrom is < 1 or > 100) { Error("bad-sim-headshot-cycle", path + ".killFrom", "A cycle's kill threshold is from 1 to 100"); }
+            }
+        }
+
+        // A talent's pool of empowered hits (ADR 0048): one a talent, its own true-only key, weapon tags some weapon carries, a count, rolls whose
+        // weights sum to at most 1 on known stats, a cap and a timer.
+        private void Pools()
+        {
+            var pools = pack.Simulation.Pools;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var stats = pack.Stats.Select(stat => stat.ID).ToHashSet(StringComparer.Ordinal);
+            var weaponTags = pack.Items.Where(item => pack.Slots.Any(slot => slot.ID == item.Slot && slot.Weapon)).SelectMany(item => item.Tags).ToHashSet(StringComparer.Ordinal);
+            // Keys the fight already drives: triggers' and their banks, headshot cycles', zone marks', the cover and full armor.
+            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+                .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0))
+                .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
+                .Append(CoverSelector).Append(FullArmorSelector).Concat(pack.Simulation.ArmorPasses.Select(row => row.Key)).ToHashSet(StringComparer.Ordinal);
+            var keys = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < pools.Length; i++)
+            {
+                var pool = pools[i];
+                var path = $"simulation.pools[{i}]";
+                if (pack.Talents.All(talent => talent.ID != pool.Talent)) { Error("bad-sim-pool", path + ".talent", $"Unknown talent {Q(pool.Talent)}"); }
+                else if (!seen.Add(pool.Talent)) { Error("bad-sim-pool", path + ".talent", $"Talent {Q(pool.Talent)} has two pools"); }
+                var selector = pack.Selectors.FirstOrDefault(entry => entry.ID == pool.Key);
+                if (selector is null || selector.Values is not ["true"] || taken.Contains(pool.Key) || !keys.Add(pool.Key))
+                { Error("bad-sim-pool", path + ".key", "A pool's key needs a selector with only the value true that no trigger, cycle or other pool drives"); }
+                if (pool.WeaponTags.IsDefaultOrEmpty || pool.WeaponTags.Any(tag => !weaponTags.Contains(tag)) || pool.WeaponTags.Distinct(StringComparer.Ordinal).Count() != pool.WeaponTags.Length)
+                { Error("bad-sim-pool", path + ".weaponTags", "A pool needs distinct weapon tags that some weapon carries"); }
+                if (pool.Count is < 1 or > 100) { Error("bad-sim-pool", path + ".count", "A pool's count is from 1 to 100"); }
+                if (pool.Max is < 1 or > 100) { Error("bad-sim-pool", path + ".max", "A pool's cap is from 1 to 100"); }
+                if (!double.IsFinite(pool.Duration) || pool.Duration is <= 0 or > 600) { Error("bad-sim-pool", path + ".duration", "A pool's timer is above 0 up to 600 seconds"); }
+                if (pool.Rolls.IsDefaultOrEmpty || pool.Rolls.Any(roll => !double.IsFinite(roll.Weight) || roll.Weight is <= 0 or > 1) || pool.Rolls.Sum(roll => roll.Weight) > 1 + 1e-9)
+                { Error("bad-sim-pool", path + ".rolls", "A pool needs rolls weighted above 0 up to 1, summing to at most 1"); }
+                for (var j = 0; j < (pool.Rolls.IsDefault ? 0 : pool.Rolls.Length); j++)
+                {
+                    if (!stats.Contains(pool.Rolls[j].Shots)) { Error("unknown-stat", $"{path}.rolls[{j}].shots", $"Unknown stat {Q(pool.Rolls[j].Shots)}"); }
+                }
+            }
+        }
+
+        // A count's key or open key (ADR 0049): the open cover cycle drives both.
+        private bool CoverStacksKey(string key) => key.Length > 0 && pack.Simulation.CoverStacks.Any(row => row.Key == key || row.OpenKey == key);
+
+        // Counts stepping with the open cover cycle (ADR 0049): a known talent's, each on its own numeric key, gaining in one phase from known
+        // stats, and in the other losing or spending (a repair a stack only with a spend); an open key a true-only selector. No trigger, cycle,
+        // pool or zone mark drives either key, and neither is the cover.
+        private void CoverStacks()
+        {
+            var rows = pack.Simulation.CoverStacks;
+            var stats = pack.Stats.Select(stat => stat.ID).ToHashSet(StringComparer.Ordinal);
+            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+                .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
+                .Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0)).Append(CoverSelector).Append(FullArmorSelector).Concat(pack.Simulation.ArmorPasses.Select(row => row.Key)).ToHashSet(StringComparer.Ordinal);
+            var keys = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.coverStacks[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-cover-stacks", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                if (pack.NumericContextInputs.All(input => input.ID != row.Key) || taken.Contains(row.Key) || TargetCountKey(row.Key) || SkillStacksKey(row.Key) || ArmorStacksKey(row.Key) || RepairStacksKey(row.Key) || SwapStacksKey(row.Key) || ClockKey(row.Key) || !keys.Add(row.Key))
+                { Error("bad-sim-cover-stacks", path + ".key", "A count's key needs a numeric input that no trigger, cycle, pool, zone mark, target count or other count drives"); }
+                if (row.GainIn is not (SimCoverStacks.Cover or SimCoverStacks.Open))
+                { Error("bad-sim-cover-stacks", path + ".gainIn", $"A count gains in {SimCoverStacks.Cover} or {SimCoverStacks.Open}"); }
+                foreach (var (field, id) in new[] { ("gain", row.Gain), ("max", row.Max), ("loss", row.Loss), ("spend", row.Spend), ("repairPerStack", row.RepairPerStack) })
+                {
+                    if (id.Length == 0 && field is "gain" or "max") { Error("bad-sim-cover-stacks", $"{path}.{field}", $"A count needs its {field} stat"); }
+                    else if (id.Length > 0 && !stats.Contains(id)) { Error("unknown-stat", $"{path}.{field}", $"Unknown stat {Q(id)}"); }
+                }
+                if (row.Loss.Length > 0 && row.Spend.Length > 0) { Error("bad-sim-cover-stacks", path + ".spend", "A count loses or spends in its other phase, not both"); }
+                if (row.RepairPerStack.Length > 0 && row.Spend.Length == 0) { Error("bad-sim-cover-stacks", path + ".repairPerStack", "A repair a stack needs a spend"); }
+                if (row.OpenKey.Length > 0 && (pack.Selectors.FirstOrDefault(entry => entry.ID == row.OpenKey) is not { Values: ["true"] } || taken.Contains(row.OpenKey) || !keys.Add(row.OpenKey)))
+                { Error("bad-sim-cover-stacks", path + ".openKey", "An open key needs a selector with only the value true that nothing else drives"); }
+            }
+        }
+
+        // Full armor, or an armor pass's key (ADR 0050): the fight sets them from the player's armor.
+        private bool ArmorKey(string key) => key.Length > 0 && (key == FullArmorSelector || pack.Simulation.ArmorPasses.Any(row => row.Key == key));
+
+        // Keys passed on while armor is full (ADR 0050): a known talent's, one row a talent, each a true-only selector of its own that nothing
+        // else drives (not the cover or full armor), passed every so many seconds, above 0 and up to 60.
+        private void ArmorPasses()
+        {
+            var rows = pack.Simulation.ArmorPasses;
+            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+                .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
+                .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
+                .Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0)).Append(CoverSelector).Append(FullArmorSelector).ToHashSet(StringComparer.Ordinal);
+            var (keys, talents) = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
+            // The passes follow the armor the fight sets full_armor from, so a pack with them declares it.
+            if (rows.Length > 0 && pack.Selectors.FirstOrDefault(entry => entry.ID == FullArmorSelector) is not { Values: ["true"] })
+            { Error("bad-sim-armor-pass", "simulation.armorPasses", "Armor passes need the full_armor selector, with only the value true"); }
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.armorPasses[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-armor-pass", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!talents.Add(row.Talent)) { Error("bad-sim-armor-pass", path + ".talent", $"Talent {Q(row.Talent)} has two armor passes"); }
+                if (pack.Selectors.FirstOrDefault(entry => entry.ID == row.Key) is not { Values: ["true"] } || taken.Contains(row.Key) || !keys.Add(row.Key))
+                { Error("bad-sim-armor-pass", path + ".key", "An armor pass's key needs a selector with only the value true that nothing else drives"); }
+                if (!double.IsFinite(row.Every) || row.Every <= 0 || row.Every > 60)
+                { Error("bad-sim-armor-pass", path + ".every", "An armor pass comes every so many seconds, above 0 and up to 60"); }
+            }
+        }
+
+        // A Decoy draw's key (ADR 0053): the fight sets it from a Decoy's draw.
+        private bool DrawKey(string key) => key.Length > 0 && pack.Simulation.DecoyDraws.Any(row => row.Key == key);
+
+        // Keys for an enemy that isn't targeting the player (ADR 0053): a known talent's, one row a talent, each a selector with only the value
+        // true that no trigger, bank, cycle, pool, count, zone mark or armor key drives, and that isn't the cover. Talents may share a key
+        // (Behind You and its Perfect read one setting), so the fight drives it once.
+        private void DecoyDraws()
+        {
+            var rows = pack.Simulation.DecoyDraws;
+            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+                .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
+                .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
+                .Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0))
+                .Append(CoverSelector).Append(FullArmorSelector).Concat(pack.Simulation.ArmorPasses.Select(row => row.Key)).ToHashSet(StringComparer.Ordinal);
+            var talents = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.decoyDraws[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-decoy-draw", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!talents.Add(row.Talent)) { Error("bad-sim-decoy-draw", path + ".talent", $"Talent {Q(row.Talent)} has two Decoy draws"); }
+                if (pack.Selectors.FirstOrDefault(entry => entry.ID == row.Key) is not { Values: ["true"] } || taken.Contains(row.Key))
+                { Error("bad-sim-decoy-draw", path + ".key", "A Decoy draw's key needs a selector with only the value true that nothing else drives"); }
+            }
+        }
+
+        // A skill clock's key (ADR 0056): the fight sets it for each skill slot from its clock.
+        private bool ClockKey(string key) => key.Length > 0 && pack.Simulation.SkillClocks.Any(row => row.Key == key);
+
+        // Counts for two skill slots on a fixed clock (ADR 0056: Alternating Current): a known talent's, one row a talent, its key a numeric
+        // input from 0, in whole numbers, up to at least the cap, of its own, that no trigger, bank, cycle, pool, cover count, target count or
+        // slot count drives; two different known skill slots; a step from 0.1 up to 60 seconds; a cap from 1 to 1000; a hold from one step up
+        // to 600 seconds, in whole steps.
+        private void SkillClocks()
+        {
+            var rows = pack.Simulation.SkillClocks;
+            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+                .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
+                .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
+                .Concat(pack.Simulation.TargetCounts.SelectMany(row => new[] { row.Key, row.DecoyKey }).Where(key => key.Length > 0))
+                .Concat(pack.Simulation.SkillStacks.Select(row => row.Key)).Concat(pack.Simulation.BonusArmorStacks.Select(row => row.Key)).Concat(pack.Simulation.RepairStacks.Select(row => row.Key)).Concat(pack.Simulation.SwapStacks.Select(row => row.Key)).ToHashSet(StringComparer.Ordinal);
+            var (talents, keys) = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.skillClocks[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-skill-clock", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!talents.Add(row.Talent)) { Error("bad-sim-skill-clock", path + ".talent", $"Talent {Q(row.Talent)} has two skill clocks"); }
+                var input = pack.NumericContextInputs.FirstOrDefault(entry => entry.ID == row.Key);
+                var whole = input is not null && (input.Step <= 0 || Math.Abs(1 / input.Step - Math.Round(1 / input.Step)) <= 1e-8);
+                if (input is null || input.Min != 0 || input.Max < row.Max || !whole || taken.Contains(row.Key) || !keys.Add(row.Key))
+                { Error("bad-sim-skill-clock", path + ".key", "A skill clock's key needs a numeric input from 0, in whole numbers, up to at least its cap, that nothing else drives"); }
+                if (row.Slots.IsDefault || row.Slots.Length != 2 || row.Slots[0] == row.Slots[1] || row.Slots.Any(slot => pack.ActiveSkillSlots.All(known => known.ID != slot)))
+                { Error("bad-sim-skill-clock", path + ".slots", "A skill clock names two different known skill slots, the first starting"); }
+                var stepped = double.IsFinite(row.Every) && row.Every is >= 0.1 and <= 60;
+                if (!stepped) { Error("bad-sim-skill-clock", path + ".every", "A skill clock steps every so many seconds, from 0.1 up to 60"); }
+                if (row.Max is < 1 or > 1000) { Error("bad-sim-skill-clock", path + ".max", "A skill clock's cap is from 1 to 1000"); }
+                if (!double.IsFinite(row.Hold) || row.Hold > 600 || stepped && (row.Hold < row.Every - 1e-9 || Math.Abs(row.Hold / row.Every - Math.Round(row.Hold / row.Every)) > 1e-9))
+                { Error("bad-sim-skill-clock", path + ".hold", "A skill clock holds its cap for whole steps, at least one, up to 600 seconds"); }
+            }
+        }
+
+        // A cover timer's key (ADR 0057): the fight sets it from time in cover.
+        private bool TimerKey(string key) => key.Length > 0 && pack.Simulation.CoverTimers.Any(row => row.Key == key);
+
+        // Keys on after time in cover (ADR 0057: Overwatch): a known talent's, one row a talent, each a selector with only the value true
+        // that no trigger, bank, cycle, pool, count, zone mark, armor key, Decoy draw or idle key drives, and that isn't the cover. Talents
+        // may share a key (Overwatch and its Perfect read one setting). A timer from above 0 up to 600 seconds; a linger up to 60.
+        private void CoverTimers()
+        {
+            var rows = pack.Simulation.CoverTimers;
+            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+                .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
+                .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
+                .Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0))
+                .Concat(pack.Simulation.TargetCounts.SelectMany(row => new[] { row.Key, row.DecoyKey }).Where(key => key.Length > 0))
+                .Concat(pack.Simulation.SkillStacks.Select(row => row.Key)).Concat(pack.Simulation.BonusArmorStacks.Select(row => row.Key)).Concat(pack.Simulation.RepairStacks.Select(row => row.Key)).Concat(pack.Simulation.SwapStacks.Select(row => row.Key)).Concat(pack.Simulation.DecoyDraws.Select(row => row.Key))
+                .Concat(pack.Simulation.SkillsIdle.Select(row => row.Key)).Concat(pack.Simulation.SkillClocks.Select(row => row.Key))
+                .Concat(pack.Simulation.SkillAgents.Select(row => row.Key)).Append(CoverSelector).Append(FullArmorSelector).Concat(pack.Simulation.ArmorPasses.Select(row => row.Key)).ToHashSet(StringComparer.Ordinal);
+            var talents = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.coverTimers[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-cover-timer", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!talents.Add(row.Talent)) { Error("bad-sim-cover-timer", path + ".talent", $"Talent {Q(row.Talent)} has two cover timers"); }
+                if (pack.Selectors.FirstOrDefault(entry => entry.ID == row.Key) is not { Values: ["true"] } || taken.Contains(row.Key))
+                { Error("bad-sim-cover-timer", path + ".key", "A cover timer's key needs a selector with only the value true that nothing else drives"); }
+                if (!double.IsFinite(row.After) || row.After <= 0 || row.After > 600)
+                { Error("bad-sim-cover-timer", path + ".after", "A cover timer runs for some seconds in cover, above 0 and up to 600"); }
+                if (!double.IsFinite(row.Linger) || row.Linger < 0 || row.Linger > 60)
+                { Error("bad-sim-cover-timer", path + ".linger", "A cover timer's linger out of cover is from 0 up to 60 seconds"); }
+                // Rows sharing a key share their linger, so the key's time on is the longest row's.
+                else if (rows.Take(i).Any(other => other.Key == row.Key && other.Linger != row.Linger))
+                { Error("bad-sim-cover-timer", path + ".linger", "Cover timers sharing a key share their linger"); }
+            }
+        }
+
+        // An agent key (ADR 0056): the fight sets it from the skills' agents.
+        private bool AgentKey(string key) => key.Length > 0 && pack.Simulation.SkillAgents.Any(row => row.Key == key);
+
+        // Skill agents (ADR 0056: Overclock): a known talent's, one row a talent; its key a selector with only the value true that no trigger,
+        // bank, cycle, pool, count, zone mark, armor key, Decoy draw, idle key or cover timer drives, and that isn't the cover. Talents may
+        // share a key (Overclock and its Perfect read one setting). A linger from 0 up to 60 seconds, a cut above 0 up to 60 seconds, and
+        // distinct known active skills, each with an agent's life above 0 up to 600 seconds or none (the use's window).
+        private void SkillAgents()
+        {
+            var rows = pack.Simulation.SkillAgents;
+            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+                .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
+                .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
+                .Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0))
+                .Concat(pack.Simulation.TargetCounts.SelectMany(row => new[] { row.Key, row.DecoyKey }).Where(key => key.Length > 0))
+                .Concat(pack.Simulation.SkillStacks.Select(row => row.Key)).Concat(pack.Simulation.BonusArmorStacks.Select(row => row.Key)).Concat(pack.Simulation.RepairStacks.Select(row => row.Key)).Concat(pack.Simulation.SwapStacks.Select(row => row.Key)).Concat(pack.Simulation.DecoyDraws.Select(row => row.Key))
+                .Concat(pack.Simulation.SkillsIdle.Select(row => row.Key)).Concat(pack.Simulation.SkillClocks.Select(row => row.Key))
+                .Concat(pack.Simulation.CoverTimers.Select(row => row.Key)).Append(CoverSelector).Append(FullArmorSelector)
+                .Concat(pack.Simulation.ArmorPasses.Select(row => row.Key)).ToHashSet(StringComparer.Ordinal);
+            var skills = pack.ActiveSkills.Select(skill => skill.ID).ToHashSet(StringComparer.Ordinal);
+            var talents = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.skillAgents[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-skill-agents", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!talents.Add(row.Talent)) { Error("bad-sim-skill-agents", path + ".talent", $"Talent {Q(row.Talent)} has two agent rows"); }
+                if (pack.Selectors.FirstOrDefault(entry => entry.ID == row.Key) is not { Values: ["true"] } || taken.Contains(row.Key))
+                { Error("bad-sim-skill-agents", path + ".key", "An agent key needs a selector with only the value true that nothing else drives"); }
+                if (!double.IsFinite(row.Linger) || row.Linger < 0 || row.Linger > 60)
+                { Error("bad-sim-skill-agents", path + ".linger", "An agent key's linger is from 0 up to 60 seconds"); }
+                if (!double.IsFinite(row.Cut) || row.Cut <= 0 || row.Cut > 60)
+                { Error("bad-sim-skill-agents", path + ".cut", "An agent's cut to running cooldowns is above 0 and up to 60 seconds a second"); }
+                if (row.Agents.IsDefaultOrEmpty) { Error("bad-sim-skill-agents", path + ".agents", "Agent rows name at least one skill"); continue; }
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                for (var j = 0; j < row.Agents.Length; j++)
+                {
+                    var agent = row.Agents[j];
+                    if (!skills.Contains(agent.Skill) || !seen.Add(agent.Skill))
+                    { Error("bad-sim-skill-agents", $"{path}.agents[{j}].skill", $"{Q(agent.Skill)} isn't a known active skill named once"); }
+                    if (agent.Seconds is { } seconds && (!double.IsFinite(seconds) || seconds <= 0 || seconds > 600))
+                    { Error("bad-sim-skill-agents", $"{path}.agents[{j}].seconds", "An agent's life is above 0 and up to 600 seconds, or none for the use's window"); }
+                }
+            }
+        }
+
+        // An idle key (ADR 0056): the fight sets it from the skills' uses and cooldowns.
+        private bool IdleKey(string key) => key.Length > 0 && pack.Simulation.SkillsIdle.Any(row => row.Key == key);
+
+        // Keys on while no skill is deployed or on cooldown (ADR 0056: Streamline): a known talent's, one row a talent, each a selector with
+        // only the value true that no trigger, bank, cycle, pool, count, zone mark, armor key or Decoy draw drives, and that isn't the cover.
+        // Talents may share a key (Streamline and its Perfect read one setting), so the fight drives it once.
+        private void SkillsIdle()
+        {
+            var rows = pack.Simulation.SkillsIdle;
+            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+                .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
+                .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
+                .Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0))
+                .Concat(pack.Simulation.TargetCounts.SelectMany(row => new[] { row.Key, row.DecoyKey }).Where(key => key.Length > 0))
+                .Concat(pack.Simulation.SkillStacks.Select(row => row.Key)).Concat(pack.Simulation.BonusArmorStacks.Select(row => row.Key)).Concat(pack.Simulation.RepairStacks.Select(row => row.Key)).Concat(pack.Simulation.SwapStacks.Select(row => row.Key)).Concat(pack.Simulation.DecoyDraws.Select(row => row.Key)).Concat(pack.Simulation.SkillClocks.Select(row => row.Key))
+                .Concat(pack.Simulation.CoverTimers.Select(row => row.Key)).Concat(pack.Simulation.SkillAgents.Select(row => row.Key)).Append(CoverSelector).Append(FullArmorSelector)
+                .Concat(pack.Simulation.ArmorPasses.Select(row => row.Key)).ToHashSet(StringComparer.Ordinal);
+            var talents = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.skillsIdle[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-skills-idle", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!talents.Add(row.Talent)) { Error("bad-sim-skills-idle", path + ".talent", $"Talent {Q(row.Talent)} has two idle keys"); }
+                if (pack.Selectors.FirstOrDefault(entry => entry.ID == row.Key) is not { Values: ["true"] } || taken.Contains(row.Key))
+                { Error("bad-sim-skills-idle", path + ".key", "An idle key needs a selector with only the value true that nothing else drives"); }
+            }
+        }
+
+        // A target count's key or Decoy key (ADR 0051): the fight sets them from the enemies targeting the player.
+        private bool TargetCountKey(string key) => key.Length > 0 && pack.Simulation.TargetCounts.Any(row => row.Key == key || row.DecoyKey == key);
+
+        // Counts of the enemies targeting the player (ADR 0051): a known talent's, one row a talent, its key and optional Decoy key each a
+        // numeric input of its own from 0, on a grid of whole numbers, up to at least the row's cap, that no trigger, bank or cover count
+        // drives; recounted every so many seconds, above 0 and up to 60; a cap from 1 to 100; a radius above 0, up to 1000 metres.
+        private void TargetCounts()
+        {
+            var rows = pack.Simulation.TargetCounts;
+            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+                .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0)).ToHashSet(StringComparer.Ordinal);
+            var (keys, talents) = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.targetCounts[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-target-count", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!talents.Add(row.Talent)) { Error("bad-sim-target-count", path + ".talent", $"Talent {Q(row.Talent)} has two target counts"); }
+                foreach (var (field, key) in new[] { ("key", row.Key), ("decoyKey", row.DecoyKey) })
+                {
+                    if (field == "decoyKey" && key.Length == 0) { continue; }
+                    var input = pack.NumericContextInputs.FirstOrDefault(entry => entry.ID == key);
+                    var whole = input is not null && (input.Step <= 0 || Math.Abs(1 / input.Step - Math.Round(1 / input.Step)) <= 1e-8);
+                    if (input is null || input.Min != 0 || input.Max < row.Max || !whole || taken.Contains(key) || !keys.Add(key))
+                    { Error("bad-sim-target-count", $"{path}.{field}", "A target count's key needs a numeric input from 0, in whole numbers, up to at least its cap, that nothing else drives"); }
+                }
+                if (!double.IsFinite(row.Every) || row.Every <= 0 || row.Every > 60)
+                { Error("bad-sim-target-count", path + ".every", "A target count is recounted every so many seconds, above 0 and up to 60"); }
+                if (row.Max is < 1 or > 100) { Error("bad-sim-target-count", path + ".max", "A target count's cap is from 1 to 100"); }
+                if (!double.IsFinite(row.Radius) || row.Radius <= 0 || row.Radius > 1000)
+                { Error("bad-sim-target-count", path + ".radius", "A target count's radius is above 0, up to 1000 metres"); }
+            }
+        }
+
+        // A slot count's key (ADR 0054): the fight sets it from its skill slot's cooling.
+        private bool SkillStacksKey(string key) => key.Length > 0 && pack.Simulation.SkillStacks.Any(row => row.Key == key);
+
+        // Counts for each skill slot (ADR 0054): a known talent's, for a known skill slot, one row a slot for each talent, its rows' keys different; a key a numeric input
+        // from 0, on a grid of whole numbers, up to at least the row's cap, that no trigger, bank, cycle, pool, cover count or target count
+        // drives. Rows of different talents may share a key (a talent and its Perfect read one setting), and then name the same slot. A tick
+        // from 0.1 up to 60 seconds; a cap from 1 to 1000.
+        private void SkillStacks()
+        {
+            var rows = pack.Simulation.SkillStacks;
+            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+                .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
+                .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0)).ToHashSet(StringComparer.Ordinal);
+            var (slots, keys) = (new HashSet<(string, string)>(), new HashSet<(string, string)>());
+            var keySlots = new Dictionary<string, string>(StringComparer.Ordinal);
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.skillStacks[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-skill-stacks", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                if (pack.ActiveSkillSlots.All(slot => slot.ID != row.Slot)) { Error("bad-sim-skill-stacks", path + ".slot", $"Unknown skill slot {Q(row.Slot)}"); }
+                else if (!slots.Add((row.Talent, row.Slot))) { Error("bad-sim-skill-stacks", path + ".slot", $"Talent {Q(row.Talent)} has two counts for {row.Slot}"); }
+                var input = pack.NumericContextInputs.FirstOrDefault(entry => entry.ID == row.Key);
+                var whole = input is not null && (input.Step <= 0 || Math.Abs(1 / input.Step - Math.Round(1 / input.Step)) <= 1e-8);
+                if (input is null || input.Min != 0 || input.Max < row.Max || !whole || taken.Contains(row.Key) || TargetCountKey(row.Key) || ArmorStacksKey(row.Key) || RepairStacksKey(row.Key) || SwapStacksKey(row.Key) || !keys.Add((row.Talent, row.Key)))
+                { Error("bad-sim-skill-stacks", path + ".key", "A slot count's key needs a numeric input from 0, in whole numbers, up to at least its cap, that nothing else drives, and one of its own within its talent"); }
+                else if (keySlots.TryGetValue(row.Key, out var other) && other != row.Slot)
+                { Error("bad-sim-skill-stacks", path + ".key", $"Slot counts sharing {Q(row.Key)} count one slot"); }
+                else { keySlots.TryAdd(row.Key, row.Slot); }
+                if (!double.IsFinite(row.Every) || row.Every < 0.1 || row.Every > 60)
+                { Error("bad-sim-skill-stacks", path + ".every", "A slot count ticks every so many seconds, from 0.1 up to 60"); }
+                if (row.Max is < 1 or > 1000) { Error("bad-sim-skill-stacks", path + ".max", "A slot count's cap is from 1 to 1000"); }
+            }
+        }
+
+        // A bonus armor count's key (ADR 0059): the fight sets it from the player's bonus armor.
+        private bool ArmorStacksKey(string key) => key.Length > 0 && pack.Simulation.BonusArmorStacks.Any(row => row.Key == key);
+
+        // Counts built while the player has bonus armor (ADR 0059: Intimidate): a known talent's, one row a talent; its key a numeric input
+        // from 0, on a grid of whole numbers, up to at least the row's cap, that nothing else in fights drives. Rows of different talents may
+        // share a key (a talent and its Perfect read one setting). A tick from 0.1 up to 60 seconds; a cap from 1 to 1000.
+        private void BonusArmorStacks()
+        {
+            var rows = pack.Simulation.BonusArmorStacks;
+            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+                .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
+                .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
+                .Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0))
+                .Concat(pack.Simulation.TargetCounts.SelectMany(row => new[] { row.Key, row.DecoyKey }).Where(key => key.Length > 0))
+                .Concat(pack.Simulation.SkillStacks.Select(row => row.Key)).Concat(pack.Simulation.DecoyDraws.Select(row => row.Key))
+                .Concat(pack.Simulation.SkillsIdle.Select(row => row.Key)).Concat(pack.Simulation.SkillClocks.Select(row => row.Key))
+                .Concat(pack.Simulation.CoverTimers.Select(row => row.Key)).Concat(pack.Simulation.SkillAgents.Select(row => row.Key))
+                .Concat(pack.Simulation.ArmorPasses.Select(row => row.Key)).ToHashSet(StringComparer.Ordinal);
+            var talents = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.bonusArmorStacks[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-bonus-armor-stacks", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!talents.Add(row.Talent)) { Error("bad-sim-bonus-armor-stacks", path + ".talent", $"Talent {Q(row.Talent)} has two bonus armor counts"); }
+                var input = pack.NumericContextInputs.FirstOrDefault(entry => entry.ID == row.Key);
+                var whole = input is not null && (input.Step <= 0 || Math.Abs(1 / input.Step - Math.Round(1 / input.Step)) <= 1e-8);
+                if (input is null || input.Min != 0 || input.Max < row.Max || !whole || taken.Contains(row.Key) || RepairStacksKey(row.Key) || SwapStacksKey(row.Key))
+                { Error("bad-sim-bonus-armor-stacks", path + ".key", "A bonus armor count's key needs a numeric input from 0, in whole numbers, up to at least its cap, that nothing else drives"); }
+                if (!double.IsFinite(row.Every) || row.Every < 0.1 || row.Every > 60)
+                { Error("bad-sim-bonus-armor-stacks", path + ".every", "A bonus armor count ticks every so many seconds, from 0.1 up to 60"); }
+                if (row.Max is < 1 or > 1000) { Error("bad-sim-bonus-armor-stacks", path + ".max", "A bonus armor count's cap is from 1 to 1000"); }
+            }
+        }
+
+        // A repairing count's key (ADR 0059): the fight sets it from hits taken and its clock.
+        private bool RepairStacksKey(string key) => key.Length > 0 && pack.Simulation.RepairStacks.Any(row => row.Key == key);
+
+        // Counts spent by hits taken (ADR 0059: Prima Donna): a known talent's, one row a talent, each its own key, a numeric input from 0,
+        // on a grid of whole numbers, up to at least the row's cap, that nothing else in fights drives. A start from 0 up to the cap, a tick
+        // from 0.1 up to 60 seconds, a cap from 1 to 1000.
+        private void RepairStacks()
+        {
+            var rows = pack.Simulation.RepairStacks;
+            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+                .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
+                .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
+                .Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0))
+                .Concat(pack.Simulation.TargetCounts.SelectMany(row => new[] { row.Key, row.DecoyKey }).Where(key => key.Length > 0))
+                .Concat(pack.Simulation.SkillStacks.Select(row => row.Key)).Concat(pack.Simulation.BonusArmorStacks.Select(row => row.Key))
+                .Concat(pack.Simulation.DecoyDraws.Select(row => row.Key))
+                .Concat(pack.Simulation.SkillsIdle.Select(row => row.Key)).Concat(pack.Simulation.SkillClocks.Select(row => row.Key))
+                .Concat(pack.Simulation.CoverTimers.Select(row => row.Key)).Concat(pack.Simulation.SkillAgents.Select(row => row.Key))
+                .Concat(pack.Simulation.ArmorPasses.Select(row => row.Key)).ToHashSet(StringComparer.Ordinal);
+            var (talents, keys) = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.repairStacks[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-repair-stacks", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!talents.Add(row.Talent)) { Error("bad-sim-repair-stacks", path + ".talent", $"Talent {Q(row.Talent)} has two repairing counts"); }
+                var input = pack.NumericContextInputs.FirstOrDefault(entry => entry.ID == row.Key);
+                var whole = input is not null && (input.Step <= 0 || Math.Abs(1 / input.Step - Math.Round(1 / input.Step)) <= 1e-8);
+                if (input is null || input.Min != 0 || input.Max < row.Max || !whole || taken.Contains(row.Key) || SwapStacksKey(row.Key) || !keys.Add(row.Key))
+                { Error("bad-sim-repair-stacks", path + ".key", "A repairing count's key needs a numeric input from 0, in whole numbers, up to at least its cap, that nothing else drives, and one of its own"); }
+                if (row.Start < 0 || row.Start > row.Max) { Error("bad-sim-repair-stacks", path + ".start", "A repairing count starts from 0 up to its cap"); }
+                if (!double.IsFinite(row.Every) || row.Every < 0.1 || row.Every > 60)
+                { Error("bad-sim-repair-stacks", path + ".every", "A repairing count ticks every so many seconds, from 0.1 up to 60"); }
+                if (row.Max is < 1 or > 1000) { Error("bad-sim-repair-stacks", path + ".max", "A repairing count's cap is from 1 to 1000"); }
+            }
+        }
+
+        // A swap count's key (ADR 0059): the fight sets it from the weapon's hits and swaps.
+        private bool SwapStacksKey(string key) => key.Length > 0 && pack.Simulation.SwapStacks.Any(row => row.Key == key);
+
+        // Counts cashed in at a swap away (ADR 0059: Busy Little Bee): a known talent's, one row a talent, each its own key, a numeric input
+        // from 0, on a grid of whole numbers, up to at least the row's cap, that nothing else in fights drives. A cap from 1 to 1000; a bonus
+        // from 0.1 up to 600 seconds.
+        private void SwapStacks()
+        {
+            var rows = pack.Simulation.SwapStacks;
+            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+                .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
+                .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
+                .Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0))
+                .Concat(pack.Simulation.TargetCounts.SelectMany(row => new[] { row.Key, row.DecoyKey }).Where(key => key.Length > 0))
+                .Concat(pack.Simulation.SkillStacks.Select(row => row.Key)).Concat(pack.Simulation.BonusArmorStacks.Select(row => row.Key))
+                .Concat(pack.Simulation.RepairStacks.Select(row => row.Key)).Concat(pack.Simulation.DecoyDraws.Select(row => row.Key))
+                .Concat(pack.Simulation.SkillsIdle.Select(row => row.Key)).Concat(pack.Simulation.SkillClocks.Select(row => row.Key))
+                .Concat(pack.Simulation.CoverTimers.Select(row => row.Key)).Concat(pack.Simulation.SkillAgents.Select(row => row.Key))
+                .Concat(pack.Simulation.ArmorPasses.Select(row => row.Key)).ToHashSet(StringComparer.Ordinal);
+            var (talents, keys) = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.swapStacks[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-swap-stacks", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!talents.Add(row.Talent)) { Error("bad-sim-swap-stacks", path + ".talent", $"Talent {Q(row.Talent)} has two swap counts"); }
+                var input = pack.NumericContextInputs.FirstOrDefault(entry => entry.ID == row.Key);
+                var whole = input is not null && (input.Step <= 0 || Math.Abs(1 / input.Step - Math.Round(1 / input.Step)) <= 1e-8);
+                if (input is null || input.Min != 0 || input.Max < row.Max || !whole || taken.Contains(row.Key) || !keys.Add(row.Key))
+                { Error("bad-sim-swap-stacks", path + ".key", "A swap count's key needs a numeric input from 0, in whole numbers, up to at least its cap, that nothing else drives, and one of its own"); }
+                if (row.Max is < 1 or > 1000) { Error("bad-sim-swap-stacks", path + ".max", "A swap count's cap is from 1 to 1000"); }
+                if (!double.IsFinite(row.Duration) || row.Duration < 0.1 || row.Duration > 600)
+                { Error("bad-sim-swap-stacks", path + ".duration", "A swap count's bonus lasts from 0.1 up to 600 seconds"); }
+            }
+        }
+
+        private static bool Alternates(SimTriggerDefinition rule) => rule.Also.Select(gain => gain.On).Append(rule.On).Concat(rule.OtherEvents).Any(SimAlternation.IsEvent);
+
+        // Kills alternating between two ranges (ADR 0039): one talent's, which some gear or a set carries and no weapon does, so it hears every kill of
+        // the player's; a range, a known threshold stat and a lockout. Its events are its own buff rules' alone.
+        private void Alternations()
+        {
+            var entries = pack.Simulation.Alternations;
+            var weaponSlots = pack.Slots.Where(slot => slot.Weapon).Select(slot => slot.ID).ToHashSet(StringComparer.Ordinal);
+            var held = pack.Items.Where(item => weaponSlots.Contains(item.Slot)).SelectMany(item => item.TalentSlots).SelectMany(slot => slot.Choices).ToHashSet(StringComparer.Ordinal);
+            for (var i = 0; i < entries.Length; i++)
+            {
+                var entry = entries[i];
+                var path = $"simulation.alternations[{i}]";
+                if (held.Contains(entry.Talent) || pack.Talents.FirstOrDefault(talent => talent.ID == entry.Talent) is not { } talent ||
+                    talent.ModeledBySets.IsDefaultOrEmpty && !pack.Items.Any(item => item.TalentSlots.Any(slot => slot.Choices.Contains(talent.ID))))
+                { Error("bad-sim-alternation", path + ".talent", $"{Q(entry.Talent)} isn't a talent some gear or a set carries and no weapon does"); }
+                if (i > 0) { Error("bad-sim-alternation", path, "Only one talent's kills alternate"); }
+                if (!double.IsFinite(entry.Range) || entry.Range is <= 0 or > SimAlternation.MaximumRange)
+                { Error("bad-sim-alternation", path + ".range", $"An alternation's range is above 0 up to {SimAlternation.MaximumRange:G} metres"); }
+                if (pack.Stats.All(stat => stat.ID != entry.Threshold)) { Error("unknown-stat", path + ".threshold", $"Unknown stat {Q(entry.Threshold)}"); }
+                if (!double.IsFinite(entry.Lockout) || entry.Lockout is < 0 or > 600) { Error("bad-sim-alternation", path + ".lockout", "An alternation's lockout is from 0 to 600 s"); }
+            }
+            for (var i = 0; i < pack.Simulation.Triggers.Length; i++)
+            {
+                var rule = pack.Simulation.Triggers[i];
+                if (rule.WhileKey.Length > 0 && pack.Simulation.Triggers.Any(other => other.Key == rule.WhileKey && Alternates(other)))
+                { Error("bad-sim-trigger", $"simulation.triggers[{i}].whileKey", $"{Q(rule.WhileKey)} is the user's setting in a fight without a distance, so it can't gate a rule"); }
+                if (!Alternates(rule)) { continue; }
+                // Without a distance it steps aside whole and leaves its key to the user, so it gains on nothing else and every rule on its key is one.
+                if (rule.Kind != "buff" || entries.All(entry => entry.Talent != rule.Talent) || !SimAlternation.IsEvent(rule.On) || rule.Also.Any(gain => !SimAlternation.IsEvent(gain.On)) ||
+                    !rule.WeaponTags.IsDefaultOrEmpty || rule.RequiresContext is { Count: > 0 } || pack.Simulation.Triggers.Any(other => other.Key == rule.Key && !Alternates(other)))
+                {
+                    Error("bad-sim-trigger", $"simulation.triggers[{i}]", "An alternation's events are for buffs of its talent that gain on them alone, without weaponTags or requires, on keys only such buffs hold");
+                }
+            }
+            for (var i = 0; i < pack.Simulation.TalentDamage.Length; i++)
+            {
+                if (SimAlternation.IsEvent(pack.Simulation.TalentDamage[i].On)) { Error("bad-sim-talent-damage", $"simulation.talentDamage[{i}].on", "Only a buff hears an alternation's events"); }
             }
         }
 
@@ -561,10 +1295,10 @@ public static partial class PackValidator
         // A rule's lists and its requires, emptied. Lists read from a file aren't the default instance, which a record compares by reference
         // (R127), so a check that a rule sets no other field compares this, and checks the lists apart with ListsEmpty.
         private static SimTriggerDefinition WithoutLists(SimTriggerDefinition r) =>
-            r with { Phases = [], Also = [], WeaponTypes = [], AnyStatusExcept = [], WeaponTags = [], RequiresContext = null };
+            r with { Phases = [], Also = [], WeaponTypes = [], AnyStatusExcept = [], WeaponTags = [], Loss = [], OnStatuses = [], WhileAnyNewlyOn = [], RequiresContext = null };
 
         private static bool ListsEmpty(SimTriggerDefinition r) => r.Phases.IsDefaultOrEmpty && r.Also.IsDefaultOrEmpty && r.WeaponTypes.IsDefaultOrEmpty &&
-            r.AnyStatusExcept.IsDefaultOrEmpty && r.WeaponTags.IsDefaultOrEmpty && (r.RequiresContext?.Count ?? 0) == 0;
+            r.AnyStatusExcept.IsDefaultOrEmpty && r.WeaponTags.IsDefaultOrEmpty && r.Loss.IsDefaultOrEmpty && r.OnStatuses.IsDefaultOrEmpty && r.WhileAnyNewlyOn.IsDefaultOrEmpty && (r.RequiresContext?.Count ?? 0) == 0;
 
         // Skills that step aside in fights (ADR 0022): known skills, once each, with no fight rule, and a short one-line reason.
         private void SkillsAside()
@@ -632,6 +1366,12 @@ public static partial class PackValidator
                 var path = $"simulation.distanceDefaults[{i}]";
                 if (!inputs.TryGetValue(entry.Input, out var input)) { Error("bad-sim-distance-default", path + ".input", $"Unknown numeric input {Q(entry.Input)}"); continue; }
                 if (driven.Contains(entry.Input)) { Error("bad-sim-distance-default", path + ".input", $"Input {Q(entry.Input)} is a trigger's key, which fights drive"); }
+                if (TargetCountKey(entry.Input)) { Error("bad-sim-distance-default", path + ".input", $"Input {Q(entry.Input)} is a target count's key, which fights drive"); }
+                if (SkillStacksKey(entry.Input)) { Error("bad-sim-distance-default", path + ".input", $"Input {Q(entry.Input)} is a slot count's key, which fights drive"); }
+                if (ArmorStacksKey(entry.Input)) { Error("bad-sim-distance-default", path + ".input", $"Input {Q(entry.Input)} is a bonus armor count's key, which fights drive"); }
+                if (RepairStacksKey(entry.Input)) { Error("bad-sim-distance-default", path + ".input", $"Input {Q(entry.Input)} is a repairing count's key, which fights drive"); }
+                if (SwapStacksKey(entry.Input)) { Error("bad-sim-distance-default", path + ".input", $"Input {Q(entry.Input)} is a swap count's key, which fights drive"); }
+                if (ClockKey(entry.Input)) { Error("bad-sim-distance-default", path + ".input", $"Input {Q(entry.Input)} is a skill clock's key, which fights drive"); }
                 if (!seen.Add(entry.Input)) { Error("bad-sim-distance-default", path + ".input", $"Input {Q(entry.Input)} has two distance defaults"); }
                 var bands = entry.Bands;
                 if (bands.IsDefaultOrEmpty) { Error("bad-sim-distance-default", path + ".bands", "Distance defaults need at least one band"); continue; }
@@ -808,7 +1548,16 @@ public static partial class PackValidator
             if (!owners.Contains(r.Talent)) { return $"Unknown talent or specialization node {Q(r.Talent)}"; }
             if (!TriggerKinds.Contains(r.Kind)) { return $"Unknown trigger kind {Q(r.Kind)}"; }
             if (!PackIds.IsSlug(r.Key)) { return $"Trigger key {Q(r.Key)} must be lower_snake_case starting with a letter"; }
-            if (!(double.IsFinite(r.Duration) && double.IsFinite(r.Every) && double.IsFinite(r.Within) && double.IsFinite(r.Decay) && double.IsFinite(r.CancelFor)))
+            // Hollow-Point's rounds (ADR 0043): a gain on an event, with its gates and cooldown, into a selector key.
+            if (r.Kind == "rounds")
+            {
+                return !r.RoundsFits || !Events.Contains(r.On) || !(selectors.TryGetValue(r.Key, out var key) && key.Values is ["true"]) || !double.IsFinite(r.Every) || r.Every < 0 || !double.IsFinite(r.Chance) || r.Chance is <= 0 or > 1 ||
+                    r.WhileKey == r.Key || r.WhileStatus.Length > 0 && r.WhileStatus != "any" && !GamePack.FightStatuses.Contains(r.WhileStatus) ||
+                    !r.AnyStatusExceptFits(GamePack.FightStatuses.Contains, GamePack.FightStatuses.Length)
+                    ? "A rounds rule needs a simulator event and a selector key, and takes only whileKey (not its own key), whileStatus, anyStatusExcept, every, chance and maxMagazines (1 to 100)"
+                    : null;
+            }
+            if (!(double.IsFinite(r.Duration) && double.IsFinite(r.Every) && double.IsFinite(r.Within) && double.IsFinite(r.Beyond) && double.IsFinite(r.Decay) && double.IsFinite(r.CancelFor)))
             { return "Trigger numbers must be finite"; }
             if (r.CancelOn.Length > 0 && (r.Kind != "buff" || !Events.Contains(r.CancelOn)) || r.CancelFor != 0 && r.CancelOn.Length == 0 || r.CancelFor < 0)
             { return "cancelOn needs a simulator event on a buff rule, and cancelFor a cancelOn and a non-negative time"; }
@@ -826,11 +1575,14 @@ public static partial class PackValidator
             if (r.Within < 0) { return "within can't be negative"; }
             if (r.Within > 0 && r.Kind is not ("buff" or "stacks" or "distance" or "count" or "status")) { return "Only buff, stacks, distance, count and status rules take within"; }
             if (r.Kind == "status" && r.Within > 0 && r.On.Length == 0) { return "A status rule's within needs an event"; }
+            // ADR 0059: an event's enemy farther than a range (Precision Strike's kills beyond 20 m).
+            if (r.Beyond != 0 && (r.Beyond < 0 || r.Beyond > SimBlastDefinition.MaximumWithin || r.Kind is not ("buff" or "stacks") || r.On.Length == 0 || r.Within > 0))
+            { return $"beyond needs a buff or stacks rule with an event and no within, above 0 up to {SimBlastDefinition.MaximumWithin:G} metres"; }
             // Ready once the talent's weapon has been put away long enough, spent by drawing it (ADR 0019).
             // It never fires, so it takes nothing that acts on firing, and nothing but its weapon's time away moves it.
             if (r.PrimeHolstered != 0 && (r.Kind != "ready" || r.On.Length > 0 || r.Also.Length > 0 || r.Every != 0 || r.ResetOn.Length > 0 || r.AlsoResetOn.Length > 0 ||
                 r.ConsumeOn.Length > 0 || r.CancelOn.Length > 0 || r.Grant.Length > 0 || r.Refill || r.Count != 0 || r.ActiveAfter != 0 || r.Chance < 1 ||
-                r.WhileKey.Length > 0 || r.WhileArmorBelow > 0 || r.WhileStatAtLeast is not null || !r.WeaponTags.IsDefaultOrEmpty || r.ForceHeadshot ||
+                r.WhileKey.Length > 0 || r.WhileArmorBelow > 0 || r.HasStatGate || !r.WeaponTags.IsDefaultOrEmpty || r.ForceHeadshot ||
                 !double.IsFinite(r.PrimeHolstered) || r.PrimeHolstered is <= 0 or > SimTriggerDefinition.MaximumPrimeHolstered))
             { return $"primeHolstered needs a ready rule without an event, every, reset, consume, cancel, grant, refill, count, gate, chance, activeAfter or weapon tags, and seconds above 0 up to {SimTriggerDefinition.MaximumPrimeHolstered:G}"; }
             // One timer for every stack, from the gain that takes the count from 0 (Cover Shooter, R112).
@@ -843,7 +1595,7 @@ public static partial class PackValidator
                 r.On.Length == 0 || !Events.Contains(r.RefreshOn) ||
                 r.RefreshOn == r.On || r.Also.Any(gain => gain.On == r.RefreshOn) || r.RefreshOn == r.ResetOn || r.RefreshOn == r.AlsoResetOn ||
                 r.RefreshOn == r.ConsumeOn || r.RefreshOn == r.CancelOn || r.Duration <= 0 && r.DurationStat.Length == 0 || r.CooldownFromEnd ||
-                r.WhileStatus.Length > 0 || r.WhilePlayerStatus.Length > 0 || r.WhileKey.Length > 0 || r.WhileArmorBelow > 0 || r.WhileStatAtLeast is not null || r.Chance < 1 || r.Count > 0))
+                r.WhileStatus.Length > 0 || r.WhilePlayerStatus.Length > 0 || r.WhileKey.Length > 0 || r.WhileArmorBelow > 0 || r.HasStatGate || r.Chance < 1 || r.Count > 0))
             { return "refreshOn needs a timed buff, or stacks with a duration and no pool, gainWhileHolstered, decay or stacks on each enemy, with an event, no cooldownFromEnd and no gate, chance or count, and a simulator event none of its other fields name"; }
             if (r.AlsoResetOn.Length > 0 && (r.Kind is not ("buff" or "stacks") || r.ResetOn.Length == 0 || r.AlsoResetOn == r.ResetOn || !Events.Contains(r.AlsoResetOn)))
             { return "alsoResetOn needs a buff or stacks rule with a resetOn, and another simulator event"; }
@@ -860,7 +1612,8 @@ public static partial class PackValidator
                     "cooldownFromEnd; gainAtLockoutEnd also takes no gate (whileKey, whileStatus, whilePlayerStatus, whileArmorBelow, whileStatAtLeast), " +
                     "chance, grant, refill or activeAfter";
             }
-            if (r.AssumeWithoutDistance && (r.Kind != "distance" || r.Phases.IsDefaultOrEmpty)) { return "assumeWithoutDistance goes on a distance rule with phases (bands)"; }
+            if (r.AssumeWithoutDistance && !(r.Kind == "distance" && (r.Within > 0 || !r.Phases.IsDefaultOrEmpty) || r.Kind is "buff" or "stacks" && r.On.Length > 0 && (r.Within > 0 || r.Beyond > 0)))
+            { return "assumeWithoutDistance goes on a distance rule with phases (bands) or within, or a buff or stacks rule with an event and within or beyond"; }
             if (r.ShareCopies && (r.Kind is not ("buff" or "stacks") || r.On.Length == 0 || r.GainWhileHolstered > 0))
             { return "shareCopies needs a buff or stacks rule with an event, and no gainWhileHolstered"; }
             if (r.RefillBoth && !r.Refill) { return "A refill of both weapons needs refill on, as refill: \"both\" sets it"; }
@@ -892,7 +1645,7 @@ public static partial class PackValidator
                 // A count of a status may sit on a reading of the same status by a talent with this count, which runs with one enemy at a time.
                 bool Counts(string talent) => talent == r.Talent || pack.Simulation.Triggers.Any(rule => rule.Kind == "count" && rule.Key == r.Key && rule.Talent == talent);
                 if (pack.Simulation.Triggers.Any(other => other.Key == r.Key && !ReferenceEquals(other, r) &&
-                    !(other.Kind == "status" && other.On.Length == 0 && other.Status == r.Status && Counts(other.Talent)) &&
+                    !(other.Kind == "status" && other.On.Length == 0 && other.FromSkill.Length == 0 && other.Status == r.Status && Counts(other.Talent)) &&
                     (other.Talent == r.Talent || !(other.Kind == r.Kind && other.On == r.On && other.Within == r.Within && other.Max == r.Max && other.AtLeast == r.AtLeast && other.Status == r.Status))))
                 { return "A count's key takes no other rule, but the same rule for another talent, or those talents' reading of the same status"; }
                 if (number)
@@ -916,6 +1669,10 @@ public static partial class PackValidator
             { return "anyStatusExcept needs whileStatus or whilePlayerStatus any, and distinct known statuses that leave at least one"; }
             if (r.ApplyOnHit && (r.Kind != "status" || r.On is not ("hit" or "hit_pellet" or "crit" or "crit_pellet" or "headshot" or "body_hit" or "unarmored_hit")))
             { return "applyOnHit needs a status rule on hit, hit_pellet, crit, crit_pellet, headshot, body_hit or unarmored_hit"; }
+            // Only a skill's own burn or bleed is held as the skill's (R61); its fight row must apply this status.
+            if (r.FromSkill.Length > 0 && (r.Kind != "status" || r.On.Length > 0 || r.Status is not ("burning" or "bleeding") ||
+                !pack.Simulation.Skills.Any(skill => skill.Skill == r.FromSkill && skill.Status == r.Status)))
+            { return "fromSkill needs a status observer (no event) on burning or bleeding, and a skill whose fight row applies that status"; }
             if (r.Kind == "status")
             {
                 if (!(Statuses.Contains(r.Status) || r.Status == "any")) { return $"Unknown status {Q(r.Status)}"; }
@@ -945,7 +1702,7 @@ public static partial class PackValidator
                 pack.Simulation.Blasts.Any(blast => blast.Talent == r.Talent && blast.Mark == r.Key))) || !Events.Contains(r.On) || !Events.Contains(r.ResetOn) || !Events.Contains(r.ConsumeOn))
             { return "Trigger events must be simulator events"; }
             // A durationStat stands in for the duration (Clutch's post-kill window); its own field check follows.
-            var timed = r.Duration > 0 || r.DurationStat.Length > 0;
+            var timed = r.Duration > 0 || r.DurationStat.Length > 0 || r.DurationFromStatus;
             // A primed rule's readiness comes from its weapon's time away, so it takes no duration.
             if (r.PrimeHolstered > 0 && (timed || number)) { return "A primed ready rule takes no duration and needs a condition key"; }
             if (r.Kind is "ready" or "lockout" && r.PrimeHolstered == 0 && (!timed || r.Duration < 0 || number)) { return "A ready or lockout rule needs a positive duration and a condition key"; }

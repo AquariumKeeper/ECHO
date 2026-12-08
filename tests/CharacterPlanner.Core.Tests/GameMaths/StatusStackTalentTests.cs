@@ -43,8 +43,8 @@ public sealed class StatusStackTalentTests
             Multiplier(tc.Id + " cleared", Stats(ClearTalent(b, tc.Slot, tc.Id), Context((GamePack.WeaponSlotSelector, tc.Slot), (tc.Gate, "true"))), 1);
             var composition = b.WithEquipment("chest", "chest_n_5_11_tactical_chest").WithTalentSelection("chest", "talent", "gear_talent_glass_cannon");
             var composed = Resolve(composition, Context((GamePack.WeaponSlotSelector, tc.Slot), (tc.Gate, "true")));
-            Multiplier(tc.Id + " with Glass Cannon", composed.Calculation.Stats, 1.25 * (1 + tc.Value));
-            Assert.True(composed.Calculation.Stats.Of("equipped_weapon_damage") > 0 && HasTalentContribution(composed, "weapon_damage_multiplier", tc.Id),
+            Multiplier(tc.Id + " with Glass Cannon", composed.Calculation.Stats, 1 + tc.Value, weapon: 1.25);
+            Assert.True(composed.Calculation.Stats.Of("equipped_weapon_damage") > 0 && HasTalentContribution(composed, "projectile_weapon_damage_multiplier", tc.Id),
                 $"{tc.Id} composition lost weapon preview or talent provenance");
         }
     }
@@ -66,13 +66,13 @@ public sealed class StatusStackTalentTests
         {
             var result = Resolve(ordinary, Brazen("primary_weapon", "true", pellets));
             Multiplier($"Brazen at {pellets} pellets", result.Calculation.Stats, 1 + .035 * Parse(pellets));
-            Assert.True(HasTalentContribution(result, "weapon_damage_multiplier", "weapon_talent_brazen"), $"ordinary Brazen lost contribution provenance at {pellets} pellets");
+            Assert.True(HasTalentContribution(result, "projectile_weapon_damage_multiplier", "weapon_talent_brazen"), $"ordinary Brazen lost contribution provenance at {pellets} pellets");
         }
         foreach (var pellets in new[] { "4", "5", "100" })
         {
             var result = Resolve(perfect, Brazen("secondary_weapon", "true", pellets));
             Multiplier($"Perfect Brazen at {pellets} pellets", result.Calculation.Stats, 1 + .035 * Parse(pellets));
-            Assert.True(HasTalentContribution(result, "weapon_damage_multiplier", "weapon_talent_perfect_brazen"), $"Perfect Brazen lost contribution provenance at {pellets} pellets");
+            Assert.True(HasTalentContribution(result, "projectile_weapon_damage_multiplier", "weapon_talent_perfect_brazen"), $"Perfect Brazen lost contribution provenance at {pellets} pellets");
         }
         foreach (var flag in new[] { "", "false", "invalid" })
         {
@@ -152,7 +152,7 @@ public sealed class StatusStackTalentTests
         }
         var perfectResult = Resolve(perfect, Intimidate("primary_weapon", "10"));
         Multiplier("Perfect Intimidate", perfectResult.Calculation.Stats, 1.4);
-        Assert.True(HasTalentContribution(perfectResult, "weapon_damage_multiplier", "gear_talent_perfect_intimidate"), "Perfect Intimidate contribution missing provenance");
+        Assert.True(HasTalentContribution(perfectResult, "projectile_weapon_damage_multiplier", "gear_talent_perfect_intimidate"), "Perfect Intimidate contribution missing provenance");
         Multiplier("cleared Intimidate", Stats(ClearTalent(ordinary, "chest", "gear_talent_intimidate"), Intimidate("primary_weapon", "9")), 1);
         Multiplier("Intimidate on the other weapon", Stats(ordinary, Intimidate("secondary_weapon", "9")), 1.36);
         Assert.True(Stats(ordinary, Intimidate("primary_weapon", "9")).Of("equipped_weapon_damage") > 0, "active Intimidate preview must retain positive equipped weapon damage");
@@ -162,7 +162,7 @@ public sealed class StatusStackTalentTests
         var combinedBuild = ordinary.WithEquipment("primary_weapon", thunderHost.ID).WithTalentSelection("primary_weapon", thunderTalentSlot, "weapon_talent_thunder_strike");
         var combined = Resolve(combinedBuild, Intimidate("primary_weapon", "9").SetItem("target_shocked", "true"));
         Multiplier("Intimidate with Thunder Strike", combined.Calculation.Stats, 1.36 * 1.3);
-        Assert.True(combined.Calculation.Stats.Of("equipped_weapon_damage") > 0 && HasTalentContribution(combined, "weapon_damage_multiplier", "weapon_talent_thunder_strike"),
+        Assert.True(combined.Calculation.Stats.Of("equipped_weapon_damage") > 0 && HasTalentContribution(combined, "projectile_weapon_damage_multiplier", "weapon_talent_thunder_strike"),
             "Intimidate plus Thunder Strike did not produce a positive, provenance-backed weapon preview");
         foreach (var invalid in new[] { "-1", "1.5", "11", "NaN" })
         {
@@ -195,10 +195,13 @@ public sealed class StatusStackTalentTests
 
     private static double Parse(string value) => double.Parse(value, CultureInfo.InvariantCulture);
 
-    private static void Multiplier(string label, ImmutableDictionary<string, double> stats, double want)
+    // These talents are bullets only (projectile_weapon_damage_multiplier, R174's first batch); Glass Cannon's is the weapon damage multiplier.
+    private static void Multiplier(string label, ImmutableDictionary<string, double> stats, double want, double weapon = 1)
     {
-        var got = stats.Of("weapon_damage_multiplier");
-        Assert.True(Math.Abs(got - want) <= 1e-12, $"{label}: weapon_damage_multiplier = {got}, want {want}");
+        var got = stats.Of("projectile_weapon_damage_multiplier");
+        Assert.True(Math.Abs(got - want) <= 1e-12, $"{label}: projectile_weapon_damage_multiplier = {got}, want {want}");
+        var other = stats.Of("weapon_damage_multiplier");
+        Assert.True(Math.Abs(other - weapon) <= 1e-12, $"{label}: weapon_damage_multiplier = {other}, want {weapon}");
     }
 
     /// <summary>The talent selected on the first item in a weapon slot that offers it, as Go's g45WeaponTalentBuild.</summary>

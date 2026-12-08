@@ -65,6 +65,7 @@ public static class EffectCoverage
     public const string TalentBlast = "talent-blast";
     public const string TalentSpread = "talent-spread";
     public const string TalentRedirect = "talent-redirect";
+    public const string TalentShare = "talent-share";
     public const string TalentTrap = "talent-trap";
     public const string TalentPassOn = "talent-pass-on";
     public const string TalentHeadshotCycle = "talent-headshot-cycle";
@@ -145,7 +146,7 @@ public static class EffectCoverage
         { channels.Add(new(TalentDamage, damage, "Pack talent damage over time exists; driven simulations tick it on the current target. Static comparisons don't include it.")); }
         // A blast on other enemies (ADR 0013) runs only in driven simulations with several enemies and a spacing.
         var blast = pack.Simulation.Blasts.Where(rule => rule.Talent == talent.ID)
-            .SelectMany(rule => new[] { rule.Amount, rule.Status, rule.Mark }.Where(value => value.Length > 0)).ToImmutableArray();
+            .SelectMany(rule => new[] { rule.Amount, rule.AmountFromVictim ? "amountFromVictim" : "", rule.Status, rule.Mark }.Where(value => value.Length > 0)).ToImmutableArray();
         if (!blast.IsEmpty)
         { channels.Add(new(TalentBlast, blast, "Pack blast on other enemies exists; driven simulations with several enemies and an enemy spacing apply it. Static comparisons don't include it.")); }
         // A trap on the enemies the player tagged (ADR 0013, The Trap), in fights with several enemies.
@@ -154,6 +155,9 @@ public static class EffectCoverage
         // A share of each weapon hit moved to another enemy (ADR 0013, Bewildered), in the same fights.
         if (pack.Simulation.Redirects.Any(rule => rule.Talent == talent.ID))
         { channels.Add(new(TalentRedirect, [talent.ID], "Pack redirect of weapon damage to another enemy exists; driven simulations with several enemies and an enemy spacing apply it. Static comparisons don't include it.")); }
+        // A share of a critical pellet's damage to other marked enemies (ADR 0042), in fights with several enemies.
+        if (pack.Simulation.Shares.Any(rule => rule.Talent == talent.ID))
+        { channels.Add(new(TalentShare, [talent.ID], "Pack share of critical damage to other marked enemies exists; driven simulations with several enemies apply it. Static comparisons don't include it.")); }
         // A status spread to other enemies (ADR 0013), in the same fights.
         if (pack.Simulation.Spreads.Any(rule => rule.Talent == talent.ID))
         { channels.Add(new(TalentSpread, [talent.ID], "Pack status spread to other enemies exists; driven simulations with several enemies and an enemy spacing apply it. Static comparisons don't include it.")); }

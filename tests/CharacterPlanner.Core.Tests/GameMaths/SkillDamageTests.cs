@@ -302,14 +302,18 @@ public sealed class SkillDamageTests
     {
         var b = SetBuild("gear_set_hard_wired", 4).WithActiveSkillSelection("skill_slot_1", "skill_restorer_hive");
         var @base = Resolve(b).ActiveSkillPreviews["skill_slot_1"].Outputs[1].Value;
+        // Since R189 (ADR 0044) the bonus is Repair Skills, inside the same bracket as the three-piece's 30%, so it scales the repair by
+        // (1 + Repair Skills + bonus) / (1 + Repair Skills).
+        var repairSkills = Stats(b).Of("repair_skills");
+        CloseTo(repairSkills, .30, 1e-12);
         foreach (var upgraded in new[] { false, true })
         {
             var current = upgraded ? SelectUpgrade(b, "chest", "gear_talent_positive_reinforcement") : b;
-            var factor = upgraded ? 1.25 : 1.1;
+            var factor = (1 + repairSkills + (upgraded ? .25 : .10)) / (1 + repairSkills);
             CloseTo(Resolve(current, Context(("feedback_loop_active", "true"))).ActiveSkillPreviews["skill_slot_1"].Outputs[1].Value, @base * factor, 1e-6);
             CloseTo(Resolve(current, Context(("feedback_loop_active", "false"))).ActiveSkillPreviews["skill_slot_1"].Outputs[1].Value, @base, 1e-6);
             current = current.WithEquipment("gloves", "");
-            CloseTo(Stats(current, Context(("feedback_loop_active", "true"))).Of("total_skill_repair"), 0, 1e-12);
+            CloseTo(Stats(current, Context(("feedback_loop_active", "true"))).Of("repair_skills"), .30, 1e-12);
         }
     }
 

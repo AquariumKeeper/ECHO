@@ -490,13 +490,13 @@ public sealed partial class DummyWeaponSimulatorTests
     }
 
     [Fact]
-    public void CommittedArdentBurnsOnlyOnceItsHalfMagazineMeterIsFull()
+    public void CommittedArdentBurnsOnlyOnceItsMeterIsFull()
     {
-        // The Ardent candidate (R39): the Iron Lung's meter holds half its magazine, and only bullets fired from a full meter burn,
-        // so the first burn starts with the bullet after the one that fills it. Without the gate the first hit burns.
+        // The Ardent candidate (R39): the Iron Lung's meter holds 40% of its magazine (half before build 6644249), and only bullets fired
+        // from a full meter burn, so the first burn starts with the bullet after the one that fills it. Without the gate the first hit burns.
         var pack = CommittedPack();
         var rules = pack.Pack.Simulation.Triggers.Where(rule => rule.Talent == "weapon_talent_ardent").ToArray();
-        Assert.Equal([("stacks", 0.5, "", false), ("status", 0, "ardent_heat_stacks", true)], rules.Select(rule => (rule.Kind, rule.MaxMagazine, rule.WhileKey, rule.WhileFull)));
+        Assert.Equal([("stacks", 0.4, "", false), ("status", 0, "ardent_heat_stacks", true)], rules.Select(rule => (rule.Kind, rule.MaxMagazine, rule.WhileKey, rule.WhileFull)));
         Assert.Equal("complete", pack.Pack.Talents.Single(talent => talent.ID == "weapon_talent_ardent").Coverage!.Status);
         var build = Equip(pack.Pack, "primary_weapon_iron_lung");
         var context = Context.Add("practical_hit_rate", "100").Add("enemy_target", "1").Add("enemy_difficulty", "4");
@@ -511,9 +511,9 @@ public sealed partial class DummyWeaponSimulatorTests
             var applied = events.First(entry => entry.Kind == DummyEventKind.BurnTick).Time;
             return events.Count(entry => entry.Kind == DummyEventKind.Shot && entry.Time <= applied);
         }
-        // The 50-round magazine's meter holds 25: the 25th bullet fills it and the 26th burns.
+        // The 50-round magazine's meter holds 20: the 20th bullet fills it and the 21st burns.
         Assert.Equal(50, magazine);
-        Assert.Equal(26, FirstBurnShot(Events(pack)));
+        Assert.Equal(21, FirstBurnShot(Events(pack)));
         var ungated = Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(pack.Pack with
         {
             Simulation = pack.Pack.Simulation with
@@ -563,7 +563,7 @@ public sealed partial class DummyWeaponSimulatorTests
 
     [Theory]
     [InlineData("gear_set_future_initiative", "Ground Control's repair doesn't happen in this fight: it repairs only when you repair an ally, and fights have no allies")]
-    [InlineData("gear_set_umbra_initiative", "From the Shadows Into the Light's repair doesn't happen in this fight: Shadow stacks built in the open repair only as they're spent in cover, and fights never move between the two")]
+    [InlineData("gear_set_umbra_initiative", "From the Shadows Into the Light's repair doesn't happen in this fight: Into the Light's stacks, built in the open, repair only as they're spent in cover, and outside the open cover cycle fights never move between the two")]
     [InlineData("gear_set_system_corruption", "Hackstep Protocol's repair doesn't happen in this fight: it is the build's armor kit, and this fight uses no kits")]
     public void CommittedSetRepairsNoFightReachesStepAsideUnderFire(string set, string note)
     {
@@ -655,17 +655,17 @@ public sealed partial class DummyWeaponSimulatorTests
     [Fact]
     public void CommittedAfterburnCountsLandedPellets()
     {
-        // A stack per pellet, each worth 13% of a pellet's damage (build 6615452; it was 100%), up to 30 (was 20): as many stacks as a
-        // shot has pellets make 13% of one shot's weapon damage.
+        // A stack per pellet, each worth 85% of a pellet's damage (build 6644249; 13% in build 6615452), up to 20 (was 30): as many stacks
+        // as a shot has pellets make 85% of one shot's weapon damage.
         var pack = CommittedPack();
         var rule = Assert.Single(pack.Pack.Simulation.Triggers, candidate => candidate.Talent == "gear_talent_afterburn");
-        Assert.Equal(("hit_pellet", 30L), (rule.On, rule.Max));
+        Assert.Equal(("hit_pellet", 20L), (rule.On, rule.Max));
         var stats = BuildResolver.Resolve(pack, Equip(pack.Pack, "primary_weapon_acs_12"), Context.Add("afterburn_stacks", "8")).Calculation.Stats;
         Assert.Equal(8, stats["equipped_weapon_pellets"]);
-        Assert.Equal(0.13 * stats["equipped_weapon_damage"], stats["afterburn_detonation_damage"], 6);
-        // The input takes the new cap: 30 stacks are 30 x 13% of a pellet's damage, beyond the old 20.
-        var full = BuildResolver.Resolve(pack, Equip(pack.Pack, "primary_weapon_acs_12"), Context.Add("afterburn_stacks", "30")).Calculation.Stats;
-        Assert.Equal(30 * 0.13 * full["equipped_weapon_damage"] / 8, full["afterburn_detonation_damage"], 6);
+        Assert.Equal(0.85 * stats["equipped_weapon_damage"], stats["afterburn_detonation_damage"], 6);
+        // The input takes the new cap: 20 stacks are 20 x 85% of a pellet's damage.
+        var full = BuildResolver.Resolve(pack, Equip(pack.Pack, "primary_weapon_acs_12"), Context.Add("afterburn_stacks", "20")).Calculation.Stats;
+        Assert.Equal(20 * 0.85 * full["equipped_weapon_damage"] / 8, full["afterburn_detonation_damage"], 6);
     }
 
     [Fact]
@@ -787,14 +787,15 @@ public sealed partial class DummyWeaponSimulatorTests
     }
 
     [Theory]
-    [InlineData(3, 10, 0.0403)]
-    [InlineData(6, 10, 0.0314)]
-    [InlineData(7, 10, 0.0314)]
-    [InlineData(3, 14, 0.0403)]
+    [InlineData(3, 10, 0.0372)]
+    [InlineData(6, 10, 0.0282)]
+    [InlineData(7, 10, 0.0282)]
+    [InlineData(3, 14, 0.0372)]
     [InlineData(3, 16, 0.0706)]
     public void CommittedChatterCountsAtTheReloadsEnd(int enemies, double distance, double gap)
     {
-        // ShadeTech's hand figures: 3 within 15 m, the cap of 5 for more, and none beyond. Each stack adds rate of fire to the next magazine.
+        // Hand figures, at build 6644249's 30% a stack (25% before): 3 within 15 m, the cap of 5 for more, and none beyond.
+        // Each stack adds rate of fire to the next magazine: 60 / 850 s a shot, divided by 1.9 for 3 and 2.5 for 5.
         var pack = CommittedPack();
         var context = Context.Add("enemy_target", "1").Add("enemy_difficulty", "1").Add("enemy_hit_rate", "3");
         var result = DummyWeaponSimulator.RunAgainstTargets(pack, Equip(pack.Pack, "primary_weapon_the_chatterbox"), context,
@@ -1144,8 +1145,14 @@ public sealed partial class DummyWeaponSimulatorTests
         var pack = CommittedPack().Pack;
         var blast = Assert.Single(pack.Simulation.Blasts, rule => rule.Talent == "weapon_talent_regicide");
         Assert.Equal(("weapon_talent_regicide", "headshot_kill", "regicide_blast_damage", 5.0, "", ""), (blast.Talent, blast.On, blast.Amount, blast.Within, blast.Status, blast.Mark));
-        Assert.Equal("4 * equipped_weapon_damage / equipped_weapon_pellets", pack.Stats.Single(stat => stat.ID == blast.Amount).Formula);
-        Assert.Equal([("gear_talent_creeping_death", 8.0, 15.0), ("gear_talent_perfect_creeping_death", 10.0, 10.0)],
+        // R174: without the bullets-only multiplier (the owner's call, ADR 0039), as Afterburn's detonation (85% a stack since build 6644249).
+        Assert.Equal("4 * (weapon_damage_unamplified * weapon_damage_multiplier) / equipped_weapon_pellets", pack.Stats.Single(stat => stat.ID == blast.Amount).Formula);
+        Assert.Equal("context_value('afterburn_stacks') * 0.85 * (weapon_damage_unamplified * weapon_damage_multiplier) / equipped_weapon_pellets", pack.Stats.Single(stat => stat.ID == "afterburn_detonation_damage").Formula);
+        // Plague's is open in the source, and keeps the whole total; Headhunter's cap has neither multiplier.
+        Assert.Equal("equipped_weapon_damage / equipped_weapon_pellets", pack.Stats.Single(stat => stat.ID == "plague_of_the_outcasts_debuff_damage").Formula);
+        Assert.Equal("(weapon_total_headshot_damage >= 1.5 ? 12.5 : 8) * max(0, weapon_damage_unamplified) / equipped_weapon_pellets", pack.Stats.Single(stat => stat.ID == "headhunter_bonus_cap").Formula);
+        // R196 adds Chain Combustion's chain, its reach from a stat (ADR 0047).
+        Assert.Equal([("gear_talent_creeping_death", 8.0, 15.0), ("gear_talent_perfect_creeping_death", 10.0, 10.0), ("gear_talent_chain_combustion", 0.0, 0.0)],
             pack.Simulation.Spreads.Select(spread => (spread.Talent, spread.Within, spread.Every)));
         Assert.Equal([("weapon_talent_plague_of_the_outcasts", 25.0, "", "", 0.0, "", ""),
             ("gear_talent_indirect_transmission", 0.0, "indirect_transmission_radius", "any", 0.0, "indirect_transmission_refresh", "all")],
@@ -1835,12 +1842,14 @@ public sealed partial class DummyWeaponSimulatorTests
     }
 
     [Fact]
-    public void CommittedSafeguardIsComplete()
+    public void CommittedSafeguardIsPartial()
     {
         // The unmodeled survey: the talents' rule reads 1.3 (1.6 Perfect) while armor is full, as the pack has it; the bundle's 1.5 is unread.
+        // R202 makes them partial: fights have no allies, the only ones Safeguard's raised repair helps at full armor, and when the rule
+        // sees full armor again is game code.
         var pack = CommittedPack();
         Assert.All(new[] { "gear_talent_safeguard", "gear_talent_perfect_safeguard" },
-            id => Assert.Equal("complete", pack.Pack.Talents.Single(talent => talent.ID == id).Coverage!.Status));
+            id => Assert.Equal("partial", pack.Pack.Talents.Single(talent => talent.ID == id).Coverage!.Status));
     }
 
     [Fact]
@@ -2842,7 +2851,7 @@ public sealed partial class DummyWeaponSimulatorTests
             IncludeIncoming = true,
             IncludeSkills = true
         });
-        Assert.Contains(preserving.Limitations, note => note.StartsWith("No skill in this fight deals damage, so these never react to a skill's hit or kill", StringComparison.Ordinal) &&
+        Assert.Contains(preserving.Limitations, note => note.StartsWith("No skill in this fight deals damage, so these never react to a skill's use, hit or kill", StringComparison.Ordinal) &&
             note.Contains("Perfect Preservation", StringComparison.Ordinal));
         Assert.DoesNotContain(turret.Limitations, note => note.StartsWith("No skill in this fight deals damage", StringComparison.Ordinal));
         // Without the mark the build is still refused, as before.

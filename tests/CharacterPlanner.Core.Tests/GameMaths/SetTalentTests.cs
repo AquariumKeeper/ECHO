@@ -15,17 +15,19 @@ public sealed class SetTalentTests
 
     private static readonly SetCase[] G42Cases =
     [
-        new("gear_set_striker_s_battlegear", "striker_stacks", "", ["weapon_damage_multiplier"], [("chest", "gear_talent_press_the_advantage"), ("backpack", "gear_talent_risk_management")]),
+        new("gear_set_striker_s_battlegear", "striker_stacks", "", ["projectile_weapon_damage_multiplier"], [("chest", "gear_talent_press_the_advantage"), ("backpack", "gear_talent_risk_management")]),
         new("gear_set_future_initiative", "", "full_armor", ["total_weapon_damage", "total_skill_damage"], [("chest", "gear_talent_tactical_superiority")]),
-        new("gear_set_hard_wired", "", "feedback_loop_active", ["total_skill_damage", "total_skill_repair"], [("chest", "gear_talent_positive_reinforcement")]),
+        // R189 (ADR 0044): Feedback Loop's bonus is Skill Damage and Repair Skills, as R187 read it, beside the three-piece's own.
+        new("gear_set_hard_wired", "", "feedback_loop_active", ["skill_damage", "repair_skills"], [("chest", "gear_talent_positive_reinforcement")]),
         new("gear_set_tipping_scales", "tipping_scales_stacks", "", ["weapon_handling", "critical_hit_damage"], [("chest", "gear_talent_sustainability"), ("backpack", "gear_talent_snowball")]),
     ];
 
     private static readonly SetCase[] G43Cases =
     [
-        new("gear_set_heartbreaker", "heartbreaker_stacks", "target_pulsed", ["weapon_damage_multiplier"], [("chest", "gear_talent_max_bpm")]),
-        new("gear_set_ongoing_directive", "", "hollow_point_ammo_active", ["weapon_damage_multiplier"], [("chest", "gear_talent_parabellum_rounds")]),
-        new("gear_set_aces_eights", "", "aces_eights_empowered_shot", ["weapon_damage_multiplier"], [("chest", "gear_talent_no_limit")]),
+        new("gear_set_heartbreaker", "heartbreaker_stacks", "target_pulsed", ["projectile_weapon_damage_multiplier"], [("chest", "gear_talent_max_bpm")]),
+        // R186 (ADR 0043): Hollow-Point's bonus is bullets only, as R184 read it.
+        new("gear_set_ongoing_directive", "", "hollow_point_ammo_active", ["projectile_weapon_damage_multiplier"], [("chest", "gear_talent_parabellum_rounds")]),
+        new("gear_set_aces_eights", "", "aces_eights_empowered_shot", ["projectile_weapon_damage_multiplier"], [("chest", "gear_talent_no_limit")]),
         new("gear_set_concentrated_company", "camaraderie_stacks", "", ["weapon_damage", "critical_hit_damage"], [("backpack", "gear_talent_one_for_all")]),
         new("gear_set_negotiator_s_dilemma", "negotiator_chd_stacks", "", ["critical_hit_damage"], []),
         new("gear_set_umbra_initiative", "umbra_light_stacks", "umbra_light_active", ["critical_hit_damage", "rate_of_fire"], [("chest", "gear_talent_from_the_shadows")]),
@@ -33,11 +35,12 @@ public sealed class SetTalentTests
 
     private static readonly SetCase[] G44Cases =
     [
-        new("gear_set_rigger", "", "rigger_skill_buff_active", ["skill_damage"], [("chest", "gear_talent_best_buds")]),
+        // R191 (ADR 0045): Tend and Befriend's bonus is rigger_skill_bonus, in the readers' first bracket, as R190 read it.
+        new("gear_set_rigger", "", "rigger_skill_buff_active", ["rigger_skill_bonus"], [("chest", "gear_talent_best_buds")]),
         new("gear_set_tip_of_the_spear", "", "aggressive_recon_active", ["signature_weapon_damage", "reload_speed"], [("chest", "gear_talent_specialized_destruction"), ("backpack", "gear_talent_signature_moves")]),
         new("gear_set_measured_assembly", "huddle_qualifying_allies", "", ["skill_tier"], []),
         new("gear_set_breaking_point", "on_point_stacks", "on_point_active", ["weapon_damage", "weapon_handling"], [("backpack", "gear_talent_point_of_honor")]),
-        new("gear_set_hunter_s_fury", "", "hunter_fury_target_within_15m", ["weapon_damage_multiplier"], []),
+        new("gear_set_hunter_s_fury", "", "hunter_fury_target_within_15m", ["projectile_weapon_damage_multiplier"], []),
     ];
 
     [Theory]
@@ -150,7 +153,8 @@ public sealed class SetTalentTests
                 _ => 0,
             };
         }
-        return stats.Of("weapon_base_damage") * (1 + stats.Of("weapon_damage") + byType) * stats.Of("weapon_damage_multiplier") * (1 + stats.Of("total_weapon_damage"));
+        return stats.Of("weapon_base_damage") * (1 + stats.Of("weapon_damage") + byType) * stats.Of("weapon_damage_multiplier")
+            * stats.Of("projectile_weapon_damage_multiplier") * (1 + stats.Of("total_weapon_damage"));
     }
 
     // Go compared nonDamagePreviews(...) with reflect.DeepEqual: previews without damage channels and assumed_ outputs.
@@ -190,7 +194,8 @@ public sealed class SetTalentTests
             var context = new List<(string, string)>();
             if (tc.Gate.Length > 0) { context.Add((tc.Gate, "true")); }
             if (tc.Input.Length > 0) { context.Add((tc.Input, "75")); }
-            CheckThresholds(tc, Context([.. context]), fourPiece: false);
+            // Hard Wired's three pieces raise the same stats, so its four-piece contribution is the one that starts at four.
+            CheckThresholds(tc, Context([.. context]), fourPiece: tc.Id == "gear_set_hard_wired");
         }
     }
 
@@ -203,28 +208,28 @@ public sealed class SetTalentTests
     {
         var b = SetBuild("gear_set_striker_s_battlegear", 4);
         const string primary = "primary_weapon";
-        var at100 = Stat(b, "weapon_damage_multiplier", ("weapon_slot", primary), ("striker_stacks", "100"));
-        var at150 = Stat(b, "weapon_damage_multiplier", ("weapon_slot", primary), ("striker_stacks", "150"));
+        var at100 = Stat(b, "projectile_weapon_damage_multiplier", ("weapon_slot", primary), ("striker_stacks", "100"));
+        var at150 = Stat(b, "projectile_weapon_damage_multiplier", ("weapon_slot", primary), ("striker_stacks", "150"));
         Near(at100, 1 + .0065 * 100, 1e-12, "100 stacks");
         Near(at150, at100, 1e-12, "150 stacks cap at 100");
-        Near(Stat(b, "weapon_damage_multiplier", ("weapon_slot", primary)), 1, 1e-12, "no stacks");
+        Near(Stat(b, "projectile_weapon_damage_multiplier", ("weapon_slot", primary)), 1, 1e-12, "no stacks");
 
         var upgraded = Upgrade(Upgrade(b, "chest", "gear_talent_press_the_advantage"), "backpack", "gear_talent_risk_management");
         var active = Resolve(upgraded, Context(("weapon_slot", primary), ("striker_stacks", "150")));
-        Near(active.Calculation.Stats.Of("weapon_damage_multiplier"), 1 + .009 * 150, 1e-12, "upgraded at 150 stacks");
-        SetContributionValue(active, "weapon_damage_multiplier", "gear_set_striker_s_battlegear", .009 * 150, fourPiece: false);
+        Near(active.Calculation.Stats.Of("projectile_weapon_damage_multiplier"), 1 + .009 * 150, 1e-12, "upgraded at 150 stacks");
+        SetContributionValue(active, "projectile_weapon_damage_multiplier", "gear_set_striker_s_battlegear", .009 * 150, fourPiece: false);
         foreach (var invalid in new[] { "-1", "201", "2.5", "NaN" })
         {
             var result = Resolve(upgraded, Context(("weapon_slot", primary), ("striker_stacks", invalid)));
-            Near(result.Calculation.Stats.Of("weapon_damage_multiplier"), 1, 1e-12, $"invalid striker_stacks={invalid}");
+            Near(result.Calculation.Stats.Of("projectile_weapon_damage_multiplier"), 1, 1e-12, $"invalid striker_stacks={invalid}");
             Assert.True(HasDiagnostic(result, "context-value-invalid", "striker_stacks"), $"invalid striker_stacks=\"{invalid}\" lacks context diagnostic");
         }
 
         var clearedChest = upgraded.WithTalentSelection("chest", "talent", "");
         var invalidBackpack = upgraded.WithTalentSelection("backpack", "talent", "gear_talent_glass_cannon");
-        Near(Stat(clearedChest, "weapon_damage_multiplier", ("weapon_slot", primary), ("striker_stacks", "150")), 1 + .009 * 100, 1e-12, "cleared chest");
+        Near(Stat(clearedChest, "projectile_weapon_damage_multiplier", ("weapon_slot", primary), ("striker_stacks", "150")), 1 + .009 * 100, 1e-12, "cleared chest");
         var wrong = Resolve(invalidBackpack, Context(("weapon_slot", primary), ("striker_stacks", "150")));
-        Near(wrong.Calculation.Stats.Of("weapon_damage_multiplier"), 1 + .0065 * 150, 1e-12, "invalid backpack talent");
+        Near(wrong.Calculation.Stats.Of("projectile_weapon_damage_multiplier"), 1 + .0065 * 150, 1e-12, "invalid backpack talent");
         Assert.True(HasDiagnostic(wrong, "talent-not-allowed", "backpack"), "invalid backpack talent selection has no talent-not-allowed diagnostic");
     }
 
@@ -243,18 +248,22 @@ public sealed class SetTalentTests
             var invalidGate = Stats(b, Context((tc.Gate, "invalid")));
             foreach (var stat in tc.Stats)
             {
-                Near(noContext.Of(stat), 0, 1e-12, $"{tc.Id} {stat} without context");
-                Near(falseGate.Of(stat), 0, 1e-12, $"{tc.Id} {stat} gate false");
-                Near(invalidGate.Of(stat), 0, 1e-12, $"{tc.Id} {stat} gate invalid");
+                var unset = tc.Id != "gear_set_hard_wired" ? 0 : stat == "skill_damage" ? .15 : .30;
+                Near(noContext.Of(stat), unset, 1e-12, $"{tc.Id} {stat} without context");
+                Near(falseGate.Of(stat), unset, 1e-12, $"{tc.Id} {stat} gate false");
+                Near(invalidGate.Of(stat), unset, 1e-12, $"{tc.Id} {stat} gate invalid");
             }
             var baseline = Stats(b, Context((tc.Gate, "true")));
-            var (baseAmount, upgradeAmount) = tc.Id == "gear_set_hard_wired" ? (.10, .25) : (.15, .25);
+            var wired = tc.Id == "gear_set_hard_wired";
+            var (baseAmount, upgradeAmount) = wired ? (.10, .25) : (.15, .25);
+            // Hard Wired's three pieces give 15% Skill Damage and 30% Repair Skills under the bonus (R189).
+            double Under(string stat) => !wired ? 0 : stat == "skill_damage" ? .15 : .30;
             var active = Resolve(Upgrade(b, "chest", tc.Upgrades[0].Talent), Context((tc.Gate, "true")));
             foreach (var stat in tc.Stats)
             {
-                Near(baseline.Of(stat), baseAmount, 1e-12, $"{tc.Id} {stat} base");
-                Near(active.Calculation.Stats.Of(stat), upgradeAmount, 1e-12, $"{tc.Id} {stat} upgraded");
-                SetContributionValue(active, stat, tc.Id, upgradeAmount, fourPiece: false);
+                Near(baseline.Of(stat), Under(stat) + baseAmount, 1e-12, $"{tc.Id} {stat} base");
+                Near(active.Calculation.Stats.Of(stat), Under(stat) + upgradeAmount, 1e-12, $"{tc.Id} {stat} upgraded");
+                SetContributionValue(active, stat, tc.Id, upgradeAmount, fourPiece: wired);
             }
             NoTalentDuplicate(active, tc.Stats, tc.Upgrades[0].Talent);
         }
@@ -300,7 +309,8 @@ public sealed class SetTalentTests
             .WithActiveSkillSelection("skill_slot_1", "skill_assault_turret");
         var baseline = Resolve(set, Context(("weapon_slot", "secondary_weapon"), ("striker_stacks", "0")));
         var active = Resolve(set, Context(("weapon_slot", "secondary_weapon"), ("striker_stacks", "100"), ("vigilance_active", "true")));
-        Near(active.Calculation.Stats.Of("weapon_damage_multiplier"), baseline.Calculation.Stats.Of("weapon_damage_multiplier") * 1.65, 1e-12, "multiplier");
+        Near(active.Calculation.Stats.Of("projectile_weapon_damage_multiplier"), 1.65, 1e-12, "bullet multiplier");
+        Near(active.Calculation.Stats.Of("weapon_damage_multiplier"), baseline.Calculation.Stats.Of("weapon_damage_multiplier"), 1e-12, "multiplier");
         Near(active.Calculation.Stats.Of("total_weapon_damage"), .25, 1e-12, "total weapon damage");
         Near(active.Calculation.Stats.Of("equipped_weapon_damage"), ExpectedWeaponDamage(active.Calculation.Stats, ["weapon_type_assault_rifle"]), 1e-8, "equipped weapon damage");
         Assert.True(SameNonDamagePreviews(active.ActiveSkillPreviews, baseline.ActiveSkillPreviews), "weapon and total weapon damage effects changed skill previews");
@@ -311,9 +321,9 @@ public sealed class SetTalentTests
     public void G42NumericInputsRemainResolveContextOnly()
     {
         var b = SetBuild("gear_set_striker_s_battlegear", 4);
-        var withContext = Stat(b, "weapon_damage_multiplier", ("weapon_slot", "primary_weapon"), ("striker_stacks", "100"));
+        var withContext = Stat(b, "projectile_weapon_damage_multiplier", ("weapon_slot", "primary_weapon"), ("striker_stacks", "100"));
         Near(withContext, 1.65, 1e-12, "with stacks");
-        Near(Stat(b, "weapon_damage_multiplier", ("weapon_slot", "primary_weapon")), 1, 1e-12, "without stacks");
+        Near(Stat(b, "projectile_weapon_damage_multiplier", ("weapon_slot", "primary_weapon")), 1, 1e-12, "without stacks");
         Assert.False(double.IsNaN(withContext), "context input produced NaN");
         Assert.True(b.TalentSelections.IsEmpty, $"default build unexpectedly selected set upgrade talents: {string.Join(", ", b.TalentSelections.Keys)}");
     }
@@ -340,25 +350,25 @@ public sealed class SetTalentTests
     public void G43HeartbreakerCapUpgradeAndAmplificationComposition()
     {
         var b = SetBuild("gear_set_heartbreaker", 4);
-        var at50 = Stat(b, "weapon_damage_multiplier", ("heartbreaker_stacks", "50"), ("target_pulsed", "true"));
+        var at50 = Stat(b, "projectile_weapon_damage_multiplier", ("heartbreaker_stacks", "50"), ("target_pulsed", "true"));
         Near(at50, 1 + .011 * 50, 1e-12, "50 stacks");
-        Near(Stat(b, "weapon_damage_multiplier", ("heartbreaker_stacks", "100"), ("target_pulsed", "true")), at50, 1e-12, "100 stacks cap at 50");
+        Near(Stat(b, "projectile_weapon_damage_multiplier", ("heartbreaker_stacks", "100"), ("target_pulsed", "true")), at50, 1e-12, "100 stacks cap at 50");
         foreach (var pulsed in new[] { "false", "invalid" })
         {
-            Near(Stat(b, "weapon_damage_multiplier", ("heartbreaker_stacks", "50"), ("target_pulsed", pulsed)), 1, 1e-12, $"target_pulsed={pulsed}");
+            Near(Stat(b, "projectile_weapon_damage_multiplier", ("heartbreaker_stacks", "50"), ("target_pulsed", pulsed)), 1, 1e-12, $"target_pulsed={pulsed}");
         }
-        Near(Stat(b, "weapon_damage_multiplier", ("target_pulsed", "true")), 1, 1e-12, "no stacks");
+        Near(Stat(b, "projectile_weapon_damage_multiplier", ("target_pulsed", "true")), 1, 1e-12, "no stacks");
         var upgraded = Upgrade(b, "chest", "gear_talent_max_bpm");
         var active = Resolve(upgraded, Context(("heartbreaker_stacks", "100"), ("target_pulsed", "true")));
-        Near(active.Calculation.Stats.Of("weapon_damage_multiplier"), 2.1, 1e-12, "Max BPM at 100 stacks");
-        SetContributionValue(active, "weapon_damage_multiplier", "gear_set_heartbreaker", 1.1);
+        Near(active.Calculation.Stats.Of("projectile_weapon_damage_multiplier"), 2.1, 1e-12, "Max BPM at 100 stacks");
+        SetContributionValue(active, "projectile_weapon_damage_multiplier", "gear_set_heartbreaker", 1.1);
         NoTalentDuplicate(active, G43Cases[0].Stats, "gear_talent_max_bpm");
         var cleared = upgraded.WithTalentSelection("chest", "talent", "");
-        Near(Stat(cleared, "weapon_damage_multiplier", ("heartbreaker_stacks", "100"), ("target_pulsed", "true")), 1 + .011 * 50, 1e-12, "cleared Max BPM");
+        Near(Stat(cleared, "projectile_weapon_damage_multiplier", ("heartbreaker_stacks", "100"), ("target_pulsed", "true")), 1 + .011 * 50, 1e-12, "cleared Max BPM");
         foreach (var invalid in new[] { "-1", "101", "2.5", "NaN" })
         {
             var result = Resolve(upgraded, Context(("heartbreaker_stacks", invalid)));
-            Near(result.Calculation.Stats.Of("weapon_damage_multiplier"), 1, 1e-12, $"invalid stacks {invalid}");
+            Near(result.Calculation.Stats.Of("projectile_weapon_damage_multiplier"), 1, 1e-12, $"invalid stacks {invalid}");
             Assert.True(HasDiagnostic(result, "context-value-invalid", "heartbreaker_stacks"), $"invalid heartbreaker_stacks=\"{invalid}\" lacks context diagnostic");
         }
         var composed = SetBuild("gear_set_heartbreaker", 6)
@@ -366,7 +376,8 @@ public sealed class SetTalentTests
             .WithEquipment("backpack", "backpack_the_gift").WithTalentSelection("backpack", "talent", "gear_talent_perfect_vigilance");
         var withOtherPools = Stats(composed, Context(("weapon_slot", "primary_weapon"), ("heartbreaker_stacks", "50"), ("target_pulsed", "true"), ("vigilance_active", "true")));
         Near(withOtherPools.Of("total_weapon_damage"), .25, 1e-12, "total weapon damage");
-        Near(withOtherPools.Of("weapon_damage_multiplier"), 1.25 * 1.55, 1e-12, "composed multiplier");
+        Near(withOtherPools.Of("weapon_damage_multiplier"), 1.25, 1e-12, "Glass Cannon's multiplier");
+        Near(withOtherPools.Of("projectile_weapon_damage_multiplier"), 1.55, 1e-12, "bullet multiplier");
     }
 
     /// <summary>
@@ -376,10 +387,11 @@ public sealed class SetTalentTests
     [Fact]
     public void G43ActiveAmplificationGatesAndSelectedUpgrades()
     {
-        foreach (var (setId, gate, upgrade, baseAmount, improved) in new[]
+        // Ongoing Directive's bonus is bullets only since R186 (ADR 0043); Aces & Eights' since the owner's calls of 2026-11-28 (R174's first batch).
+        foreach (var (setId, gate, upgrade, baseAmount, improved, stat) in new[]
         {
-            ("gear_set_ongoing_directive", "hollow_point_ammo_active", "gear_talent_parabellum_rounds", .4, .6),
-            ("gear_set_aces_eights", "aces_eights_empowered_shot", "gear_talent_no_limit", .75, 1.0),
+            ("gear_set_ongoing_directive", "hollow_point_ammo_active", "gear_talent_parabellum_rounds", .4, .6, "projectile_weapon_damage_multiplier"),
+            ("gear_set_aces_eights", "aces_eights_empowered_shot", "gear_talent_no_limit", .75, 1.0, "projectile_weapon_damage_multiplier"),
         })
         {
             var b = SetBuild(setId, 4);
@@ -387,16 +399,16 @@ public sealed class SetTalentTests
             foreach (var value in new[] { "", "false", "invalid" })
             {
                 var context = value.Length > 0 ? Context((gate, value)) : Context();
-                Near(Stats(b, context).Of("weapon_damage_multiplier"), 1, 1e-12, $"{setId} {gate}=\"{value}\"");
+                Near(Stats(b, context).Of(stat), 1, 1e-12, $"{setId} {gate}=\"{value}\"");
             }
-            Near(Stats(b, activeContext).Of("weapon_damage_multiplier"), 1 + baseAmount, 1e-12, $"{setId} active");
+            Near(Stats(b, activeContext).Of(stat), 1 + baseAmount, 1e-12, $"{setId} active");
             var upgraded = Upgrade(b, "chest", upgrade);
             var upgradedResult = Resolve(upgraded, activeContext);
-            Near(upgradedResult.Calculation.Stats.Of("weapon_damage_multiplier"), 1 + improved, 1e-12, $"{setId} upgraded");
-            SetContributionValue(upgradedResult, "weapon_damage_multiplier", setId, improved);
+            Near(upgradedResult.Calculation.Stats.Of(stat), 1 + improved, 1e-12, $"{setId} upgraded");
+            SetContributionValue(upgradedResult, stat, setId, improved);
             NoTalentDuplicate(upgradedResult, G43Cases.First(profile => profile.Id == setId).Stats, upgrade);
-            Near(Stats(upgraded.WithTalentSelection("chest", "talent", ""), activeContext).Of("weapon_damage_multiplier"), 1 + baseAmount, 1e-12, $"{setId} cleared");
-            Near(Stats(b.WithTalentSelection("backpack", "talent", upgrade), activeContext).Of("weapon_damage_multiplier"), 1 + baseAmount, 1e-12, $"{setId} upgrade on backpack");
+            Near(Stats(upgraded.WithTalentSelection("chest", "talent", ""), activeContext).Of(stat), 1 + baseAmount, 1e-12, $"{setId} cleared");
+            Near(Stats(b.WithTalentSelection("backpack", "talent", upgrade), activeContext).Of(stat), 1 + baseAmount, 1e-12, $"{setId} upgrade on backpack");
         }
     }
 
@@ -415,9 +427,9 @@ public sealed class SetTalentTests
         }
         Assert.True(rifleId.Length > 0 && otherId.Length > 0, "could not find primary rifle and assault rifle hosts");
         var b = SetBuild("gear_set_aces_eights", 4).WithEquipment("primary_weapon", rifleId);
-        Near(Stat(b, "weapon_damage_multiplier", ("weapon_slot", "primary_weapon"), ("aces_eights_empowered_shot", "true")), 1.75, 1e-12, $"rifle {rifleId}");
+        Near(Stat(b, "projectile_weapon_damage_multiplier", ("weapon_slot", "primary_weapon"), ("aces_eights_empowered_shot", "true")), 1.75, 1e-12, $"rifle {rifleId}");
         b = b.WithEquipment("primary_weapon", otherId);
-        Near(Stat(b, "weapon_damage_multiplier", ("weapon_slot", "primary_weapon"), ("aces_eights_empowered_shot", "true")), 1, 1e-12, $"assault rifle {otherId}");
+        Near(Stat(b, "projectile_weapon_damage_multiplier", ("weapon_slot", "primary_weapon"), ("aces_eights_empowered_shot", "true")), 1, 1e-12, $"assault rifle {otherId}");
     }
 
     /// <summary>
@@ -429,15 +441,15 @@ public sealed class SetTalentTests
     {
         var camaraderie = SetBuild("gear_set_concentrated_company", 4);
         var baseline = Stats(camaraderie, Context(("camaraderie_stacks", "35")));
-        Near(baseline.Of("weapon_damage"), 1.15, 1e-12, "Camaraderie weapon damage");
+        Near(baseline.Of("weapon_damage"), 1.5, 1e-12, "Camaraderie weapon damage"); // build 6644249: 4% a stack (was 3%)
         Near(baseline.Of("critical_hit_damage"), 1.05, 1e-12, "Camaraderie critical hit damage");
         var upgraded = Upgrade(camaraderie, "backpack", "gear_talent_one_for_all");
         var upgradedResult = Resolve(upgraded, Context(("camaraderie_stacks", "35")));
-        Near(upgradedResult.Calculation.Stats.Of("weapon_damage"), 2.2, 1e-12, "One for All weapon damage");
+        Near(upgradedResult.Calculation.Stats.Of("weapon_damage"), 2.55, 1e-12, "One for All weapon damage"); // 7% a stack (was 6%)
         Near(upgradedResult.Calculation.Stats.Of("critical_hit_damage"), 1.05, 1e-12, "One for All critical hit damage");
-        SetContributionValue(upgradedResult, "weapon_damage", "gear_set_concentrated_company", 2.1);
+        SetContributionValue(upgradedResult, "weapon_damage", "gear_set_concentrated_company", 2.45);
         NoTalentDuplicate(upgradedResult, G43Cases[3].Stats, "gear_talent_one_for_all");
-        Near(Stat(upgraded.WithTalentSelection("backpack", "talent", ""), "weapon_damage", ("camaraderie_stacks", "35")), 1.15, 1e-12, "cleared One for All");
+        Near(Stat(upgraded.WithTalentSelection("backpack", "talent", ""), "weapon_damage", ("camaraderie_stacks", "35")), 1.5, 1e-12, "cleared One for All");
 
         var negotiator = Resolve(SetBuild("gear_set_negotiator_s_dilemma", 4), Context(("negotiator_chd_stacks", "10")));
         Near(negotiator.Calculation.Stats.Of("critical_hit_damage"), 1.2, 1e-12, "Negotiator critical hit damage");
@@ -542,20 +554,20 @@ public sealed class SetTalentTests
     {
         var b = SetBuild("gear_set_rigger", 4).WithActiveSkillSelection("skill_slot_1", "skill_assault_turret");
         var baseline = Resolve(b, Context(("rigger_skill_buff_active", "true")));
-        Near(baseline.Calculation.Stats.Of("skill_damage"), .25, 1e-12, "active skill damage");
+        Near(baseline.Calculation.Stats.Of("rigger_skill_bonus"), .25, 1e-12, "active Rigger bonus");
         foreach (var flag in new[] { "", "false", "invalid" })
         {
             var context = flag.Length > 0 ? Context(("rigger_skill_buff_active", flag)) : Context();
-            Near(Stats(b, context).Of("skill_damage"), 0, 1e-12, $"rigger_skill_buff_active=\"{flag}\"");
+            Near(Stats(b, context).Of("rigger_skill_bonus"), 0, 1e-12, $"rigger_skill_buff_active=\"{flag}\"");
         }
         var upgraded = Upgrade(b, "chest", "gear_talent_best_buds");
         var perfect = Resolve(upgraded, Context(("rigger_skill_buff_active", "true")));
-        Near(perfect.Calculation.Stats.Of("skill_damage"), .5, 1e-12, "Best Buds skill damage");
-        SetContributionValue(perfect, "skill_damage", "gear_set_rigger", .5);
+        Near(perfect.Calculation.Stats.Of("rigger_skill_bonus"), .5, 1e-12, "Best Buds Rigger bonus");
+        SetContributionValue(perfect, "rigger_skill_bonus", "gear_set_rigger", .5);
         NoTalentDuplicate(perfect, G44Cases[0].Stats, "gear_talent_best_buds");
-        Assert.True(SameNonDamagePreviews(baseline.ActiveSkillPreviews, perfect.ActiveSkillPreviews), "Rigger Skill Damage total changed selected-skill previews");
-        Near(Stat(upgraded.WithTalentSelection("chest", "talent", ""), "skill_damage", ("rigger_skill_buff_active", "true")), .25, 1e-12, "cleared Best Buds");
-        Near(Stat(b.WithTalentSelection("backpack", "talent", "gear_talent_best_buds"), "skill_damage", ("rigger_skill_buff_active", "true")), .25, 1e-12, "Best Buds on backpack");
+        Assert.True(SameNonDamagePreviews(baseline.ActiveSkillPreviews, perfect.ActiveSkillPreviews), "Rigger's bonus changed selected-skill previews");
+        Near(Stat(upgraded.WithTalentSelection("chest", "talent", ""), "rigger_skill_bonus", ("rigger_skill_buff_active", "true")), .25, 1e-12, "cleared Best Buds");
+        Near(Stat(b.WithTalentSelection("backpack", "talent", "gear_talent_best_buds"), "rigger_skill_bonus", ("rigger_skill_buff_active", "true")), .25, 1e-12, "Best Buds on backpack");
     }
 
     /// <summary>
@@ -569,7 +581,7 @@ public sealed class SetTalentTests
         var none = Stats(b);
         Near(none.Of("signature_weapon_damage"), .2, 1e-12, "base signature weapon damage");
         Near(none.Of("reload_speed"), 0, 1e-12, "base reload speed");
-        Near(none.Of("weapon_damage_multiplier"), 1, 1e-12, "base multiplier");
+        Near(none.Of("projectile_weapon_damage_multiplier"), 1, 1e-12, "base multiplier");
         var recon = Stats(b, Context(("aggressive_recon_active", "true")));
         Near(recon.Of("signature_weapon_damage"), .35, 1e-12, "recon signature weapon damage");
         Near(recon.Of("reload_speed"), 0, 1e-12, "recon reload speed");
@@ -581,18 +593,21 @@ public sealed class SetTalentTests
         SetContributionValue(upgraded, "signature_weapon_damage", "gear_set_tip_of_the_spear", .3);
         NoTalentDuplicate(upgraded, G44Cases[1].Stats, "gear_talent_specialized_destruction");
         var sigMoves = Resolve(Upgrade(b, "backpack", "gear_talent_signature_moves"), Context(("signature_moves_active", "true")));
-        Near(sigMoves.Calculation.Stats.Of("weapon_damage_multiplier"), 1.5, 1e-12, "Signature Moves multiplier");
-        SetContributionValue(sigMoves, "weapon_damage_multiplier", "gear_set_tip_of_the_spear", .5);
-        NoTalentDuplicate(sigMoves, ["weapon_damage_multiplier"], "gear_talent_signature_moves");
+        // Signature Moves is bullets only since the owner's calls of 2026-11-28 (R174's first batch).
+        Near(sigMoves.Calculation.Stats.Of("projectile_weapon_damage_multiplier"), 1.5, 1e-12, "Signature Moves multiplier");
+        Near(sigMoves.Calculation.Stats.Of("weapon_damage_multiplier"), 1, 1e-12, "Signature Moves leaves the weapon damage multiplier");
+        SetContributionValue(sigMoves, "projectile_weapon_damage_multiplier", "gear_set_tip_of_the_spear", .5);
+        NoTalentDuplicate(sigMoves, ["projectile_weapon_damage_multiplier"], "gear_talent_signature_moves");
         foreach (var key in new[] { "aggressive_recon_active", "aggressive_recon_reload_active", "signature_moves_active" })
         {
-            Near(Stat(b, "weapon_damage_multiplier", (key, "invalid")), 1, 1e-12, $"{key}=invalid");
+            Near(Stat(b, "projectile_weapon_damage_multiplier", (key, "invalid")), 1, 1e-12, $"{key}=invalid");
         }
 
         var composition = Upgrade(SetBuild("gear_set_tip_of_the_spear", 5)
             .WithEquipment("chest", "chest_n_5_11_tactical_chest").WithTalentSelection("chest", "talent", "gear_talent_glass_cannon"), "backpack", "gear_talent_signature_moves");
         var combined = Stats(composition, Context(("weapon_slot", "primary_weapon"), ("signature_moves_active", "true")));
-        Near(combined.Of("weapon_damage_multiplier"), 1.25 * 1.5, 1e-12, "composed multiplier");
+        Near(combined.Of("weapon_damage_multiplier"), 1.25, 1e-12, "Glass Cannon's multiplier");
+        Near(combined.Of("projectile_weapon_damage_multiplier"), 1.5, 1e-12, "bullet multiplier");
         Assert.True(combined.Of("equipped_weapon_damage") > 0, "Tip of the Spear amplified weapon preview is not configured");
     }
 
@@ -630,16 +645,19 @@ public sealed class SetTalentTests
         var b = SetBuild("gear_set_breaking_point", 4);
         var context = Context(("weapon_slot", "primary_weapon"), ("on_point_active", "true"), ("on_point_stacks", "200"), ("on_point_magazine_capacity", "12"));
         var active = Resolve(b, context);
-        Near(active.Calculation.Stats.Of("weapon_damage"), 1.2, 1e-12, "active weapon damage");
-        Near(active.Calculation.Stats.Of("weapon_handling"), .9, 1e-12, "active weapon handling");
-        SetContributionValue(active, "weapon_damage", "gear_set_breaking_point", 1.2);
-        SetContributionValue(active, "weapon_handling", "gear_set_breaking_point", .6);
+        // R178: the cap is the magazine + 1, as the source's script has it.
+        var cap = active.Calculation.Stats.Of("equipped_weapon_magazine_size") + 1;
+        Near(cap, 31, 1e-12, "the rifle's magazine + 1");
+        Near(active.Calculation.Stats.Of("weapon_damage"), .04 * cap, 1e-12, "active weapon damage");
+        Near(active.Calculation.Stats.Of("weapon_handling"), .3 + .02 * cap, 1e-12, "active weapon handling");
+        SetContributionValue(active, "weapon_damage", "gear_set_breaking_point", .04 * cap);
+        SetContributionValue(active, "weapon_handling", "gear_set_breaking_point", .02 * cap);
         var upgraded = Upgrade(b, "backpack", "gear_talent_point_of_honor");
         var perfect = Resolve(upgraded, context);
-        Near(perfect.Calculation.Stats.Of("weapon_damage"), 2.7, 1e-12, "Point of Honor weapon damage");
-        Near(perfect.Calculation.Stats.Of("weapon_handling"), .9, 1e-12, "Point of Honor weapon handling");
+        Near(perfect.Calculation.Stats.Of("weapon_damage"), .09 * cap, 1e-12, "Point of Honor weapon damage");
+        Near(perfect.Calculation.Stats.Of("weapon_handling"), .3 + .02 * cap, 1e-12, "Point of Honor weapon handling");
         NoTalentDuplicate(perfect, G44Cases[3].Stats, "gear_talent_point_of_honor");
-        Near(Stats(upgraded.WithTalentSelection("backpack", "talent", ""), context).Of("weapon_damage"), 1.2, 1e-12, "cleared Point of Honor");
+        Near(Stats(upgraded.WithTalentSelection("backpack", "talent", ""), context).Of("weapon_damage"), .04 * cap, 1e-12, "cleared Point of Honor");
 
         foreach (var flag in new[] { "", "false", "invalid" })
         {
@@ -669,14 +687,22 @@ public sealed class SetTalentTests
         foreach (var value in new[] { "", "false", "invalid" })
         {
             var context = value.Length > 0 ? Context(("hunter_fury_target_within_15m", value)) : Context();
-            Near(Stats(b, context).Of("weapon_damage_multiplier"), 1, 1e-12, $"hunter_fury_target_within_15m=\"{value}\"");
+            Near(Stats(b, context).Of("projectile_weapon_damage_multiplier"), 1, 1e-12, $"hunter_fury_target_within_15m=\"{value}\"");
         }
         var active = Resolve(b, Context(("hunter_fury_target_within_15m", "true")));
-        Near(active.Calculation.Stats.Of("weapon_damage_multiplier"), 1.2, 1e-12, "active multiplier");
-        SetContributionValue(active, "weapon_damage_multiplier", "gear_set_hunter_s_fury", .2);
+        Near(active.Calculation.Stats.Of("projectile_weapon_damage_multiplier"), 1.35, 1e-12, "active multiplier"); // build 6644249: +35% (was 20%)
+        SetContributionValue(active, "projectile_weapon_damage_multiplier", "gear_set_hunter_s_fury", .35);
         var composition = SetBuild("gear_set_hunter_s_fury", 5)
             .WithEquipment("chest", "chest_n_5_11_tactical_chest").WithTalentSelection("chest", "talent", "gear_talent_glass_cannon");
-        Near(Stat(composition, "weapon_damage_multiplier", ("weapon_slot", "primary_weapon"), ("hunter_fury_target_within_15m", "true")), 1.25 * 1.2, 1e-12, "composed multiplier");
+        var composed = Stats(composition, Context(("weapon_slot", "primary_weapon"), ("hunter_fury_target_within_15m", "true")));
+        Near(composed.Of("weapon_damage_multiplier"), 1.25, 1e-12, "Glass Cannon's multiplier");
+        Near(composed.Of("projectile_weapon_damage_multiplier"), 1.35, 1e-12, "bullet multiplier");
+        Near(composed.Of("equipped_weapon_damage"), ExpectedWeaponDamage(composed, ["weapon_type_assault_rifle"]), 1e-8, "equipped weapon damage");
+        // R175: each stack is a multiplier of its own.
+        for (var stacks = 0; stacks <= 5; stacks++)
+        {
+            Near(Stat(b, "projectile_weapon_damage_multiplier", ("hunter_fury_target_within_15m", "true"), ("apex_predator_stacks", $"{stacks}")), 1.35 * Math.Pow(1.05, stacks), 1e-12, $"{stacks} stacks");
+        }
     }
 
     /// <summary>G44: view assumptions change neither the build nor any non-damage skill preview.</summary>

@@ -429,9 +429,44 @@ public sealed record SimTriggerDefinition
     public bool FromFirstGain { get; init; }
     /// <summary>
     /// On a <c>skill_out</c> buff (ADR 0033: the Precision Smart Cover): while it's on, each weapon swap refills the weapon put away to a
-    /// full magazine, with no reload event.
+    /// full magazine, with no reload event. On a stacks rule with weapon tags (ADR 0040: On Point): each swap from a weapon carrying one of
+    /// them does, whatever the count, for a talent active with the weapon put away in hand.
     /// </summary>
     public bool RefillOnSwap { get; init; }
+    /// <summary>
+    /// On a timed buff with an event (ADR 0040: On Point): the buff starts only with a live stack of this key, which its talent's stacks
+    /// rule holds, and not while it's on. The stacks stay as they are while it's on, gaining none, and go as it ends, by its time or a reset.
+    /// </summary>
+    public string SpendsStacks { get; init; } = "";
+    /// <summary>
+    /// On a timed buff with an event (ADR 0040: On Point): as its time runs out, not as a reset ends it, the magazine of the weapon in hand
+    /// is filled. A reload already running runs on.
+    /// </summary>
+    public bool RefillAtEnd { get; init; }
+
+    private bool EndsWithAnEnemy => ResetOn == "target_death" || AlsoResetOn == "target_death" || ConsumeOn == "target_death";
+
+    /// <summary>Whether <see cref="SpendsStacks"/> fits this rule: unset, or a timed buff gaining on an event plainly. The validator and the fight both ask this.</summary>
+    public bool SpendsStacksFits => SpendsStacks.Length == 0 || Kind == "buff" && On.Length > 0 && On is not ("skill_out" or "skill_charge") && Also.IsDefaultOrEmpty &&
+        (Duration > 0 || DurationStat.Length > 0) && SpendsStacks != Key && WhileKey.Length == 0 && RefreshOn.Length == 0 && CancelOn.Length == 0 && ConsumeOn.Length == 0 &&
+        Every == 0 && EveryStat.Length == 0 && EveryGroup.Length == 0 && Count == 0 && Chance >= 1 && RequiresContext is null && !CooldownFromEnd && ActiveAfter == 0 && !ShareCopies && !EndsWithAnEnemy;
+
+    /// <summary>Whether this buff's <see cref="SpendsStacks"/> can be that stacks rule's: plain stacks of its talent, with no time of their own and
+    /// nothing but their resets to take them, which end the buff too, and gained by none of the buff's events. Either may have a range (ADR 0059:
+    /// Precision Strike), and both step aside without a distance or neither does.</summary>
+    public bool CanSpend(SimTriggerDefinition stacks) => stacks.Kind == "stacks" && stacks.Key == SpendsStacks && stacks.Talent == Talent && stacks.On.Length > 0 &&
+        stacks.Duration == 0 && stacks.DurationStat.Length == 0 && !stacks.Refresh && stacks.Decay == 0 && !stacks.FromFirstGain && stacks.RefreshOn.Length == 0 &&
+        stacks.Pool.Length == 0 && stacks.Bank.Length == 0 && stacks.Loss.IsDefaultOrEmpty && stacks.GainWhileHolstered == 0 && !stacks.Purge && stacks.ConsumeOn.Length == 0 &&
+        stacks.ClearGrant.Length == 0 && stacks.Count == 0 && stacks.RequiresContext is null && stacks.AssumeWithoutDistance == AssumeWithoutDistance && !stacks.ShareCopies && !stacks.EndsWithAnEnemy &&
+        new[] { stacks.ResetOn, stacks.AlsoResetOn }.All(name => name.Length == 0 || name == ResetOn || name == AlsoResetOn) &&
+        stacks.Also.Select(gain => gain.On).Append(stacks.On).All(name => name != On && name != ResetOn && name != AlsoResetOn);
+
+    /// <summary>Whether <see cref="RefillAtEnd"/> fits: unset, or a timed buff with an event whose end is its time's or a reset's. The validator and the fight both ask this.</summary>
+    public bool RefillAtEndFits => !RefillAtEnd || Kind == "buff" && On.Length > 0 && On is not ("skill_out" or "skill_charge") && (Duration > 0 || DurationStat.Length > 0) &&
+        CancelOn.Length == 0 && !LockoutAlways && !GainAtLockoutEnd && !EndsWithAnEnemy;
+
+    /// <summary>Whether <see cref="RefillOnSwap"/> fits this rule's shape: unset, a skill_out buff, or a stacks rule with an event and weapon tags.</summary>
+    public bool RefillOnSwapFits => !RefillOnSwap || On == "skill_out" || Kind == "stacks" && On.Length > 0 && !WeaponTags.IsDefaultOrEmpty && RequiresContext is null && !AssumeWithoutDistance;
     public double Every { get; init; }
     /// <summary>
     /// On a buff, stacks or ready rule with an <see cref="Every"/>: rules naming the same group share their cooldown, so one fires only if
@@ -458,6 +493,12 @@ public sealed record SimTriggerDefinition
     public ImmutableArray<SimPhase> Phases { get; init; } = [];
     public bool Percent { get; init; }
     public double Within { get; init; }
+    /// <summary>
+    /// On a buff or stacks rule with an event, without <see cref="Within"/> (ADR 0059: Precision Strike's kills beyond 20 m): the rule gains
+    /// only when the event's enemy is farther than this, in metres, up to 50. With no fight distance the range is never met, unless the rule
+    /// steps aside (<see cref="AssumeWithoutDistance"/>). 0 is none.
+    /// </summary>
+    public double Beyond { get; init; }
     public long Count { get; init; }
     public bool Refill { get; init; }
     /// <summary>
@@ -476,6 +517,66 @@ public sealed record SimTriggerDefinition
     /// hit (Ignited, Sadist, Eyeless).
     /// </summary>
     public bool ApplyOnHit { get; init; }
+    /// <summary>
+    /// On a status rule on <c>status_applied</c> with <see cref="ApplyNow"/> (ADR 0046: Ember Engine's Spontaneous Combustion): the statuses it hears. Each one
+    /// newly on from the player (a talent's or weapon's, not a skill's) on the enemy shot draws once; never the rule's own status.
+    /// </summary>
+    public ImmutableArray<string> OnStatuses { get; init; } = [];
+    /// <summary>On such a rule: its chance per draw, read from this stat at the fight's start (Flashpoint moves it). Without one every draw succeeds.</summary>
+    public string ChanceStat { get; init; } = "";
+    /// <summary>
+    /// On such a rule: a successful draw puts its status on that enemy at once, for its duration scaled as the player's statuses are; where the status is
+    /// already on, or a skill's rate is its damage, it does nothing (neither extended nor restarted).
+    /// </summary>
+    public bool ApplyNow { get; init; }
+    /// <summary>
+    /// On such a rule (ADR 0046): each draw holds a flag, set by a successful one, until this many seconds after the latest status the rule heard (each
+    /// restarts it); a buff naming the rule's talent in <see cref="BlockedBy"/> doesn't start while it's up. 0 holds none.
+    /// </summary>
+    public double BlockFor { get; init; }
+    /// <summary>
+    /// On a buff on <c>status_applied</c> (ADR 0046: Ember Engine's debuff): it fires only when this status is among those the player's bullet or second
+    /// newly put on the enemy shot, not one an applyNow rule put on, nor a skill's.
+    /// </summary>
+    public string WhileNewlyOn { get; init; } = "";
+    /// <summary>
+    /// On a buff on <c>status_applied</c> (ADR 0055: Galvanize): it fires only when one of these statuses is among those the application newly put on
+    /// the enemy shot, from any source: the player's bullet or second, an applyNow rule's roll, a skill's control status or its own burn, bleed or poison.
+    /// </summary>
+    public ImmutableArray<string> WhileAnyNewlyOn { get; init; } = [];
+    /// <summary>
+    /// On a status observer (no event; ADR 0047: Ortiz: Exuro's Heatstroke): its key is on only while the enemy shot holds this skill's own status,
+    /// the skill that put it on there first, dealing: not while a talent's runs there and the skill's waits, and not a talent's, a copy's or
+    /// another skill's.
+    /// </summary>
+    public string FromSkill { get; init; } = "";
+    /// <summary>With <see cref="WhileNewlyOn"/>, in place of a duration: the buff lasts as long as that status's run on the enemy, from the event.</summary>
+    public bool DurationFromStatus { get; init; }
+    /// <summary>With <see cref="DurationFromStatus"/>: that length times one plus this stat at the fight's start (White Hot's 50%).</summary>
+    public string DurationBonusStat { get; init; } = "";
+    /// <summary>With <see cref="WhileNewlyOn"/>: the talent of an applyNow rule whose flag (<see cref="BlockFor"/>) keeps the buff from starting.</summary>
+    public string BlockedBy { get; init; } = "";
+
+    /// <summary>Whether <see cref="WhileNewlyOn"/>, <see cref="DurationFromStatus"/>, <see cref="DurationBonusStat"/> and <see cref="BlockedBy"/> fit: all unset,
+    /// or a buff on status_applied with no other gains, whose length is its duration or durationStat, or, with durationFromStatus and neither, the status's
+    /// run, scaled only by a durationBonusStat.</summary>
+    public bool NewlyOnFits => WhileNewlyOn.Length == 0 && !DurationFromStatus && DurationBonusStat.Length == 0 && BlockedBy.Length == 0 ||
+        WhileNewlyOn.Length > 0 && WhileNewlyOn != "any" && Kind == "buff" && On == "status_applied" && Also.IsDefaultOrEmpty && WhileStatus.Length == 0 && !CooldownFromEnd &&
+        (DurationFromStatus ? Duration == 0 && DurationStat.Length == 0 : DurationBonusStat.Length == 0 && (Duration > 0 || DurationStat.Length > 0));
+
+    /// <summary>Whether <see cref="WhileAnyNewlyOn"/> fits: unset, or distinct statuses other than any on a buff on status_applied with no other gains,
+    /// no whileStatus and no <see cref="WhileNewlyOn"/>.</summary>
+    public bool AnyNewlyOnFits => WhileAnyNewlyOn.IsDefaultOrEmpty ||
+        Kind == "buff" && On == "status_applied" && Also.IsDefaultOrEmpty && WhileStatus.Length == 0 && WhileNewlyOn.Length == 0 &&
+        !WhileAnyNewlyOn.Contains("any") && WhileAnyNewlyOn.Distinct(StringComparer.Ordinal).Count() == WhileAnyNewlyOn.Length;
+
+    /// <summary>Whether <see cref="ApplyNow"/>, <see cref="OnStatuses"/> and <see cref="ChanceStat"/> fit: all unset, or a status rule on status_applied
+    /// with all three but the chance set, distinct statuses without its own or any, a duration, and no count, interval, range, gate or other gains.</summary>
+    public bool ApplyNowFits => !ApplyNow && OnStatuses.IsDefaultOrEmpty && ChanceStat.Length == 0 && BlockFor == 0 ||
+        ApplyNow && Kind == "status" && On == "status_applied" && !OnStatuses.IsDefaultOrEmpty && Duration > 0 && Status.Length > 0 && Status != "any" &&
+        !OnStatuses.Contains(Status) && !OnStatuses.Contains("any") && OnStatuses.Distinct(StringComparer.Ordinal).Count() == OnStatuses.Length &&
+        Count == 0 && Every == 0 && Within == 0 && WhileKey.Length == 0 && !WhileFull && Also.IsDefaultOrEmpty && !ApplyOnHit &&
+        double.IsFinite(BlockFor) && BlockFor is >= 0 and <= 600;
     /// <summary>
     /// On a stacks rule with weapon tags: while the weapon in hand carries none of them, the rule gains 1 stack on every
     /// tick of a free-running clock with this period, up to its cap (Quick Draw: 0.3 s while no pistol is in hand).
@@ -504,8 +605,9 @@ public sealed record SimTriggerDefinition
     /// <summary>On a buff or stacks rule with <see cref="Every"/>: the cooldown runs for each type of the event's weapon apart, and a
     /// weapon without a type gains nothing.</summary>
     public bool EveryPerType { get; init; }
-    /// <summary>On a distance rule: a fight without a distance doesn't refuse it; the rule steps aside and its key reads the user's
-    /// setting, and the result says so (ADR 0019: Versatile keeps its assumption).</summary>
+    /// <summary>On a distance rule with bands or a range, or a buff or stacks rule with an event and a range (<see cref="Within"/>): in a fight
+    /// without a distance the rule steps aside and its key reads the user's setting, and the result says so (ADR 0019: Versatile keeps its
+    /// assumption; ADR 0039: Hunter's Fury). Otherwise a distance rule refuses such a fight and an event's range counts as met.</summary>
     public bool AssumeWithoutDistance { get; init; }
     /// <summary>On a buff with <see cref="CancelOn"/> and <see cref="CancelFor"/> (ADR 0019: Unwavering): the event starts the lockout
     /// whether the buff is on or not.</summary>
@@ -516,7 +618,7 @@ public sealed record SimTriggerDefinition
     /// <summary>
     /// Whether this stacks rule and another can write one key (Chemical Agent's enemy and player parts): one talent's, with the same
     /// cap, duration, refresh and decay. Neither may clear, purge, force a headshot or keep state of its own beside the stacks (a pool,
-    /// bank, clear grant, refreshOn, holstered gain, shared timer or magazine cap), so the two gaining in one event come out as one gain
+    /// bank, clear grant, refreshOn, holstered gain, shared timer, magazine or raised cap, or loss), so the two gaining in one event come out as one gain
     /// of their sum, in either order. Each gains its own way into the one count.
     /// </summary>
     public bool SharesStacksWith(SimTriggerDefinition other) => FitsSharedStacks(this) && FitsSharedStacks(other) && Talent == other.Talent &&
@@ -524,11 +626,12 @@ public sealed record SimTriggerDefinition
 
     /// <summary>What <see cref="SharesStacksWith"/> asks, for the validator's and the fight's refusals.</summary>
     public const string SharedStacksRule = "Stacks rules on one key must be one talent's, with the same max, duration, refresh and decay, and none may " +
-        "reset, consume, purge, force a headshot, or have a pool, bank, clear grant, refreshOn, gainWhileHolstered, fromFirstGain or maxMagazine";
+        "reset, consume, purge, force a headshot, or have a pool, bank, clear grant, refreshOn, gainWhileHolstered, fromFirstGain, maxMagazine, maxWith or loss";
 
     // Plain timed stacks on the key, gained and expiring only.
     private static bool FitsSharedStacks(SimTriggerDefinition rule) => rule.Kind == "stacks" && rule.Pool.Length == 0 && rule.Bank.Length == 0 &&
         rule.ClearGrant.Length == 0 && rule.RefreshOn.Length == 0 && rule.GainWhileHolstered == 0 && !rule.FromFirstGain && rule.MaxMagazine == 0 &&
+        rule.MaxWith is null && rule.Loss.IsDefaultOrEmpty &&
         rule.ResetOn.Length == 0 && rule.AlsoResetOn.Length == 0 && rule.ConsumeOn.Length == 0 && !rule.Purge && !rule.ForceHeadshot;
 
     /// <summary>
@@ -538,9 +641,9 @@ public sealed record SimTriggerDefinition
     /// </summary>
     public bool LockoutFieldsFit => !(LockoutAlways || GainAtLockoutEnd) ||
         Kind == "buff" && CancelOn.Length > 0 && CancelFor > 0 && Duration > 0 && ConsumeOn.Length == 0 && ResetOn.Length == 0 &&
-        !CooldownFromEnd && Count == 0 && Every == 0 &&
+        !CooldownFromEnd && Count == 0 && Every == 0 && EveryStat.Length == 0 &&
         (!GainAtLockoutEnd || WhileKey.Length == 0 && WhileStatus.Length == 0 && WhilePlayerStatus.Length == 0 && WhileArmorBelow == 0 &&
-            WhileStatAtLeast is null && Chance >= 1 && Grant.Length == 0 && !Refill && ActiveAfter == 0);
+            !HasStatGate && Chance >= 1 && Grant.Length == 0 && !Refill && ActiveAfter == 0);
     /// <summary>The longest a weapon must be put away to prime a rule.</summary>
     public const double MaximumPrimeHolstered = 600;
     public string WhileStatus { get; init; } = "";
@@ -620,6 +723,14 @@ public sealed record SimTriggerDefinition
     /// reset, 1 s). Firing again while the same grant is held adds nothing. 0, the default, applies it at once whatever is running (P13).
     /// </summary>
     public double GrantHoldDelay { get; init; }
+    /// <summary>
+    /// On a "skill_cooldown" or "skill_cooldown_seconds" grant: the one skill whose cooldown it reaches (ADR 0053: In Plain Sight's
+    /// Decoy reset), a skill a simulation skill rule makes that isn't a shield. With that skill's cooldown running the grant cuts it at
+    /// once; otherwise (the skill out, or ready) it's held, and applies <see cref="GrantHoldDelay"/> seconds (0 here: at once) after that
+    /// skill's cooldown next starts. Firing again while it's held adds nothing, and under a weapon rotation it's dropped when the weapon
+    /// whose talent fired it leaves the hand. Empty, the default, reaches every skill's cooldown and the shield's.
+    /// </summary>
+    public string GrantSkill { get; init; } = "";
     /// <summary>The largest <see cref="GrantAmount"/> a grant kind takes: seconds for "skill_cooldown_seconds", a share for the rest.</summary>
     public static double MaximumGrantAmount(string grant) => grant == "skill_cooldown_seconds" ? 600 : 1;
     /// <summary>The longest <see cref="GrantHoldDelay"/>, in seconds.</summary>
@@ -662,12 +773,104 @@ public sealed record SimTriggerDefinition
     /// </summary>
     public double MaxMagazine { get; init; }
     /// <summary>
-    /// On a status, buff or ready rule with an event: the rule counts, arms, applies or fires only while this buff, ready or
+    /// On a stacks rule (ADR 0038: Striker's Gamble): the cap is <see cref="SimStackMax.Max"/> instead, above <see cref="Max"/>, in a fight
+    /// whose build has this gear talent as the fight starts (Press the Advantage).
+    /// </summary>
+    public SimStackMax? MaxWith { get; init; }
+    /// <summary>
+    /// On a stacks rule (ADR 0038: Striker's Gamble): every <see cref="LossEvery"/> seconds of the fight, gains or not, the stacks lose the
+    /// amount of the last row whose <see cref="SimStackLoss.Above"/> is below their count then. The stacks have no time of their own.
+    /// </summary>
+    public ImmutableArray<SimStackLoss> Loss { get; init; } = [];
+    public double LossEvery { get; init; }
+    /// <summary>
+    /// On a losing stacks rule without <see cref="FiringEvery"/> (ADR 0052: Camaraderie's stacks): the loss's ticks run from the gain that
+    /// raised the stacks from 0, not from the fight's start. Later gains don't move them; once the stacks are back at 0, the next gain
+    /// starts them again.
+    /// </summary>
+    public bool LossFromRise { get; init; }
+    /// <summary>
+    /// On a losing stacks rule on shot (ADR 0038: Throttle Control): the gain comes by time of firing, not by shots. Shots no further apart
+    /// than this many seconds, or the weapon's fire interval if that's longer, are one stretch of firing, which gains at its first shot and at each multiple of this after it, counted at
+    /// the shot that reaches it. The loss's ticks run from the last shot, the first not before that interval is over.
+    /// </summary>
+    public double FiringEvery { get; init; }
+
+    /// <summary>
+    /// Whether <see cref="FiringEvery"/> fits: unset, or on a losing stacks rule on shot whose loss can't come within a stretch, gained no
+    /// other way, with no event gate, and cleared by nothing. The validator and the fight both ask this.
+    /// </summary>
+    public bool FiringFits => FiringEvery == 0 || double.IsFinite(FiringEvery) && FiringEvery is >= 0.1 and <= 600 && Kind == "stacks" && On == "shot" && Also.IsDefaultOrEmpty &&
+        !Loss.IsDefaultOrEmpty && LossEvery >= FiringEvery && Every == 0 && Count == 0 && WhileStatus.Length == 0 && WhilePlayerStatus.Length == 0 && WhileKey.Length == 0 && WeaponTags.IsDefaultOrEmpty &&
+        !DifferentTypes && !EveryPerType && Within == 0 && Beyond == 0 && ResetOn.Length == 0 && AlsoResetOn.Length == 0 && ConsumeOn.Length == 0 && !Purge && !Refill;
+
+    /// <summary>Whether this is a buff held on each enemy apart, which ends with its enemy, so a zone mark's key may be its too (ADR 0038).</summary>
+    public bool MarksEnemy => Kind == "buff" && (ResetOn == "target_death" || ConsumeOn == "target_death");
+
+    /// <summary>
+    /// Whether a <c>rounds</c> rule (ADR 0043: Hollow-Point) has its shape: an event, and nothing but the gates and cooldown a gain reads
+    /// (whileKey, whileStatus, anyStatusExcept, every, chance). Each firing adds the weapon in hand's full magazine to that weapon's rounds,
+    /// apart from its magazine; while the weapon in hand has some, its key is on, and each shot spends one in place of a magazine round.
+    /// Reloads, swaps and refills leave them.
+    /// </summary>
+    public bool RoundsFits => Kind != "rounds" || On.Length > 0 && MaxMagazines is >= 0 and <= 100 &&
+        this with { Talent = "", Key = "", On = "", Kind = "", WhileKey = "", WhileStatus = "", AnyStatusExcept = [], Every = 0, Chance = 1, MaxMagazines = 0 } == new SimTriggerDefinition();
+
+    /// <summary>
+    /// On a <c>rounds</c> rule (the owner's call of 2026-11-28 on Hollow-Point): the most rounds a weapon holds, in its full magazines as the grant resolves
+    /// them. A grant tops the rounds up to that many, never past it, and never takes any away; 0 leaves them uncapped.
+    /// </summary>
+    public long MaxMagazines { get; init; }
+
+    /// <summary>The cap of a build with these gear talents, before a magazine's.</summary>
+    public long MaxIn(IReadOnlySet<string>? gearTalents) => MaxWith is { } raised && gearTalents?.Contains(raised.Talent) == true ? raised.Max : Max;
+    /// <summary>The most stacks any fight can give this rule, which its key must have room for.</summary>
+    public long HighestMax => MaxWith is { } raised ? Math.Max(Max, raised.Max) : Max;
+
+    /// <summary>
+    /// Whether <see cref="Loss"/> and <see cref="LossEvery"/> fit: both unset, or on a stacks rule that nothing else times, spreads or
+    /// pools, with rows from above 0 up in order. The validator and the fight both ask this.
+    /// </summary>
+    public bool LossFits => Loss.IsDefaultOrEmpty ? LossEvery == 0 && !LossFromRise : (!LossFromRise || FiringEvery == 0) &&
+        Kind == "stacks" && double.IsFinite(LossEvery) && LossEvery is >= 0.1 and <= 600 && Duration == 0 && DurationStat.Length == 0 && !Refresh && Decay == 0 &&
+        !FromFirstGain && RefreshOn.Length == 0 && Pool.Length == 0 && GainWhileHolstered == 0 && ResetOn != "target_death" && AlsoResetOn != "target_death" && ConsumeOn != "target_death" &&
+        Loss[0].Above == 0 && Loss.All(row => row.Amount is >= 1 and <= 10000) && Loss.Zip(Loss.Skip(1)).All(pair => pair.First.Above < pair.Second.Above);
+
+    /// <summary>Whether <see cref="MaxWith"/> fits: unset, or on a stacks rule with a fixed cap below its own. The validator and the fight both ask this.</summary>
+    public bool MaxWithFits => MaxWith is not { } raised || Kind == "stacks" && raised.Talent.Length > 0 && raised.Max > Max && raised.Max <= 10000 && MaxMagazine == 0 && Pool.Length == 0;
+    /// <summary>
+    /// On a status, buff, ready or stacks rule with an event: the rule counts, arms, applies, gains or fires only while this buff, ready or
     /// stacks key is active, or with <see cref="WhileFull"/> while the stacks key is at its cap. A status rule's bullet
     /// events read the key as it stood when the bullet was fired (Ardent burns only from a meter that was already full); a
-    /// buff or ready rule reads it as it stood before the event. With <see cref="WhileArmorBelow"/> either gate opens it.
+    /// buff, ready or stacks rule reads it as it stood before the event. With <see cref="WhileArmorBelow"/> either gate opens it.
     /// </summary>
     public string WhileKey { get; init; } = "";
+    /// <summary>
+    /// With <see cref="WhileKey"/> naming a <c>cycle</c> rule's key (ADR 0041: True Patriot's clock), on a buff, ready or stacks rule: it gains
+    /// only while the cycle shows this value at the event.
+    /// </summary>
+    public string WhileValue { get; init; } = "";
+    /// <summary>
+    /// On a <c>cycle</c> rule (ADR 0041: Waving the Flag): its phases' boundaries are multiples of this stat's value as the fight starts, which
+    /// must be above 0, so phases of 1, 2 and 3 with a stat of 2 change every 2 s.
+    /// </summary>
+    public string ScaleStat { get; init; } = "";
+    /// <summary>On a timed buff with an event (ADR 0041: True Patriot's colours, and White's once a second): a gain while it's on changes nothing, so
+    /// its time runs from the gain that turned it on.</summary>
+    public bool NoRenew { get; init; }
+    /// <summary>
+    /// On a buff held on each enemy (ADR 0042: Hostile Negotiations' marks): at most this stat's value (read as the fight starts, rounded) of
+    /// enemies hold it at once; a gain on another enemy when that many do takes it off the one that gained it first. A renewal keeps its place.
+    /// </summary>
+    public string LimitStat { get; init; } = "";
+    /// <summary>
+    /// On a <see cref="LimitStat"/> buff (ADR 0052: Camaraderie's marks): at the limit, a gain on an enemy not holding it is refused and
+    /// the enemies holding it keep it, where otherwise the one that gained it first loses it.
+    /// </summary>
+    public bool LimitBlocks { get; init; }
+    /// <summary>Whether <see cref="NoRenew"/> fits: unset, or a timed buff with an event and no refreshOn or cooldownFromEnd.</summary>
+    public bool NoRenewFits => !NoRenew || Kind == "buff" && On.Length > 0 && On is not ("skill_out" or "skill_charge") && (Duration > 0 || DurationStat.Length > 0 || DurationFromStatus) &&
+        RefreshOn.Length == 0 && !CooldownFromEnd && !GainAtLockoutEnd;
     public bool WhileFull { get; init; }
     /// <summary>
     /// On a buff or ready rule with an event: the rule fires only while the player's armor is below this share of max armor
@@ -681,10 +884,56 @@ public sealed record SimTriggerDefinition
     /// </summary>
     public SimStatGate? WhileStatAtLeast { get; init; }
     /// <summary>
-    /// On a buff or ready rule with no <see cref="Duration"/>: the duration is this stat's value at the fight's start
+    /// The complement of <see cref="WhileStatAtLeast"/> (ADR 0058: Combat Medic's +1 skill tier below tier 6): the rule fires only while
+    /// this stat is below the value, resolved the same way, before the event. Never with <see cref="WhileStatAtLeast"/>.
+    /// </summary>
+    public SimStatGate? WhileStatBelow { get; init; }
+    /// <summary>Whether the rule has a stat gate, at least or below.</summary>
+    public bool HasStatGate => WhileStatAtLeast is not null || WhileStatBelow is not null;
+    /// <summary>
+    /// On a buff or ready rule, or a stacks rule with an event, with no <see cref="Duration"/>: the duration is this stat's value at the fight's start
     /// (Clutch's post-kill window, 4 s plus 1 s per offensive core).
     /// </summary>
     public string DurationStat { get; init; } = "";
+    /// <summary>
+    /// On a buff or ready rule with an event, in place of <see cref="Every"/>: the cooldown is this stat's value at the fight's start (ADR 0044: Feedback
+    /// Loop's 10 s, 5 s with Short Circuit). Never with every, everyGroup, everyPerType or cooldownFromEnd.
+    /// </summary>
+    public string EveryStat { get; init; } = "";
+    /// <summary>
+    /// On a buff or ready rule on <c>skill_use</c> (ADR 0044: Feedback Loop): it fires only while another slot's skill, or the shield, has a running cooldown at
+    /// the use. A skill out whose cooldown starts at its end isn't cooling, and a stocked skill is while a charge is coming back.
+    /// </summary>
+    public bool WhileOtherSkillCooling { get; init; }
+    /// <summary>
+    /// On a stacks rule on <c>target_death</c> gated by a mark's key (ADR 0052: Camaraderie): its gain, at a marked death, is its own plus
+    /// one for each of these skills whose damage reached the dying enemy since its mark's run began (with noRenew, the mark's gain): its
+    /// impacts and continuous damage on the enemy being shot, its own status ticks there, and its area or extra targets' hits.
+    /// </summary>
+    public ImmutableArray<string> GainPerSkill { get; init; } = [];
+    /// <summary>
+    /// On a timed buff on <c>skill_use</c> (ADR 0045: Rigger's Tend and Befriend): the bonus is the used skill's. Fights hold it for each skill slot apart, gained
+    /// by that slot's use before its damage is read; its key is off in the player's state and on only in that slot's skill read, and as it ends that slot's
+    /// running use is read again without it.
+    /// </summary>
+    public bool ForSkillUsed { get; init; }
+
+    /// <summary>Whether <see cref="ForSkillUsed"/> fits: unset, or a timed buff on skill_use with no other gains or other-skill gate.</summary>
+    public bool ForSkillUsedFits => !ForSkillUsed || Kind == "buff" && On == "skill_use" && Also.IsDefaultOrEmpty && !WhileOtherSkillCooling && (Duration > 0 || DurationStat.Length > 0);
+}
+
+/// <summary>A stacks rule's higher cap with a gear talent on.</summary>
+public sealed record SimStackMax
+{
+    public string Talent { get; init; } = "";
+    public long Max { get; init; }
+}
+
+/// <summary>What a stacks rule loses at each tick of its loss while it has more than <see cref="Above"/> stacks.</summary>
+public sealed record SimStackLoss
+{
+    public long Above { get; init; }
+    public long Amount { get; init; }
 }
 
 public sealed record SimSkillDefinition
@@ -861,6 +1110,24 @@ public sealed record SimStatusDamageDefinition
     public bool TickOnApply { get; init; }
     /// <summary>A stat that adds to the armor factor of these ticks, read at each tick, so armor takes the bonus and health doesn't (R20).</summary>
     public string ArmorBonus { get; init; } = "";
+    /// <summary>
+    /// A stat added inside this status's duration factor, <c>(1 + status effects + bonus)</c>, for every talent's, weapon's, blast's and
+    /// spread's application that scales, as the source's <c>Bleed_Duration_Final</c> reads (ADR 0043: Trauma Specialist). Skills' own
+    /// statuses don't read it: their durations are stats of their own.
+    /// </summary>
+    public string DurationBonus { get; init; } = "";
+    /// <summary>
+    /// ADR 0046 (Ember Engine's debuff): a factor on every tick of this status an enemy takes while a buff held on that enemy has its key on, the skills' own
+    /// rates included. Fights keep the key off in the player's state, so a tick's amount and a skill's rate are read without it.
+    /// </summary>
+    public SimTakenFactor? TakenFactor { get; init; }
+}
+
+/// <summary>A status's factor while an enemy holds a key (ADR 0046): the key, and the stat read with it on as the fight starts.</summary>
+public sealed record SimTakenFactor
+{
+    public string Key { get; init; } = "";
+    public string Stat { get; init; } = "";
 }
 
 /// <summary>
@@ -896,12 +1163,41 @@ public sealed record SimBlastDefinition
     /// </summary>
     public string Mark { get; init; } = "";
     public double Within { get; init; }
+    /// <summary>A stat giving the reach in metres at the fight's start, in place of <see cref="Within"/> (ADR 0039: Overwhelming Force's 10 m). Empty for none.</summary>
+    public string WithinStat { get; init; } = "";
     /// <summary>
     /// A status the blast puts on each enemy it reaches and leaves alive (Regicide's bleed), for <see cref="StatusDuration"/> seconds
     /// scaled as the player's own statuses are; it ticks there as any status does. Empty for none.
     /// </summary>
     public string Status { get; init; } = "";
     public double StatusDuration { get; init; }
+    /// <summary>Whether <see cref="StatusDuration"/> stands as it is, whatever the player's Status Effects (ADR 0039: Apex Predator's 3 s).</summary>
+    public bool FixedDuration { get; init; }
+    /// <summary>
+    /// How near the player the enemy the event is about must be, by the fight's distance (Apex Predator's 15 m); 0 for any. In a fight
+    /// without a distance such a blast never goes off, and the result says so.
+    /// </summary>
+    public double TargetWithin { get; init; }
+    /// <summary>Whether only an event with a weapon behind it sets the blast off: no skill's, status's or talent's kill.</summary>
+    public bool WeaponOnly { get; init; }
+    /// <summary>
+    /// Keys of trigger rules that must all be on as the event comes, for its enemy (ADR 0041: Full Flag needs Red, White and Blue on the dead
+    /// enemy); empty for none. In a fight that doesn't drive one of them, the blast never goes off.
+    /// </summary>
+    public ImmutableArray<string> WhileKeys { get; init; } = [];
+    /// <summary>
+    /// In place of <see cref="Amount"/> (ADR 0041: Full Flag): each enemy reached takes the event's enemy's maximum health and armor, its armor
+    /// times <see cref="VictimArmorShare"/>.
+    /// </summary>
+    public bool AmountFromVictim { get; init; }
+    /// <summary>With <see cref="AmountFromVictim"/>: a stat giving the share of the dead enemy's armor, read for its own target profile as the fight
+    /// starts (named enemies' 0.3); empty for all of it.</summary>
+    public string VictimArmorShare { get; init; } = "";
+    /// <summary>
+    /// A stat multiplying the blast's damage on each enemy it reaches, read in that enemy's state as the blast lands, with the keys held on it
+    /// (ADR 0041: Red's damage taken on Full Flag); empty for none. It must be 0 or more.
+    /// </summary>
+    public string ReceiverFactor { get; init; } = "";
     /// <summary>The widest blast, in metres.</summary>
     public const double MaximumWithin = 50;
 }
@@ -952,6 +1248,17 @@ public sealed record SimSpreadDefinition
     /// of it up to one application.
     /// </summary>
     public bool SkillStatuses { get; init; }
+    /// <summary>
+    /// A chain from one skill's own burn or bleed (ADR 0047: Ortiz: Exuro's Chain Combustion), in place of the talent's statuses: while the enemy
+    /// shot holds this skill's own status (as a <c>fromSkill</c> observer reads it), every <see cref="Repeat"/> seconds, and as it newly goes on,
+    /// each living enemy in reach not already carrying the status takes it as the player's, for one full application at the skill's rate. The
+    /// copies set nothing off. It takes no cooldown and no skillStatuses.
+    /// </summary>
+    public string FromSkill { get; init; } = "";
+    /// <summary>With <see cref="FromSkill"/>, a stat read as the fight starts for the reach, in metres, in place of <see cref="Within"/>.</summary>
+    public string WithinStat { get; init; } = "";
+    /// <summary>With <see cref="FromSkill"/>, how often it reaches again while the skill's status holds, in seconds.</summary>
+    public double Repeat { get; init; }
     /// <summary>The widest spread, in metres.</summary>
     public const double MaximumWithin = 50;
 }
@@ -980,6 +1287,19 @@ public sealed record SimTrapDefinition
 /// living enemy within <see cref="Within"/> metres of it, chosen at random, which takes that share as a fixed amount. With nobody
 /// in reach the hit lands whole.
 /// </summary>
+/// <summary>
+/// A talent's share of a pellet's damage to other enemies (ADR 0042: Hostile Negotiations): on each <see cref="On"/> pellet, if the enemy shot
+/// holds <see cref="Key"/> (a buff held on each enemy) after the event's rules, every other enemy of the group holding it takes <see cref="Share"/>'s
+/// value (a stat, read as the fight starts) times the pellet's dealt damage, at any distance, whole.
+/// </summary>
+public sealed record SimShareDefinition
+{
+    public string Talent { get; init; } = "";
+    public string On { get; init; } = "";
+    public string Key { get; init; } = "";
+    public string Share { get; init; } = "";
+}
+
 public sealed record SimRedirectDefinition
 {
     public string Talent { get; init; } = "";
@@ -1081,6 +1401,262 @@ public sealed record SimHeadshotCycle
 }
 
 /// <summary>
+/// A talent's pool of empowered hits on the player (ADR 0048: Aces &amp; Eights' Dead Man's Hand), in driven fights. Each landed hit with a weapon
+/// carrying one of <see cref="WeaponTags"/> counts one, a headshot two; the count reaching <see cref="Count"/> rolls one of <see cref="Rolls"/> by
+/// its weight from the fight's own stream and adds that stat's shots (read as the fight starts) to the pool, up to <see cref="Max"/>, restarting
+/// one <see cref="Duration"/> timer whose end empties the pool. With <see cref="SkipAfterGrant"/> the first count after a grant clears the count
+/// without counting. While the pool holds, <see cref="Key"/> is on; each landed hit with those weapons spends one, after the shot's damage and
+/// before its own count. The count and the pool hold through swaps, reloads, kills and enemies; each fight starts empty.
+/// </summary>
+public sealed record SimPool
+{
+    public string Talent { get; init; } = "";
+    public string Key { get; init; } = "";
+    public ImmutableArray<string> WeaponTags { get; init; } = [];
+    public int Count { get; init; }
+    public bool SkipAfterGrant { get; init; }
+    public ImmutableArray<SimPoolRoll> Rolls { get; init; } = [];
+    public int Max { get; init; }
+    public double Duration { get; init; }
+}
+
+/// <summary>
+/// A talent's count stepping with the open cover cycle's phases (ADR 0049: Umbra Initiative's two branches), in driven fights with that cycle. Once a
+/// second from each phase's start (the first step at 1 s, none in a shorter stay, a step due at the phase's end included), in its
+/// <see cref="GainIn"/> phase (<c>cover</c> or <c>open</c>) the count gains <see cref="Gain"/>, up to <see cref="Max"/>; in the other it loses
+/// <see cref="Loss"/>, or spends up to <see cref="Spend"/>, each stack spent repairing <see cref="RepairPerStack"/> of max armor at once under enemy
+/// fire. The stats are read as the fight starts. The count is <see cref="Key"/>, a numeric input; <see cref="OpenKey"/>, a true-only selector, is on
+/// while the player is in the open. The count starts at 0 and holds through swaps, reloads and kills; nothing steps while the player is down. Other
+/// fights leave the keys to the user's settings.
+/// </summary>
+public sealed record SimCoverStacks
+{
+    public string Talent { get; init; } = "";
+    public string Key { get; init; } = "";
+    public string GainIn { get; init; } = "";
+    public string Gain { get; init; } = "";
+    public string Max { get; init; } = "";
+    public string Loss { get; init; } = "";
+    public string Spend { get; init; } = "";
+    public string RepairPerStack { get; init; } = "";
+    public string OpenKey { get; init; } = "";
+
+    /// <summary>The phases a count can gain in.</summary>
+    public const string Cover = "cover", Open = "open";
+}
+
+/// <summary>
+/// A talent's key passed on at fixed intervals while armor is full (ADR 0050: Future Initiative's Ground Control). In driven fights under enemy
+/// fire, <see cref="Key"/>, a true-only selector, comes on at the first pass (every <see cref="Every"/> seconds from the fight's start) that
+/// finds armor at its maximum, bonus armor aside, and goes at once on any damage to the player: a hit on bonus armor, armor or health, or a
+/// status tick, not a hit a raised shield takes whole. A pass at a hit's time doesn't restore what the hit took off. Without enemy fire it's
+/// on throughout; fights under fire without talent triggers, static and preview results leave it to the user's settings.
+/// </summary>
+public sealed record SimArmorPass
+{
+    public string Talent { get; init; } = "";
+    public string Key { get; init; } = "";
+    public double Every { get; init; }
+}
+
+/// <summary>
+/// A talent's count of the enemies targeting the player (ADR 0051: Aegis's Stoic). In driven fights under enemy fire the fight writes, every
+/// <see cref="Every"/> seconds from its start, the living enemies within <see cref="Radius"/> metres of the player, at most <see cref="Max"/>,
+/// to <see cref="Key"/>, a numeric input: with several at once those in the group, one at a time the attackers. While a Decoy draws the fire
+/// they go to <see cref="DecoyKey"/> instead, if the row has one, and the player's count is 0. A read takes the count as at the last
+/// recount at or before it, and a recount at an event's own time counts after it. Fights under fire without talent triggers set the
+/// attackers, at most <see cref="Max"/>, once at the start; fights without enemy fire, static and preview results leave the keys to the
+/// user's settings.
+/// </summary>
+public sealed record SimTargetCount
+{
+    public string Talent { get; init; } = "";
+    public string Key { get; init; } = "";
+    public string DecoyKey { get; init; } = "";
+    public double Every { get; init; }
+    public int Max { get; init; }
+    public double Radius { get; init; }
+}
+
+/// <summary>
+/// A talent's count for one skill slot, built while that slot isn't cooling (ADR 0054: Kinetic Momentum). In driven fights with skills,
+/// <see cref="Key"/>, a numeric input, starts at 0 and gains 1 at each tick, every <see cref="Every"/> seconds from the fight's start, at
+/// which <see cref="Slot"/> isn't cooling, up to <see cref="Max"/>. A slot is cooling while its skill's cooldown runs or starts at that tick,
+/// or, for a shield the fight runs, while it's broken; a slot with no skill the fight runs never cools. The count goes to 0 as the slot's
+/// cooldown starts, after the read of a use deploying then. A tick comes after every other event at its time but the weapon's decision, as
+/// the cover clock's does; while the player is down nothing steps, a clear still lands, and the ticks keep their times. Rows of different
+/// talents may share a key and slot (a talent and its Perfect, which can't be worn together). Other fights, static and preview results leave
+/// the key to the user's settings.
+/// </summary>
+public sealed record SimSkillStacks
+{
+    public string Talent { get; init; } = "";
+    public string Key { get; init; } = "";
+    public string Slot { get; init; } = "";
+    public double Every { get; init; }
+    public int Max { get; init; }
+}
+
+/// <summary>
+/// A talent's count built while the player has bonus armor (ADR 0059: Intimidate). In driven fights under enemy fire, <see cref="Key"/>, a
+/// numeric input, starts at 0, and at each tick, every <see cref="Every"/> seconds from the fight's start, gains 1, up to <see cref="Max"/>, if
+/// the player has bonus armor then; otherwise, or while the player is down, it goes to 0. A tick comes after every other event at its time
+/// but the weapon's decision, as the cover clock's does. Rows of different talents may share a key (a talent and its Perfect, which can't be
+/// worn together). Other fights, static and preview results leave the key to the user's settings.
+/// </summary>
+public sealed record SimBonusArmorStacks
+{
+    public string Talent { get; init; } = "";
+    public string Key { get; init; } = "";
+    public double Every { get; init; }
+    public int Max { get; init; }
+}
+
+/// <summary>
+/// A talent's count spent by hits taken, each repairing its hit (ADR 0059: Prima Donna). In driven fights under enemy fire,
+/// <see cref="Key"/>, a numeric input, starts at <see cref="Start"/> and gains 1 at each tick, every <see cref="Every"/> seconds from the
+/// fight's start, up to <see cref="Max"/>; nothing gains while the player is down. Each hit taken (an enemy's or a status tick) with damage,
+/// with the talent in hand and the count at 1 or more, spends 1, and the hit is given back after its own events: what it took from armor
+/// and from health, each to its own pool (not what it took from bonus armor), as a talent's repair. A hit that downs the player spends 1
+/// but isn't undone. One row a talent, each its own key. Other fights, static and preview results leave the key to the user's settings.
+/// </summary>
+public sealed record SimRepairStacks
+{
+    public string Talent { get; init; } = "";
+    public string Key { get; init; } = "";
+    public int Start { get; init; }
+    public double Every { get; init; }
+    public int Max { get; init; }
+}
+
+/// <summary>
+/// A talent's count cashed in at a swap away (ADR 0059: Busy Little Bee). In driven fights with a weapon rotation, the fight counts the
+/// enemies the talent's weapon hits that it hasn't hit since its list last cleared, up to <see cref="Max"/>, while the bonus isn't running.
+/// A swap away from that weapon with a count starts the bonus: <see cref="Key"/>, a numeric input, holds the count for
+/// <see cref="Duration"/> seconds and is 0 otherwise, and the count and list clear; nothing counts while it runs, and a swap then does
+/// nothing. One row a talent, each its own key. Other fights, static and preview results leave the key to the user's settings.
+/// </summary>
+public sealed record SimSwapStacks
+{
+    public string Talent { get; init; } = "";
+    public string Key { get; init; } = "";
+    public int Max { get; init; }
+    public double Duration { get; init; }
+}
+
+/// <summary>
+/// A talent's key for "the target isn't targeting you" (ADR 0053: Behind You, In Plain Sight), a selector whose only value is true. In
+/// driven fights under enemy fire each hit reads it on while a Decoy draws the fire (every enemy turns to it) and off otherwise, as every
+/// enemy targets the player. Fights under fire without talent triggers set it off at the start, a Decoy not followed. Fights without enemy
+/// fire, static and preview results leave it to the user's setting.
+/// </summary>
+public sealed record SimDecoyDraw
+{
+    public string Talent { get; init; } = "";
+    public string Key { get; init; } = "";
+}
+
+/// <summary>
+/// A talent's key for time in cover (ADR 0057: Overwatch), a selector whose only value is true: in driven fights, on once the player has
+/// been in cover for <see cref="After"/> seconds and off <see cref="Linger"/> seconds after leaving it, returning within the linger keeping
+/// the timer running. The open cover cycle's stays start it from 0; the peek cycle (peeking is in cover) and fights without a cycle with the
+/// user's in-cover setting on are in cover throughout, so it's on from <see cref="After"/> seconds; without cover it's off (an empty value).
+/// Fights without talent triggers, static and preview results leave it to the user's setting.
+/// </summary>
+public sealed record SimCoverTimer
+{
+    public string Talent { get; init; } = "";
+    public string Key { get; init; } = "";
+    public double After { get; init; }
+    public double Linger { get; init; }
+}
+
+/// <summary>
+/// A talent's count for each of two skill slots on a fixed clock from the fight's start (ADR 0056: Alternating Current). The first of
+/// <see cref="Slots"/> gains 1 every <see cref="Every"/> seconds up to <see cref="Max"/>, holds it for <see cref="Hold"/> seconds from reaching
+/// it, then loses 1 every <see cref="Every"/> seconds to 0 and stays there; the period is twice (max x every + hold - every), and the second slot
+/// runs half a period behind, from 0 until then. With only one of the two slots holding a skill, it keeps <see cref="Max"/> once reached. In
+/// driven fights with skills a slot's skill reads its own count as <see cref="Key"/> at its reads (each use's deploy, or a live rate's batch);
+/// the player's state reads 0. Driven fights without skills, other fights, static and preview results leave the key to the user's setting.
+/// </summary>
+public sealed record SimSkillClock
+{
+    public string Talent { get; init; } = "";
+    public string Key { get; init; } = "";
+    public double Every { get; init; }
+    public int Max { get; init; }
+    public double Hold { get; init; }
+    public ImmutableArray<string> Slots { get; init; } = [];
+
+    /// <summary>The clock's period: twice (max x every + hold - every).</summary>
+    public double Period => 2 * (Max * Every + Hold - Every);
+}
+
+/// <summary>
+/// A talent's key for "no skill deployed or on cooldown" (ADR 0056: Streamline), a selector whose only value is true. In driven fights with
+/// skills each read takes it on while no skill slot is out or cooling and no shield the fight runs is up, and off (an empty value) otherwise:
+/// an empty slot, or one whose skill steps aside, never blocks it. Driven fights without skills, other fights, static and preview results
+/// leave it to the user's setting.
+/// </summary>
+public sealed record SimSkillsIdle
+{
+    public string Talent { get; init; } = "";
+    public string Key { get; init; } = "";
+}
+
+/// <summary>
+/// A talent's skill agents (ADR 0056: Overclock): the skills whose uses set an agent, and what an agent running does. In driven fights with
+/// skills each read takes <see cref="Key"/> on (a selector whose only value is true) while any of the build's agents runs and for
+/// <see cref="Linger"/> seconds after the last ends, and off (an empty value) otherwise; and at each whole second an agent runs,
+/// <see cref="Cut"/> seconds come off each skill cooldown that's running, never one that hasn't started (an out turret's). Driven fights
+/// without skills, other fights, static and preview results leave the key to the user's setting.
+/// </summary>
+public sealed record SimSkillAgents
+{
+    public string Talent { get; init; } = "";
+    public string Key { get; init; } = "";
+    public double Linger { get; init; }
+    public double Cut { get; init; }
+    public ImmutableArray<SimSkillAgent> Agents { get; init; } = [];
+}
+
+/// <summary>
+/// A skill whose uses set an agent (ADR 0056). The agent runs from the use's effects' start for <see cref="Seconds"/>, where the fight
+/// can't time it, or, without, for the use's window (a turret's time out).
+/// </summary>
+public sealed record SimSkillAgent
+{
+    public string Skill { get; init; } = "";
+    public double? Seconds { get; init; }
+}
+
+/// <summary>One outcome of a pool's roll: its weight, from 0 to 1, and the stat of shots it adds.</summary>
+public sealed record SimPoolRoll
+{
+    public double Weight { get; init; }
+    public string Shots { get; init; } = "";
+}
+
+/// <summary>
+/// A talent's kills alternating between two ranges (ADR 0039: Virtuoso's Symphony). Each of the player's kills the talent hears fires
+/// <see cref="NearKill"/> or <see cref="FarKill"/>, by whether the enemy is more than <see cref="Range"/> metres away. A kill on the other
+/// side from the last adds one to a count, and the kill bringing it to the <see cref="Threshold"/> stat (read as the fight starts) fires
+/// <see cref="Full"/> instead and empties it; for <see cref="Lockout"/> seconds then kills do nothing. The last side starts as near. The talent's
+/// buff rules on these events do the rest. A fight without a distance has none of them, and such rules step aside.
+/// </summary>
+public sealed record SimAlternation
+{
+    public string Talent { get; init; } = "";
+    public double Range { get; init; }
+    public string Threshold { get; init; } = "";
+    public double Lockout { get; init; }
+    public const string NearKill = "kill_near", FarKill = "kill_far", Full = "alternation";
+    /// <summary>The events, which only a talent with an alternation hears.</summary>
+    public static bool IsEvent(string name) => name is NearKill or FarKill or Full;
+    public const double MaximumRange = 100;
+}
+
+/// <summary>
 /// A talent's bonus on the hit after a headshot kill (ADR 0023: Headhunter). A headshot kill with any weapon arms it: <see cref="Share"/>
 /// of the killing pellet's damage as dealt (the player's own bonuses, before the dead enemy's armor and the health it had left), up to
 /// the <see cref="Cap"/> stat of the weapon in hand. The next pellet to land on a living enemy, any weapon and body shots included, adds
@@ -1176,10 +1752,40 @@ public sealed record SimulationRules
     /// <summary>Talents' status spreads to other enemies (ADR 0013).</summary>
     public ImmutableArray<SimSpreadDefinition> Spreads { get; init; } = [];
     public ImmutableArray<SimRedirectDefinition> Redirects { get; init; } = [];
+    /// <summary>Talents' shares of a pellet's damage to other enemies holding a key (ADR 0042).</summary>
+    public ImmutableArray<SimShareDefinition> Shares { get; init; } = [];
     public ImmutableArray<SimTrapDefinition> Traps { get; init; } = [];
     /// <summary>Talents' consecutive-headshot cycles (ADR 0021: Hotshot's Headache).</summary>
     public ImmutableArray<SimHeadshotCycle> HeadshotCycles { get; init; } = [];
+    public ImmutableArray<SimPool> Pools { get; init; } = [];
+    /// <summary>Talents' counts stepping with the open cover cycle (ADR 0049: Umbra Initiative).</summary>
+    public ImmutableArray<SimCoverStacks> CoverStacks { get; init; } = [];
+    /// <summary>Talents' keys passed on while armor is full (ADR 0050: Ground Control).</summary>
+    public ImmutableArray<SimArmorPass> ArmorPasses { get; init; } = [];
+    /// <summary>Talents' counts of the enemies targeting the player (ADR 0051: Aegis's Stoic).</summary>
+    public ImmutableArray<SimTargetCount> TargetCounts { get; init; } = [];
+    /// <summary>Talents' counts for each skill slot, built while it isn't cooling (ADR 0054: Kinetic Momentum).</summary>
+    public ImmutableArray<SimSkillStacks> SkillStacks { get; init; } = [];
+    /// <summary>Talents' counts built while the player has bonus armor (ADR 0059: Intimidate).</summary>
+    public ImmutableArray<SimBonusArmorStacks> BonusArmorStacks { get; init; } = [];
+    /// <summary>Talents' counts spent by hits taken, each repairing its hit (ADR 0059: Prima Donna).</summary>
+    public ImmutableArray<SimRepairStacks> RepairStacks { get; init; } = [];
+    /// <summary>Talents' counts of enemies hit, cashed in at a swap away (ADR 0059: Busy Little Bee).</summary>
+    public ImmutableArray<SimSwapStacks> SwapStacks { get; init; } = [];
+
+    /// <summary>Talents' keys for an enemy that isn't targeting the player, set from a Decoy's draw (ADR 0053: Behind You, In Plain Sight).</summary>
+    public ImmutableArray<SimDecoyDraw> DecoyDraws { get; init; } = [];
+    /// <summary>Talents' keys on while no skill is deployed or on cooldown (ADR 0056: Streamline).</summary>
+    public ImmutableArray<SimSkillsIdle> SkillsIdle { get; init; } = [];
+    /// <summary>Talents' counts for each of two skill slots on a fixed clock (ADR 0056: Alternating Current).</summary>
+    public ImmutableArray<SimSkillClock> SkillClocks { get; init; } = [];
+    /// <summary>Talents' keys on after time in cover (ADR 0057: Overwatch).</summary>
+    public ImmutableArray<SimCoverTimer> CoverTimers { get; init; } = [];
+    /// <summary>Talents' skill agents: a key while one runs and a cut to running cooldowns (ADR 0056: Overclock).</summary>
+    public ImmutableArray<SimSkillAgents> SkillAgents { get; init; } = [];
     public ImmutableArray<SimNextHitBonus> NextHitBonuses { get; init; } = [];
+    /// <summary>Talents' kills alternating between two ranges (ADR 0039: Virtuoso's Symphony).</summary>
+    public ImmutableArray<SimAlternation> Alternations { get; init; } = [];
     /// <summary>Talents' debuffs passing on at a death (ADR 0013).</summary>
     public ImmutableArray<SimPassOnDefinition> PassOns { get; init; } = [];
     public ImmutableArray<SimDistanceDefault> DistanceDefaults { get; init; } = [];
@@ -1194,8 +1800,8 @@ public sealed record SimulationRules
     /// </summary>
     public IEnumerable<string> RuleTalents => Triggers.Select(rule => rule.Talent).Concat(TalentDamage.Select(rule => rule.Talent))
         .Concat(Blasts.Select(rule => rule.Talent)).Concat(Spreads.Select(rule => rule.Talent)).Concat(PassOns.Select(rule => rule.Talent))
-        .Concat(Redirects.Select(rule => rule.Talent)).Concat(Traps.Select(rule => rule.Talent)).Concat(HeadshotCycles.Select(rule => rule.Talent)).Concat(NextHitBonuses.Select(rule => rule.Talent))
-        .Concat(ArmorKit?.Abilities.Select(ability => ability.Talent) ?? []);
+        .Concat(Redirects.Select(rule => rule.Talent)).Concat(Traps.Select(rule => rule.Talent)).Concat(HeadshotCycles.Select(rule => rule.Talent)).Concat(Pools.Select(rule => rule.Talent)).Concat(CoverStacks.Select(rule => rule.Talent)).Concat(ArmorPasses.Select(rule => rule.Talent)).Concat(TargetCounts.Select(rule => rule.Talent)).Concat(SkillStacks.Select(rule => rule.Talent)).Concat(BonusArmorStacks.Select(rule => rule.Talent)).Concat(RepairStacks.Select(rule => rule.Talent)).Concat(SwapStacks.Select(rule => rule.Talent)).Concat(DecoyDraws.Select(rule => rule.Talent)).Concat(SkillsIdle.Select(rule => rule.Talent)).Concat(SkillClocks.Select(rule => rule.Talent)).Concat(CoverTimers.Select(rule => rule.Talent)).Concat(SkillAgents.Select(rule => rule.Talent)).Concat(NextHitBonuses.Select(rule => rule.Talent)).Concat(Alternations.Select(rule => rule.Talent))
+        .Concat(Shares.Select(rule => rule.Talent)).Concat(ArmorKit?.Abilities.Select(ability => ability.Talent) ?? []);
 }
 
 public sealed record Theme

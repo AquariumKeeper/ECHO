@@ -168,34 +168,43 @@ public sealed partial class WeaponTalentTests
     }
 
     /// <summary>
-    /// G48: Precision Strike adds 20% weapon damage per stack up to 3 stacks and Perfect Precision Strike 35% up to
-    /// 2, only while active, rejecting invalid stack counts.
+    /// G48: Precision Strike adds 20% weapon and skill damage per stack up to 3 stacks and Perfect Precision Strike 35% up to
+    /// 2, each on its own keys (R221), only while active with the target within 20 m, rejecting invalid stack counts.
     /// </summary>
     [Fact]
     public void G48PrecisionStrikeStacksAndPerfectCap()
     {
-        foreach (var (name, perStack, cap) in new[] { ("Precision Strike", .20, 3), ("Perfect Precision Strike", .35, 2) })
+        const string Within = "precision_strike_target_within_20m";
+        foreach (var (name, prefix, perStack, cap) in new[] { ("Precision Strike", "", .20, 3), ("Perfect Precision Strike", "perfect_", .35, 2) })
         {
             var talentId = TalentId(name);
+            var (activeKey, stacksKey) = ($"{prefix}precision_strike_active", $"{prefix}precision_strike_stacks");
             foreach (var slot in LegalSlots(talentId))
             {
                 var b = WeaponBuild(talentId, slot);
                 var baseline = Resolve(b, On(slot));
-                foreach (var stacks in new[] { 0, 1, 2, 3 })
+                for (var stacks = 0; stacks <= cap; stacks++)
                 {
                     var what = $"{name} on {slot} with {stacks} stacks";
-                    var bonus = perStack * Math.Min(stacks, cap);
-                    var active = Resolve(b, On(slot, ("precision_strike_active", "true"), ("precision_strike_stacks", Count(stacks))));
+                    var bonus = perStack * stacks;
+                    var active = Resolve(b, On(slot, (activeKey, "true"), (stacksKey, Count(stacks)), (Within, "true")));
                     Near(Delta(active, baseline, "weapon_damage_multiplier"), bonus, 1e-12, what);
+                    Near(Delta(active, baseline, "skill_damage_multiplier"), bonus, 1e-12, $"{what}: skill damage");
                     HasContribution(active, "weapon_damage_multiplier", talentId, bonus, what);
                     Near(active.Calculation.Stats.Of("equipped_weapon_damage"), baseline.Calculation.Stats.Of("equipped_weapon_damage") * (1 + bonus), 1e-8, $"{what}: weapon damage preview");
                 }
-                ExpectInactiveFlag(b, slot, "precision_strike_active", "weapon_damage_multiplier", baseline, $"{name} on {slot}", ("precision_strike_stacks", "3"));
-                foreach (var invalid in new[] { "-1", "1.5", "4", "NaN" })
+                var full = Count(cap);
+                ExpectInactiveFlag(b, slot, activeKey, "weapon_damage_multiplier", baseline, $"{name} on {slot}", (stacksKey, full), (Within, "true"));
+                // The reach: beyond 20 m, or unset, the bonus doesn't apply.
+                ExpectInactiveFlag(b, slot, Within, "weapon_damage_multiplier", baseline, $"{name} on {slot}, reach", (stacksKey, full), (activeKey, "true"));
+                // The other talent's keys do nothing for this one.
+                var (otherActive, otherStacks) = prefix.Length > 0 ? ("precision_strike_active", "precision_strike_stacks") : ("perfect_precision_strike_active", "perfect_precision_strike_stacks");
+                Near(Delta(Resolve(b, On(slot, (otherActive, "true"), (otherStacks, "2"), (Within, "true"))), baseline, "weapon_damage_multiplier"), 0, 1e-12, $"{name} on {slot}, the other's keys");
+                foreach (var invalid in new[] { "-1", "1.5", Count(cap + 1), "NaN" })
                 {
                     var what = $"{name} on {slot} with stacks {invalid}";
-                    var result = Resolve(b, On(slot, ("precision_strike_active", "true"), ("precision_strike_stacks", invalid)));
-                    ExpectInvalidContext(result, "precision_strike_stacks", what);
+                    var result = Resolve(b, On(slot, (activeKey, "true"), (stacksKey, invalid), (Within, "true")));
+                    ExpectInvalidContext(result, stacksKey, what);
                     Near(Delta(result, baseline, "weapon_damage_multiplier"), 0, 1e-12, what);
                 }
             }
@@ -246,7 +255,7 @@ public sealed partial class WeaponTalentTests
         }
     }
 
-    /// <summary>G48: Prima Donna's "You can look...but you can't touch" adds 11% weapon damage per stack (Y8S3.2), up to 10.</summary>
+    /// <summary>G48: Prima Donna's "You can look...but you can't touch" adds 22% weapon damage per stack (build 6644249; 11% before), up to 5.</summary>
     [Fact]
     public void G48PrimaDonnaStacks()
     {
@@ -257,16 +266,16 @@ public sealed partial class WeaponTalentTests
         {
             var b = WeaponBuild(talentId, slot);
             var baseline = Resolve(b, On(slot));
-            foreach (var stacks in new[] { 0, 1, 5, 10 })
+            foreach (var stacks in new[] { 0, 1, 3, 5 })
             {
                 var what = $"Prima Donna on {slot} with {stacks} stacks";
-                var bonus = .11 * stacks; // Y8S3.2: 11% per stack
+                var bonus = .22 * stacks; // build 6644249: 22% per stack (was 11%)
                 var active = Resolve(b, On(slot, ("prima_donna_stacks", Count(stacks))));
                 Near(Delta(active, baseline, "weapon_damage_multiplier"), bonus, 1e-12, what);
                 HasContribution(active, "weapon_damage_multiplier", talentId, bonus, what);
                 Near(active.Calculation.Stats.Of("equipped_weapon_damage"), baseline.Calculation.Stats.Of("equipped_weapon_damage") * (1 + bonus), 1e-8, $"{what}: weapon damage preview");
             }
-            foreach (var invalid in new[] { "-1", "1.5", "11", "NaN" })
+            foreach (var invalid in new[] { "-1", "1.5", "6", "NaN" })
             {
                 var what = $"Prima Donna on {slot} with stacks {invalid}";
                 var result = Resolve(b, On(slot, ("prima_donna_stacks", invalid)));
@@ -289,7 +298,7 @@ public sealed partial class WeaponTalentTests
         }
     }
 
-    /// <summary>G48: Unnerve adds 15% weapon damage per retained mark, up to 5.</summary>
+    /// <summary>G48: Unnerve adds 25% weapon damage per retained mark (build 6644249; 15% before), up to 5.</summary>
     [Fact]
     public void G48UnnerveRetainedMarks()
     {
@@ -303,7 +312,7 @@ public sealed partial class WeaponTalentTests
             foreach (var marks in new[] { 0, 1, 3, 5 })
             {
                 var what = $"Unnerve on {slot} with {marks} marks";
-                var bonus = .15 * marks;
+                var bonus = .25 * marks;
                 var active = Resolve(b, On(slot, ("unnerve_marks", Count(marks))));
                 Near(Delta(active, baseline, "weapon_damage_multiplier"), bonus, 1e-12, what);
                 HasContribution(active, "weapon_damage_multiplier", talentId, bonus, what);
@@ -325,14 +334,15 @@ public sealed partial class WeaponTalentTests
     {
         (string Name, string Stat, (string Key, string Value)[] Context, double Bonus)[] cases =
         [
-            ("Precision Strike", "weapon_damage_multiplier", [("precision_strike_active", "true"), ("precision_strike_stacks", "3")], .60),
-            ("Perfect Precision Strike", "weapon_damage_multiplier", [("precision_strike_active", "true"), ("precision_strike_stacks", "3")], .70),
+            ("Precision Strike", "weapon_damage_multiplier", [("precision_strike_active", "true"), ("precision_strike_stacks", "3"), ("precision_strike_target_within_20m", "true")], .60),
+            ("Perfect Precision Strike", "weapon_damage_multiplier",
+                [("perfect_precision_strike_active", "true"), ("perfect_precision_strike_stacks", "2"), ("precision_strike_target_within_20m", "true")], .70),
             ("Swift", "weapon_damage", [("swift_active", "true")], .20),
             ("Foam at the Mouth", "weapon_damage_multiplier", [("target_ensnared", "true")], .25),
             ("High Priority Target", "weapon_damage_multiplier", [("high_priority_target_active", "true")], 1.25),
-            ("You can look...but you can't touch", "weapon_damage_multiplier", [("prima_donna_stacks", "10")], 1.1),
+            ("You can look...but you can't touch", "weapon_damage_multiplier", [("prima_donna_stacks", "5")], 1.1),
             ("Agonizing Bite", "weapon_damage_multiplier", [("agonizing_bite_marked_shot", "true")], .20),
-            ("Unnerve", "weapon_damage_multiplier", [("unnerve_marks", "5")], .75),
+            ("Unnerve", "weapon_damage_multiplier", [("unnerve_marks", "5")], 1.25),
         ];
         foreach (var (name, stat, context, bonus) in cases)
         {
@@ -355,10 +365,11 @@ public sealed partial class WeaponTalentTests
     {
         var talentId = TalentId("Precision Strike");
         var b = WeaponBuild(talentId, "primary_weapon");
-        var active = Resolve(b, On("primary_weapon", ("precision_strike_active", "true"), ("precision_strike_stacks", "3")));
+        var active = Resolve(b, On("primary_weapon", ("precision_strike_active", "true"), ("precision_strike_stacks", "3"), ("precision_strike_target_within_20m", "true")));
         var decoded = ShareCode.Decode(ShareCode.Encode(b));
         var serialized = System.Text.Encoding.UTF8.GetString(BuildDocument.Encode(decoded));
-        foreach (var key in new[] { "precision_strike_active", "precision_strike_stacks", "swift_active", "target_ensnared", "high_priority_target_active", "prima_donna_stacks", "agonizing_bite_marked_shot", "unnerve_marks" })
+        foreach (var key in new[] { "precision_strike_active", "precision_strike_stacks", "precision_strike_target_within_20m", "perfect_precision_strike_active",
+            "perfect_precision_strike_stacks", "swift_active", "target_ensnared", "high_priority_target_active", "prima_donna_stacks", "agonizing_bite_marked_shot", "unnerve_marks" })
         {
             Assert.False(serialized.Contains(key, StringComparison.Ordinal), $"context assumption {key} leaked into decoded build: {serialized}");
         }

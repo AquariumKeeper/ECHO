@@ -20,6 +20,11 @@ public sealed class IncomingDamageState
 
     /// <summary>Bonus armor at <paramref name="time"/>: the state's left, and the grants not yet lapsed by then (ADR 0021's reading).</summary>
     public double BonusArmorAt(double time) => stateBonusLeft + lasting + timed.Where(grant => grant.Until > time).Sum(grant => grant.Amount);
+    /// <summary>
+    /// A fall takes its difference from what's left of the state's bonus armor (ADR 0038: Heartstopper's lost stacks take their shares), so
+    /// while what's left covers it, stacks lost and gained back leave it as it was. Every fall in such a fight does so.
+    /// </summary>
+    public bool FallsTakeShares { get; init; }
     public double MaxArmor => maxArmor;
     public double MaxHealth => maxHealth;
     public double Armor { get; private set; }
@@ -28,6 +33,11 @@ public sealed class IncomingDamageState
     public bool ArmorFull => Armor >= maxArmor;
     public double ArmorFraction => maxArmor == 0 ? 1 : Armor / maxArmor;
     public double? FirstArmorBreak { get; private set; }
+    /// <summary>
+    /// When armor last became full, or null while it isn't (ADR 0050: Ground Control's passes read it). Regeneration that fills armor
+    /// between two updates fills it at the moment it got there, not at the update.
+    /// </summary>
+    public double? FullSince { get; private set; }
     public double? DownAt { get; private set; }
     private double clock;
     // The state's bonus armor left, and the amount the state gives (ADR 0020).
@@ -51,6 +61,7 @@ public sealed class IncomingDamageState
         Health = health;
         maxArmor = armor;
         maxHealth = health;
+        FullSince = 0;
     }
 
     /// <summary>Spend a mitigated hit through bonus armor, armor, then health; discard overkill.</summary>
@@ -90,6 +101,8 @@ public sealed class IncomingDamageState
         Armor -= armorDamage;
         Armor += repaired;
         Health -= healthDamage;
+        // An armor break repaired to full in the same hit fills it again now.
+        FullSince = Armor < maxArmor ? null : armorDamage > 0 ? time : FullSince ?? time;
         if (armorBroken) { FirstArmorBreak ??= time; }
         if (downed) { DownAt = time; }
         clock = time;
@@ -114,13 +127,14 @@ public sealed class IncomingDamageState
 
     /// <summary>
     /// Follow a new fight state's bonus armor (ADR 0020). A rise adds the difference to what's left, so damage already taken stays
-    /// taken; a fall keeps no more than the new amount, and none at 0. A downed player gains none. Returns the amount gained.
+    /// taken; a fall keeps no more than the new amount, and none at 0, or with <see cref="FallsTakeShares"/> takes the difference from
+    /// what's left. A downed player gains none. Returns the amount gained.
     /// </summary>
     public double FollowStateBonusArmor(double amount)
     {
         if (!double.IsFinite(amount) || amount < 0) { throw new ArgumentOutOfRangeException(nameof(amount)); }
         var gained = amount > stateBonus && !Downed ? amount - stateBonus : 0;
-        stateBonusLeft = amount >= stateBonus ? stateBonusLeft + gained : Math.Min(stateBonusLeft, amount);
+        stateBonusLeft = amount >= stateBonus ? stateBonusLeft + gained : Math.Min(amount, FallsTakeShares ? Math.Max(0, stateBonusLeft - (stateBonus - amount)) : stateBonusLeft);
         stateBonus = amount;
         return gained;
     }
@@ -144,9 +158,13 @@ public sealed class IncomingDamageState
         if (!double.IsFinite(armorPerSecond) || armorPerSecond < 0) { throw new ArgumentOutOfRangeException(nameof(armorPerSecond)); }
         var elapsed = time - clock;
         var missing = maxArmor - Armor;
+        var fills = armorPerSecond > 0 && elapsed > 0 && missing > 0 && elapsed >= missing / armorPerSecond;
+        var filledAt = clock + (fills ? missing / armorPerSecond : 0);
         var amount = armorPerSecond == 0 || elapsed == 0 ? 0 :
             elapsed >= missing / armorPerSecond ? missing : armorPerSecond * elapsed;
-        return Repair(amount, 0, time);
+        var repaired = Repair(amount, 0, time);
+        if (fills && !Downed) { FullSince = Math.Min(time, filledAt); }
+        return repaired;
     }
 
     /// <summary>Repair a fraction of currently missing armor, including repeated per-pellet recovery.</summary>
@@ -180,6 +198,7 @@ public sealed class IncomingDamageState
         (lasting, stateBonusLeft) = (0, 0);
         Health = maxHealth;
         Armor = maxArmor * Math.Min(1, armorShare);
+        FullSince = Armor < maxArmor ? null : time;
         clock = time;
         return new(Armor, Health);
     }
@@ -193,7 +212,9 @@ public sealed class IncomingDamageState
         timed.RemoveAll(grant => grant.Until <= time);
         var armor = Downed ? 0 : Math.Min(armorAmount, maxArmor - Armor);
         var health = Downed ? 0 : Math.Min(healthAmount, maxHealth - Health);
-        Armor += armor;
+        // A repair that fills armor fills it exactly, so rounding can't leave it a hair short of full (ADR 0050 reads full armor).
+        Armor = !Downed && armorAmount >= maxArmor - Armor ? maxArmor : Armor + armor;
+        if (Armor >= maxArmor && !Downed) { FullSince ??= time; }
         Health += health;
         clock = time;
         return new(armor, health);

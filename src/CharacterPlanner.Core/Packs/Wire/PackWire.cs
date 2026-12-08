@@ -397,8 +397,23 @@ internal sealed record SimulationWire
     [JsonPropertyName("blasts")] public List<BlastWire>? Blasts { get; init; }
     [JsonPropertyName("spreads")] public List<SpreadWire>? Spreads { get; init; }
     [JsonPropertyName("redirects")] public List<RedirectWire>? Redirects { get; init; }
+    [JsonPropertyName("shares")] public List<ShareWire>? Shares { get; init; }
     [JsonPropertyName("traps")] public List<TrapWire>? Traps { get; init; }
+    [JsonPropertyName("alternations")] public List<AlternationWire>? Alternations { get; init; }
     [JsonPropertyName("headshotCycles")] public List<HeadshotCycleWire>? HeadshotCycles { get; init; }
+    [JsonPropertyName("pools")] public List<PoolWire>? Pools { get; init; }
+    [JsonPropertyName("coverStacks")] public List<CoverStacksWire>? CoverStacks { get; init; }
+    [JsonPropertyName("armorPasses")] public List<ArmorPassWire>? ArmorPasses { get; init; }
+    [JsonPropertyName("targetCounts")] public List<TargetCountWire>? TargetCounts { get; init; }
+    [JsonPropertyName("skillStacks")] public List<SkillStacksWire>? SkillStacks { get; init; }
+    [JsonPropertyName("bonusArmorStacks")] public List<BonusArmorStacksWire>? BonusArmorStacks { get; init; }
+    [JsonPropertyName("repairStacks")] public List<RepairStacksWire>? RepairStacks { get; init; }
+    [JsonPropertyName("swapStacks")] public List<SwapStacksWire>? SwapStacks { get; init; }
+    [JsonPropertyName("decoyDraws")] public List<DecoyDrawWire>? DecoyDraws { get; init; }
+    [JsonPropertyName("skillsIdle")] public List<SkillsIdleWire>? SkillsIdle { get; init; }
+    [JsonPropertyName("skillClocks")] public List<SkillClockWire>? SkillClocks { get; init; }
+    [JsonPropertyName("coverTimers")] public List<CoverTimerWire>? CoverTimers { get; init; }
+    [JsonPropertyName("skillAgents")] public List<SkillAgentsWire>? SkillAgents { get; init; }
     [JsonPropertyName("nextHitBonuses")] public List<NextHitBonusWire>? NextHitBonuses { get; init; }
     [JsonPropertyName("passOns")] public List<PassOnWire>? PassOns { get; init; }
     [JsonPropertyName("distanceDefaults")] public List<DistanceDefaultWire>? DistanceDefaults { get; init; }
@@ -437,6 +452,14 @@ internal sealed record ArmorKitWire
     [JsonPropertyName("instant")] public InstantKitWire? Instant { get; init; }
 }
 
+internal sealed record AlternationWire
+{
+    [JsonPropertyName("talent")] public required string Talent { get; init; }
+    [JsonPropertyName("range")] public required double Range { get; init; }
+    [JsonPropertyName("threshold")] public required string Threshold { get; init; }
+    [JsonPropertyName("lockout")] public required double Lockout { get; init; }
+}
+
 internal sealed record HeadshotCycleWire
 {
     [JsonPropertyName("talent")] public required string Talent { get; init; }
@@ -446,6 +469,133 @@ internal sealed record HeadshotCycleWire
     [JsonPropertyName("bonusArmorCap")] public required string BonusArmorCap { get; init; }
     [JsonPropertyName("allowance")] public required string Allowance { get; init; }
     [JsonPropertyName("killFrom")] public required int KillFrom { get; init; }
+}
+
+internal sealed record PoolWire
+{
+    [JsonPropertyName("talent")] public required string Talent { get; init; }
+    [JsonPropertyName("key")] public required string Key { get; init; }
+    [JsonPropertyName("weaponTags")] public required List<string> WeaponTags { get; init; }
+    [JsonPropertyName("count")] public required int Count { get; init; }
+    [JsonPropertyName("skipAfterGrant")] public bool? SkipAfterGrant { get; init; }
+    [JsonPropertyName("rolls")] public required List<PoolRollWire> Rolls { get; init; }
+    [JsonPropertyName("max")] public required int Max { get; init; }
+    [JsonPropertyName("duration")] public required double Duration { get; init; }
+}
+
+internal sealed record ArmorPassWire
+{
+    [JsonPropertyName("talent")] public required string Talent { get; init; }
+    [JsonPropertyName("key")] public required string Key { get; init; }
+    [JsonPropertyName("every")] public required double Every { get; init; }
+}
+
+internal sealed record SkillStacksWire
+{
+    [JsonPropertyName("talent")] public required string Talent { get; init; }
+    [JsonPropertyName("key")] public required string Key { get; init; }
+    [JsonPropertyName("slot")] public required string Slot { get; init; }
+    [JsonPropertyName("every")] public required double Every { get; init; }
+    [JsonPropertyName("max")] public required int Max { get; init; }
+}
+
+internal sealed record BonusArmorStacksWire
+{
+    [JsonPropertyName("talent")] public required string Talent { get; init; }
+    [JsonPropertyName("key")] public required string Key { get; init; }
+    [JsonPropertyName("every")] public required double Every { get; init; }
+    [JsonPropertyName("max")] public required int Max { get; init; }
+}
+
+internal sealed record RepairStacksWire
+{
+    [JsonPropertyName("talent")] public required string Talent { get; init; }
+    [JsonPropertyName("key")] public required string Key { get; init; }
+    [JsonPropertyName("start")] public required int Start { get; init; }
+    [JsonPropertyName("every")] public required double Every { get; init; }
+    [JsonPropertyName("max")] public required int Max { get; init; }
+}
+
+internal sealed record SwapStacksWire
+{
+    [JsonPropertyName("talent")] public required string Talent { get; init; }
+    [JsonPropertyName("key")] public required string Key { get; init; }
+    [JsonPropertyName("max")] public required int Max { get; init; }
+    [JsonPropertyName("duration")] public required double Duration { get; init; }
+}
+
+internal sealed record DecoyDrawWire
+{
+    [JsonPropertyName("talent")] public required string Talent { get; init; }
+    [JsonPropertyName("key")] public required string Key { get; init; }
+}
+
+internal sealed record CoverTimerWire
+{
+    [JsonPropertyName("talent")] public required string Talent { get; init; }
+    [JsonPropertyName("key")] public required string Key { get; init; }
+    [JsonPropertyName("after")] public required double After { get; init; }
+    [JsonPropertyName("linger")] public required double Linger { get; init; }
+}
+
+internal sealed record SkillClockWire
+{
+    [JsonPropertyName("talent")] public required string Talent { get; init; }
+    [JsonPropertyName("key")] public required string Key { get; init; }
+    [JsonPropertyName("every")] public required double Every { get; init; }
+    [JsonPropertyName("max")] public required int Max { get; init; }
+    [JsonPropertyName("hold")] public required double Hold { get; init; }
+    [JsonPropertyName("slots")] public required List<string> Slots { get; init; }
+}
+
+internal sealed record SkillAgentsWire
+{
+    [JsonPropertyName("talent")] public required string Talent { get; init; }
+    [JsonPropertyName("key")] public required string Key { get; init; }
+    [JsonPropertyName("linger")] public required double Linger { get; init; }
+    [JsonPropertyName("cut")] public required double Cut { get; init; }
+    [JsonPropertyName("agents")] public required List<SkillAgentWire> Agents { get; init; }
+}
+
+internal sealed record SkillAgentWire
+{
+    [JsonPropertyName("skill")] public required string Skill { get; init; }
+    [JsonPropertyName("seconds")] public double? Seconds { get; init; }
+}
+
+internal sealed record SkillsIdleWire
+{
+    [JsonPropertyName("talent")] public required string Talent { get; init; }
+    [JsonPropertyName("key")] public required string Key { get; init; }
+}
+
+internal sealed record TargetCountWire
+{
+    [JsonPropertyName("talent")] public required string Talent { get; init; }
+    [JsonPropertyName("key")] public required string Key { get; init; }
+    [JsonPropertyName("decoyKey")] public string? DecoyKey { get; init; }
+    [JsonPropertyName("every")] public required double Every { get; init; }
+    [JsonPropertyName("max")] public required int Max { get; init; }
+    [JsonPropertyName("radius")] public required double Radius { get; init; }
+}
+
+internal sealed record CoverStacksWire
+{
+    [JsonPropertyName("talent")] public required string Talent { get; init; }
+    [JsonPropertyName("key")] public required string Key { get; init; }
+    [JsonPropertyName("gainIn")] public required string GainIn { get; init; }
+    [JsonPropertyName("gain")] public required string Gain { get; init; }
+    [JsonPropertyName("max")] public required string Max { get; init; }
+    [JsonPropertyName("loss")] public string? Loss { get; init; }
+    [JsonPropertyName("spend")] public string? Spend { get; init; }
+    [JsonPropertyName("repairPerStack")] public string? RepairPerStack { get; init; }
+    [JsonPropertyName("openKey")] public string? OpenKey { get; init; }
+}
+
+internal sealed record PoolRollWire
+{
+    [JsonPropertyName("weight")] public required double Weight { get; init; }
+    [JsonPropertyName("shots")] public required string Shots { get; init; }
 }
 
 internal sealed record NextHitBonusWire
@@ -530,6 +680,14 @@ internal sealed record TrapWire
     [JsonPropertyName("cut")] public double? Cut { get; init; }
 }
 
+internal sealed record ShareWire
+{
+    [JsonPropertyName("talent")] public required string Talent { get; init; }
+    [JsonPropertyName("on")] public required string On { get; init; }
+    [JsonPropertyName("key")] public required string Key { get; init; }
+    [JsonPropertyName("share")] public required string Share { get; init; }
+}
+
 internal sealed record RedirectWire
 {
     [JsonPropertyName("talent")] public required string Talent { get; init; }
@@ -543,6 +701,9 @@ internal sealed record SpreadWire
     [JsonPropertyName("within")] public required double Within { get; init; }
     [JsonPropertyName("every")] public double? Every { get; init; }
     [JsonPropertyName("skillStatuses")] public bool? SkillStatuses { get; init; }
+    [JsonPropertyName("fromSkill")] public string? FromSkill { get; init; }
+    [JsonPropertyName("withinStat")] public string? WithinStat { get; init; }
+    [JsonPropertyName("repeat")] public double? Repeat { get; init; }
 }
 
 internal sealed record BlastWire
@@ -551,9 +712,17 @@ internal sealed record BlastWire
     [JsonPropertyName("on")] public required string On { get; init; }
     [JsonPropertyName("amount")] public string? Amount { get; init; }
     [JsonPropertyName("mark")] public string? Mark { get; init; }
-    [JsonPropertyName("within")] public required double Within { get; init; }
+    [JsonPropertyName("within")] public double? Within { get; init; }
+    [JsonPropertyName("withinStat")] public string? WithinStat { get; init; }
     [JsonPropertyName("status")] public string? Status { get; init; }
     [JsonPropertyName("statusDuration")] public double? StatusDuration { get; init; }
+    [JsonPropertyName("fixedDuration")] public bool? FixedDuration { get; init; }
+    [JsonPropertyName("targetWithin")] public double? TargetWithin { get; init; }
+    [JsonPropertyName("weaponOnly")] public bool? WeaponOnly { get; init; }
+    [JsonPropertyName("whileKeys")] public List<string>? WhileKeys { get; init; }
+    [JsonPropertyName("amountFromVictim")] public bool? AmountFromVictim { get; init; }
+    [JsonPropertyName("victimArmorShare")] public string? VictimArmorShare { get; init; }
+    [JsonPropertyName("receiverFactor")] public string? ReceiverFactor { get; init; }
 }
 
 internal sealed record TalentDamageWire
@@ -573,6 +742,8 @@ internal sealed record StatusDamageWire
     [JsonPropertyName("period")] public required double Period { get; init; }
     [JsonPropertyName("tickOnApply")] public bool? TickOnApply { get; init; }
     [JsonPropertyName("armorBonus")] public string? ArmorBonus { get; init; }
+    [JsonPropertyName("durationBonus")] public string? DurationBonus { get; init; }
+    [JsonPropertyName("takenFactor")] public TakenFactorWire? TakenFactor { get; init; }
 }
 
 internal sealed record TriggerWire
@@ -586,6 +757,8 @@ internal sealed record TriggerWire
     [JsonPropertyName("refresh")] public bool? Refresh { get; init; }
     [JsonPropertyName("fromFirstGain")] public bool? FromFirstGain { get; init; }
     [JsonPropertyName("refillOnSwap")] public bool? RefillOnSwap { get; init; }
+    [JsonPropertyName("spendsStacks")] public string? SpendsStacks { get; init; }
+    [JsonPropertyName("refillAtEnd")] public bool? RefillAtEnd { get; init; }
     [JsonPropertyName("every")] public double? Every { get; init; }
     [JsonPropertyName("everyGroup")] public string? EveryGroup { get; init; }
     [JsonPropertyName("chance")] public double? Chance { get; init; }
@@ -597,6 +770,7 @@ internal sealed record TriggerWire
     [JsonPropertyName("phases")] public List<PhaseWire>? Phases { get; init; }
     [JsonPropertyName("percent")] public bool? Percent { get; init; }
     [JsonPropertyName("within")] public double? Within { get; init; }
+    [JsonPropertyName("beyond")] public double? Beyond { get; init; }
     [JsonPropertyName("count")] public long? Count { get; init; }
     [JsonPropertyName("refill")] public RefillWire? Refill { get; init; }
     [JsonPropertyName("gain")] public long? Gain { get; init; }
@@ -606,6 +780,16 @@ internal sealed record TriggerWire
     [JsonPropertyName("purge")] public bool? Purge { get; init; }
     [JsonPropertyName("status")] public string? Status { get; init; }
     [JsonPropertyName("applyOnHit")] public bool? ApplyOnHit { get; init; }
+    [JsonPropertyName("onStatuses")] public List<string>? OnStatuses { get; init; }
+    [JsonPropertyName("chanceStat")] public string? ChanceStat { get; init; }
+    [JsonPropertyName("applyNow")] public bool? ApplyNow { get; init; }
+    [JsonPropertyName("blockFor")] public double? BlockFor { get; init; }
+    [JsonPropertyName("whileNewlyOn")] public string? WhileNewlyOn { get; init; }
+    [JsonPropertyName("whileAnyNewlyOn")] public List<string>? WhileAnyNewlyOn { get; init; }
+    [JsonPropertyName("fromSkill")] public string? FromSkill { get; init; }
+    [JsonPropertyName("durationFromStatus")] public bool? DurationFromStatus { get; init; }
+    [JsonPropertyName("durationBonusStat")] public string? DurationBonusStat { get; init; }
+    [JsonPropertyName("blockedBy")] public string? BlockedBy { get; init; }
     [JsonPropertyName("gainWhileHolstered")] public double? GainWhileHolstered { get; init; }
     [JsonPropertyName("whileStatus")] public string? WhileStatus { get; init; }
     [JsonPropertyName("primeHolstered")] public double? PrimeHolstered { get; init; }
@@ -636,15 +820,44 @@ internal sealed record TriggerWire
     [JsonPropertyName("grantDuration")] public double? GrantDuration { get; init; }
     [JsonPropertyName("grantInstances")] public string? GrantInstances { get; init; }
     [JsonPropertyName("grantHoldDelay")] public double? GrantHoldDelay { get; init; }
+    [JsonPropertyName("grantSkill")] public string? GrantSkill { get; init; }
     [JsonPropertyName("grantAmountStat")] public string? GrantAmountStat { get; init; }
     [JsonPropertyName("activeAfter")] public double? ActiveAfter { get; init; }
     [JsonPropertyName("countWindow")] public double? CountWindow { get; init; }
     [JsonPropertyName("maxMagazine")] public double? MaxMagazine { get; init; }
+    [JsonPropertyName("maxWith")] public StackMaxWire? MaxWith { get; init; }
+    [JsonPropertyName("loss")] public List<StackLossWire>? Loss { get; init; }
+    [JsonPropertyName("lossEvery")] public double? LossEvery { get; init; }
+    [JsonPropertyName("firingEvery")] public double? FiringEvery { get; init; }
+    [JsonPropertyName("maxMagazines")] public long? MaxMagazines { get; init; }
     [JsonPropertyName("whileKey")] public string? WhileKey { get; init; }
     [JsonPropertyName("whileFull")] public bool? WhileFull { get; init; }
+    [JsonPropertyName("whileValue")] public string? WhileValue { get; init; }
+    [JsonPropertyName("scaleStat")] public string? ScaleStat { get; init; }
+    [JsonPropertyName("noRenew")] public bool? NoRenew { get; init; }
+    [JsonPropertyName("limitStat")] public string? LimitStat { get; init; }
+    [JsonPropertyName("limitBlocks")] public bool? LimitBlocks { get; init; }
+    [JsonPropertyName("lossFromRise")] public bool? LossFromRise { get; init; }
     [JsonPropertyName("whileArmorBelow")] public double? WhileArmorBelow { get; init; }
     [JsonPropertyName("whileStatAtLeast")] public StatGateWire? WhileStatAtLeast { get; init; }
+    [JsonPropertyName("whileStatBelow")] public StatGateWire? WhileStatBelow { get; init; }
     [JsonPropertyName("durationStat")] public string? DurationStat { get; init; }
+    [JsonPropertyName("everyStat")] public string? EveryStat { get; init; }
+    [JsonPropertyName("whileOtherSkillCooling")] public bool? WhileOtherSkillCooling { get; init; }
+    [JsonPropertyName("gainPerSkill")] public List<string>? GainPerSkill { get; init; }
+    [JsonPropertyName("forSkillUsed")] public bool? ForSkillUsed { get; init; }
+}
+
+internal sealed record StackMaxWire
+{
+    [JsonPropertyName("talent")] public required string Talent { get; init; }
+    [JsonPropertyName("max")] public required long Max { get; init; }
+}
+
+internal sealed record StackLossWire
+{
+    [JsonPropertyName("above")] public required long Above { get; init; }
+    [JsonPropertyName("amount")] public required long Amount { get; init; }
 }
 
 internal sealed record PhaseWire
@@ -859,4 +1072,10 @@ internal sealed record LegacyOrderWire
     [JsonPropertyName("stats")] public List<string>? Stats { get; init; }
     [JsonPropertyName("scenarios")] public List<string>? Scenarios { get; init; }
     [JsonPropertyName("passiveSkills")] public List<string>? PassiveSkills { get; init; }
+}
+
+internal sealed record TakenFactorWire
+{
+    [JsonPropertyName("key")] public required string Key { get; init; }
+    [JsonPropertyName("stat")] public required string Stat { get; init; }
 }

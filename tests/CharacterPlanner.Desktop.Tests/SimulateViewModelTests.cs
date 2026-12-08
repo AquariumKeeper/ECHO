@@ -90,6 +90,46 @@ public sealed class SimulateViewModelTests
             peekSeconds: peek, coverSeconds: cover, peekHitPercent: hit));
 
     [Fact]
+    public void LeavingCoverNeedsACycleAndNoHitChance()
+    {
+        Assert.Equal("Leaving cover to shoot needs a cover cycle: set the peek time (here, the time in the open) and the cover time",
+            SimulateViewModel.Validate("60", "500", "1", "", CultureInfo.InvariantCulture, leaveCover: true));
+        Assert.Null(SimulateViewModel.Validate("60", "500", "1", "", CultureInfo.InvariantCulture, peekSeconds: "2", coverSeconds: "1", incoming: true, leaveCover: true));
+        // A hit chance set anyway is accepted; the engine notes it isn't used.
+        Assert.Null(SimulateViewModel.Validate("60", "500", "1", "", CultureInfo.InvariantCulture, peekSeconds: "2", coverSeconds: "1", peekHitPercent: "25", incoming: true, leaveCover: true));
+    }
+
+    [Fact]
+    public async Task LeavingCoverRunsTheOpenCycle()
+    {
+        // ADR 0049: the peek time is the time in the open, and the fight starts behind cover.
+        var build = BuildSnapshot.Create(Division.Pack).WithEquipment("primary_weapon", "primary_weapon_acr");
+        var state = PlannerState.Of(build) with { Assumptions = PlannerState.Of(build).Assumptions.Add("weapon_slot", "primary_weapon") };
+        var dispatcher = new QueueDispatcher();
+        using var simulate = new SimulateViewModel(new PlannerSession(Division, state, new OperationApplier(Division)), dispatcher);
+        simulate.FightLength = "5";
+        simulate.Fights = "2";
+        simulate.PeekSeconds = "3";
+        simulate.CoverSeconds = "1";
+        simulate.LeaveCover = true;
+        simulate.Incoming = true;
+        Assert.Null(simulate.Problem);
+        // Like any cover cycle, it needs random driven fights.
+        simulate.Incoming = false;
+        simulate.DriveBuffs = false;
+        simulate.AverageFight = true;
+        Assert.Equal("A cover cycle requires random fights", simulate.Problem);
+        simulate.RandomFights = true;
+        simulate.DriveBuffs = true;
+        simulate.Incoming = true;
+        Assert.Null(simulate.Problem);
+        simulate.RunCommand.Execute(null);
+        await simulate.Running;
+        dispatcher.RunPending();
+        Assert.Contains(simulate.Result!.Limitations, note => note.StartsWith("Assumed cover cycle, leaving cover to shoot: 1 s behind cover, then 3 s in the open", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void TheHitChanceIsNeededOnlyWithIncomingFire() =>
         Assert.Equal("A cover cycle under incoming fire needs the hit chance while peeking", SimulateViewModel.Validate("60", "500", "1", "",
             CultureInfo.InvariantCulture, peekSeconds: "2", coverSeconds: "1", incoming: true));

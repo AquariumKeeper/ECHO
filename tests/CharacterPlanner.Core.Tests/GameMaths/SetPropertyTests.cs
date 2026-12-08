@@ -19,8 +19,11 @@ public sealed class SetPropertyTests
 
     private static readonly PropertyCase[] G138Cases =
     [
-        new("umbra_initiative", Values(("umbra_light_stack_limit", 50), ("umbra_light_stack_gain", 10), ("umbra_light_stack_consumption", 10), ("umbra_light_normal_decay", 2), ("umbra_light_sprint_decay", 1), ("umbra_shadow_stack_limit", 50), ("umbra_shadow_stack_gain", 10), ("umbra_shadow_stack_consumption", 10), ("umbra_shadow_repair_per_stack", 0.008)),
-            [new("chest", "from_the_shadows", Values(("umbra_light_stack_limit", 100), ("umbra_light_stack_gain", 20), ("umbra_light_stack_consumption", 20))), new("backpack", "into_the_light", Values(("umbra_shadow_stack_limit", 100), ("umbra_shadow_stack_gain", 20)))]),
+        new("umbra_initiative", Values(("umbra_light_stack_limit", 50), ("umbra_light_stack_gain", 10), ("umbra_light_normal_decay", 2), ("umbra_light_sprint_decay", 1), ("umbra_shadow_stack_limit", 50), ("umbra_shadow_stack_gain", 10), ("umbra_shadow_stack_consumption", 10), ("umbra_shadow_repair_per_stack", 0.008)),
+            // R200: From the Shadows' consumption is retired (R199: the source consumes nothing on that branch), and the backpack raises Into the
+            // Light's to 20.
+            [new("chest", "from_the_shadows", Values(("umbra_light_stack_limit", 100), ("umbra_light_stack_gain", 20))),
+                new("backpack", "into_the_light", Values(("umbra_shadow_stack_limit", 100), ("umbra_shadow_stack_gain", 20), ("umbra_shadow_stack_consumption", 20)))]),
         new("measured_assembly", Values(("huddle_overcharge_trigger_time", 4), ("huddle_overcharge_duration", 15), ("huddle_overcharge_cooldown", 40), ("huddle_destruction_base_cooldown", 10)),
             [new("chest", "hivemind", Values(("huddle_overcharge_cooldown", 25))), new("backpack", "smart_cooperation", Values(("huddle_destruction_base_cooldown", 1)))]),
         new("rigger", Values(("rigger_buff_duration", 10)), [new("chest", "best_buds")]),
@@ -29,8 +32,8 @@ public sealed class SetPropertyTests
 
     private static readonly PropertyCase[] G139Cases =
     [
-        new("foundry_bulwark", Values(("makeshift_repairs_share", 0.25), ("makeshift_repairs_duration", 10)),
-            [new("chest", "improved_materials", Values(("makeshift_repairs_duration", 5))), new("backpack", "process_refinery", Values(("makeshift_repairs_share", 0.35)))]),
+        new("foundry_bulwark", Values(("makeshift_repairs_share", 0.35), ("makeshift_repairs_duration", 5)),
+            [new("chest", "improved_materials", Values(("makeshift_repairs_duration", 3))), new("backpack", "process_refinery", Values(("makeshift_repairs_share", 0.5)))]),
         new("eclipse_protocol", Values(("indirect_transmission_radius", 10), ("indirect_transmission_refresh", 0.5)),
             [new("chest", "proliferation", Values(("indirect_transmission_radius", 15), ("indirect_transmission_refresh", 0.75))), new("backpack", "symptom_aggravator")]),
         new("refactor", Values(("return_to_sender_self_share", 0.1), ("return_to_sender_ally_share", 0.2), ("return_to_sender_bonus_armor_cap", 0)),
@@ -53,10 +56,10 @@ public sealed class SetPropertyTests
 
     private static readonly PropertyCase[] G141Cases =
     [
-        new("aegis", Values(("stoic_resistance_per_enemy", 0.04), ("stoic_decoy_target_eligibility", 0)),
-            [new("chest", "deceit", Values(("stoic_decoy_target_eligibility", 1))), new("backpack", "polyethylene_plating", Values(("stoic_resistance_per_enemy", 0.05)))]),
-        new("core_strength", Values(("core_exercise_conversion_share", 0.4), ("core_exercise_skill_tier_basis", 0.15)),
-            [new("chest", "inner_core", Values(("core_exercise_conversion_share", 0.75))), new("backpack", "outer_core", Values())]),
+        new("aegis", Values(("stoic_resistance_per_enemy", 0.05), ("stoic_decoy_target_eligibility", 0)),
+            [new("chest", "deceit", Values(("stoic_decoy_target_eligibility", 1))), new("backpack", "polyethylene_plating", Values(("stoic_resistance_per_enemy", 0.08)))]),
+        new("core_strength", Values(("core_exercise_conversion_share", 0.5), ("core_exercise_skill_tier_basis", 0.15)),
+            [new("chest", "inner_core", Values(("core_exercise_conversion_share", 0.8))), new("backpack", "outer_core", Values())]),
         new("ortiz_exuro", Values(("exuro_turret_rotation", 360), ("exuro_own_fire_immunity", 1), ("exuro_disabled_explosion", 1), ("exuro_chain_ignite_radius", 0), ("exuro_heatstroke_weapon_bonus", 0), ("exuro_heatstroke_range_bonus", 0)),
             [new("chest", "chain_combustion", Values(("exuro_chain_ignite_radius", 10))), new("backpack", "heatstroke", Values(("exuro_heatstroke_weapon_bonus", 0.4), ("exuro_heatstroke_range_bonus", 0.25)))]),
         new("eclipse_protocol", Values(("symptom_aggravator_damage_bonus", 0)), [new("backpack", "symptom_aggravator", Values(("symptom_aggravator_damage_bonus", 0.3)))]),
@@ -110,6 +113,12 @@ public sealed class SetPropertyTests
     [Fact]
     public void G138PropertiesThresholdsHostsAndUpgrades()
     {
+        // R200 retires From the Shadows' consumption: nothing contributes to it, with or without the chest.
+        foreach (var chest in new[] { false, true })
+        {
+            var umbra = SetBuild("gear_set_umbra_initiative", 4);
+            Near(Stats(chest ? SelectUpgrade(umbra, "chest", "gear_talent_from_the_shadows") : umbra).Of("umbra_light_stack_consumption"), 0, 1e-12, "umbra_light_stack_consumption");
+        }
         foreach (var tc in G138Cases)
         {
             foreach (var pieces in new[] { 3, 4, 5 })
@@ -196,7 +205,7 @@ public sealed class SetPropertyTests
             else
             {
                 upgraded = SelectUpgrade(b, "backpack", "gear_talent_into_the_light");
-                changed = ["umbra_shadow_stack_limit", "umbra_shadow_stack_gain", "umbra_shadow_full_stack_repair_capacity"];
+                changed = ["umbra_shadow_stack_limit", "umbra_shadow_stack_gain", "umbra_shadow_stack_consumption", "umbra_shadow_full_stack_repair_capacity"];
             }
             var active = Stats(upgraded, ctx);
             foreach (var (id, value) in baseline)
@@ -343,7 +352,14 @@ public sealed class SetPropertyTests
     /// </summary>
     [Fact]
     public void G141CombatSetPropertiesAndIsolation() =>
-        CheckPropertiesAndIsolation(G141Cases, flag => Context(("full_armor", flag), ("target_status_affected", "false"), ("weapon_slot", "primary_weapon")), (_, _, _, _) => false);
+        CheckPropertiesAndIsolation(G141Cases, flag => Context(("full_armor", flag), ("target_status_affected", "false"), ("weapon_slot", "primary_weapon")),
+            // Since R186 (ADR 0043) Trauma Specialist's damage bonus is inside the default bleed's tick, as the source reads it: that tick moves with it, on purpose.
+            (tc, id, pieces, stats) =>
+            {
+                if (tc.Set != "ongoing_directive" || pieces < 4 || id != "bleed_tick_damage") { return false; }
+                Near(stats.Of(id), 45 * stats.Of("status_tick_skill_curve") * (1 + stats.Of("effective_status_effects") + stats.Of("trauma_bleed_damage_bonus")), 1e-6, "the default bleed's tick with Trauma Specialist");
+                return true;
+            });
 
     /// <summary>G141: the remaining sets' properties count NinjaBike's Resourceful credit only while it's selected.</summary>
     [Fact]

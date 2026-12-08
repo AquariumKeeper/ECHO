@@ -3,7 +3,7 @@
 The planner's numbers come from sources that sometimes disagree.
 One reading on the item card or stats screen usually
 settles it. Values below are for the bundled pack
-(`y8s3.3-pve.2026-11-24.r168.candidate.1`).
+(`y8s4-pve.2026-12-07.r221.candidate.1`).
 
 ## How to report a reading
 
@@ -19,8 +19,9 @@ For each check, send:
 
 ## New in this release
 
-Most skill changes in this build come from the game files, with no in-game reading yet.
-These matter most. Read them on the skill screen, and note the bonus you used:
+This release follows Year 8 Season 4: on Legendary, does a normal enemy have more health and
+armor than on Master (the game files say 2.36 times)? The gear sets and talents below are new to fights.
+Still open from the last release, read on the skill screen, with the bonus you used:
 
 - **Transference Overclock and hives:** does each hive's cooldown shorten by 15% a Skill
   Tier (90% at tier 6, 105% overcharged), apart from Skill Haste?
@@ -28,6 +29,114 @@ These matter most. Read them on the skill screen, and note the bonus you used:
   its fixed mods, and is a reload with rounds left about 4.08 s?
 - **Police UMP-45:** does its card show an optimal range of 16 m (the game files) or 19 m
   (the planner)?
+- **Striker's Battlegear:** do stacks fall by 1, 2 or 3 every second while you keep
+  hitting, at the rates of 50, 100 and above as the count falls through them? Does a shotgun
+  shot add one stack a pellet that lands, and does the hit that kills add one? Do stacks stay
+  over a reload, a swap, a kill and the end of combat, falling only by the second?
+- **Tipping Scales:** does firing add 5 stacks as it starts and 5 more each second, whatever
+  the rate of fire, and does each tap of a semi-automatic weapon add 5? Does a bolt-action
+  rifle's every shot? Does the first loss of 4 come 1 s after you stop firing?
+- **Heartbreaker:** do stacks fall by 1 every second even while you keep hitting a pulsed
+  enemy? Does a shotgun shot add one stack a shot or one a pellet, and does the headshot that
+  pulses an unpulsed enemy add one? With stacks held, shot down some bonus armor: does the next
+  stack refill it, and does a lost stack take only its share?
+- **True Patriot:** with all three colours on an enemy, kill it beside another of known health
+  and armor: does Full Flag deal the dead enemy's maximum health and armor, what it had left, or
+  yours, and less against a named enemy? Does a colour run out 60 s after its first hit, however
+  often the clock comes round? Does the hit that puts Red on take Red's 15%? Does an ally shooting
+  a White enemy get armor back, and with two White enemies is it once a second each? Does the clock
+  run out of combat? Does a turret's bullet put a colour on? Do two players' Reds add? Does an enemy
+  Full Flag kills with all three explode in turn? Does a kill whose bullet puts on the third colour
+  explode, and do a shotgun's later pellets read the colour its first put on?
+- **Ember Engine:** with four pieces, blind or shock enemies with a skill only (a Shock Trap, a Firefly): does any of them start burning (the game files
+  say no)? Apply only burns (Ignited, Incendiary rounds): does any enemy get a second, set burn (no)? Burn an enemy with a talent's burn, with and without
+  White Hot: does it take +25% burn damage, for about the burn's duration (×1.5 with White Hot)? Let the set's own burn hit an enemy that wasn't burning: does
+  that burn deal +25% (no)? With the debuff on, does a skill's burn (Incinerator Turret, Burn Sticky Bomb) also deal +25%, and does a burn already running rise?
+  On an enemy already burning from a skill, let the set proc: does the burn change?
+- **Ortiz: Exuro:** with Heatstroke, light an enemy with the Incinerator Turret: how much more does each bullet deal (×1.4 in the files), and does a skill's or a talent's blast
+  rise too (no)? Move the flame off it: does the bonus end about a burn's length later? Walk a second enemy within 10 m of a burning one: does it catch fire, and light a third (no)?
+  Burn an enemy with a talent first, then turn the turret on it: does it get Heatstroke, and do enemies within 10 m of it start burning (the owner's call is no to both)? With four Ember Engine pieces too, does the turret's burn give +25% burn damage taken?
+- **Kinetic Momentum:** with the talent, an Assault Turret in one slot and the other slot empty, start a fight: does each slot's count
+  rise one a second to 15 (18 with the Perfect)? Does the empty slot build too (the planner's reading)? Recall the turret: does its count
+  go to 0 as its cooldown starts, and stay 0 until the cooldown ends? Hold a Sticky Bomb for 10 s and throw it: does the throw take the
+  stacks its slot built? Does a turret already out deal more as the stacks rise? Do the stacks carry over out of combat?
+- **Streamline:** with an Assault Turret, does the bonus go as you deploy it and stay off until its cooldown ends? Does it come back at
+  once, or up to half a second later? With a chem launcher in hand and charges left, is the bonus off?
+- **Overwatch:** behind cover for 10 s (8 s with the Perfect), does the bonus come on while you peek and shoot? Leave cover for under
+  1 s and come back: does it stay? Leave for 2 s: does it end 1 s out, and start again from 0 when you return?
+- **Entrench:** with armor at exactly 30%, does a headshot from cover repair (the planner needs below 30%)? Does a shotgun's headshot
+  repair once?
+- **Protected Reload:** cancel a reload by swapping: does the bonus armor go at once?
+- **Galvanize:** with Riot Foam or the Blackout Seeker, does the enemy's ensnare or blind give the bonus armor? Within 20 m only (30 m
+  with the Perfect)?
+- **Tech Support:** does a kill by a turret's or a Firestarter's burn tick count as a skill kill?
+- **Combat Medic:** with Birdie's Quick Fix Pack, go down with the Reviver Hive out. Does the hive's revive of you turn on the damage
+  resistance while you're down, and the +1 skill tier (Overcharge at tier 6) after? If neither comes, the planner's fight rows are
+  wrong and should come out. Does the +1 skill tier last 30 s or 5 s?
+- **Protector:** with a shield raised, does each hit on it (the breaking one too) give the bonus armor, and does a hit within 3 s
+  renew it? Do explosions and status effects that the shield blocks count?
+- **Empathic Resolve:** does a repair at full armor turn it on? Do a kill's or a critical hit's repair from a talent (Clutch,
+  Preservation) count? Does it last 20 s?
+- **Busy Little Bee:** hit two enemies with the Bee, then swap away: does the bonus hold 2 stacks for 10 s on the other weapon, and on
+  the Bee if you swap back within it? Swap away with no stacks, then hit enemies with the other weapon: do they count (the planner
+  counts the Bee's hits only)?
+- **Precision Strike:** kill an enemy beyond 20 m, holster the weapon, draw it again: is the stack still there? Does the bonus raise a
+  turret's damage?
+- **Intimidate:** with bonus armor from a shield's Protector or a kit, how fast do the stacks climb, and do they go at once when the
+  bonus armor ends? At 9 stacks, is the bonus +36% (the planner adds them) or about +42%?
+- **"...but you can't touch":** does a burn or bleed tick on you spend a stack? Is the hit that downs you repaired? How long between
+  regained stacks, 5 s or 3 s?
+- **Overclock:** the planner gives some skills a fixed life for the reload speed. Fire the Sniper Turret's three shots: does the reload
+  speed end about 7 s after the last? Throw an Explosive Seeker at an enemy about 15 m away: does it end about 8 s after the throw? Set
+  a Shock Trap with no enemy near: does it hold until the trap's duration ends? Does a turret or seeker count only once its deploy
+  animation ends? With several Shock Trap mines out, does each cut cooldowns, or only the last one set? Does the reload speed stay on
+  after a Cluster Seeker releases its small seekers? Does a Smart Cover count once or twice, and does a thrown grenade turn it on?
+- **Concentrated Company:** with four pieces, shoot an enemy, then hit it with a Burster Firefly within 10 s and kill it with the weapon: does the
+  kill add 2 stacks (the planner's reading) or 1? Does a firefly that hit an enemy before you marked it add nothing? Does the Blinder Firefly add
+  nothing? And a turret's or hive's damage, 1 each?
+- **Rigger:** with Tend and Befriend, use skill A: does skill B's damage rise for 10 s too (the game files say no)? Use a skill, then use or redeploy
+  it 5 s later: does the bonus still end 10 s after the first use? Throw a Seeker Mine or Sticky Bomb with no bonus running: does its explosion
+  carry the +25%? More than 10 s after deploying a Sniper Turret, command a shot: does a new 10 s bonus start? Recall a turret or drone early: is
+  its whole cooldown cleared after about 0.5 s (3 s for a Seeker Mine), and does one destroyed by enemies reset too? With the bonus on, does a
+  skill's damage on the skill panel rise as a skill mod's +25% does, or as Skill Damage +25%?
+- **Hard Wired:** use skill A, then skill B while A cools: does A's cooldown drop by 30 s, or B's? With both skills ready, does using one give the
+  Feedback Loop bonus (the game files say no)? With a turret out, its cooldown not started, does using the other skill give the bonus and cut?
+  With the other skill cooling, does a Chem Launcher's second charge, more than 10 s after its first, trigger again? Does the bonus raise a skill's
+  damage on the skill panel as Skill Damage +10% does, or as Total Skill Damage +10%? Does cancelling a deployed skill while the other cools
+  give the cut and bonus?
+- **Ongoing Directive:** with Hollow-Point rounds left, does a reload keep them, and does another marked kill add a full magazine to what's
+  left or reset it? On a shotgun, does one shot spend one round or one a pellet? Mark an enemy (shoot it while it burns or bleeds) and kill it
+  within 10 s with a skill, a bleed tick or an ally: do you get rounds? Does a bullet that kills an enemy with a status, not shot before, give
+  rounds? How long does a Hollow-Point bleed last with only the set's 15% Status Effects (8.05 s by the game files), and with Trauma Specialist (11.55 s)? With rounds
+  left, does a refill (Salvage, Pummel, Full Stop, Steady Handed) keep them, and are the refilled rounds Hollow-Point? Does the count ever cap?
+- **Negotiator's Dilemma:** with no enemy marked, does a critical kill add a critical hit damage stack within a second?
+  With two enemies marked, does the first critical hit on a third damage the two? Mark two enemies of one kind and crit one for a
+  known number: does the other lose 65% of it, or of the damage before the first enemy's armor, and the same against a named one?
+  With three marked, does a crit on a fourth take the first one's mark? Does an ally's kill of an enemy you marked add a stack? Do
+  stacks clear as combat ends?
+- **Breaking Point:** do On Point's stacks stop at the magazine size or one more (use a refill
+  without a reload, Pummel or Full Stop)? Does a shot into a dead enemy, the killing shot, a prop,
+  a burn or bleed tick or Afterburn add one? Does a top-up reload start the bonus, and on a rifle
+  loaded round by round does it start at the first round? Does a cancelled reload start it or lose
+  the stacks? Does a reload during the bonus do anything? As the time runs out, is the weapon in
+  hand refilled at once, during a reload too? Is the rifle put away full when drawn again, with no
+  stacks as well, and does drawing the pistol or the signature weapon end the bonus? Do the stacks
+  or the bonus survive going down?
+- **Hunter's Fury:** does a hit just past 15 m still get the 35% for a moment, and does the
+  mark go through a wall? Does a burn's, a skill's, a grenade's or a talent explosion's kill
+  add a stack, and a kill just after stepping out of 15 m? At 5 stacks, does a kill restart
+  the 10 s, do the stacks multiply, and do they stay over a swap, going down and the end of
+  combat? How long is the disorient on ordinary and elite enemies, with and without Status
+  Effects? Does Afterburn's or Regicide's damage rise by 35% on a marked enemy?
+- **Virtuoso:** from fresh, does a first kill beyond 25 m show a stack, and one within it
+  none? After both icons run out, does a kill on the other side go on from the old count?
+  Does a turret's, a grenade's or a burn's kill give a bonus, and is the 25 m from you or the
+  turret? With an assault rifle and both ordinary bonuses, is weapon damage up by 40%? Does a
+  kill during the big bonus do anything, and as it ends are both ordinary ones gone and the
+  count at 0? With some bonus armor spent, does another kill beyond 25 m refill it, and does
+  the big bonus's start?
+- **Symptom Aggravator (Eclipse backpack):** does it raise the burn and bleed ticks your
+  weapon and talents apply, and does an ensnared target count?
 - **Hive health:** read a Stinger Hive's health with no Skill Health, then with a known
   amount. The planner counts Skill Health twice, as the game's formula does:
   `(1 + tier + bonus) × (1 + bonus)`. That looks odd, so a reading would settle it.
@@ -53,7 +162,7 @@ These matter most. Read them on the skill screen, and note the bonus you used:
   payload as a body hit. Also time launch to each strike on 1 and 3 marked targets: fights
   land them all at launch.
 - **Symbiosis's drain:** raise a Crusader with the Oxpecker and don't fire. Does the shield
-  break after about 10 s, with its cooldown, or stop above 0? Fights break it. Then switch
+  break after about 12.5 s, with its cooldown, or stop above 0? Fights break it. Then switch
   to a sidearm, and throw a grenade: does it keep losing health? Fights drain it only with
   the Oxpecker in hand.
 - **Poison on armor:** poison an enemy whose armor is still up. Does its health drop under
@@ -146,7 +255,7 @@ These need the talent's condition to trigger, so a short video helps most.
 
 - **Bober (Perfect Entrench):** with armor below 30%, land a headshot from cover.
   Read how much armor comes back, as a share of your maximum armor. Research says
-  **30%**, community says **20%**. The 30% armor threshold is a separate value.
+  **30%**, community says **20%**; the planner uses 30% since r216. The 30% armor threshold is a separate value.
 - **Achilles or Instigator (Perfect Soft Spot):** destroy a weak point and note the
   weapon damage bonus and how long it lasts. Research says **32% for 15**,
   community says **24% for 15 s**. Please also confirm that the 15 is seconds.
@@ -157,7 +266,7 @@ These need the talent's condition to trigger, so a short video helps most.
 - **Sleight (Perfect Protected Reload):** needs a teammate. While they reload, read
   the bonus armor you give them, per blue (defensive) core attribute you have.
   Research says **5% per core**, community says **3% per core, up to 18%**. The
-  research shows no cap, so six cores would give 30%.
+  research shows no cap, so six cores would give 30%; the planner's text says 5% since r216.
 
 - **Ignited:** after 4 kills, time the burn on the next enemy you hit, with no
   Status Effects bonus. Research says **7 s** on enemies (players burn for 5 s).
@@ -239,7 +348,8 @@ and what you were shooting at.
   bonus at a known Skill Tier. The planner gives 2.3% plus 2.333% per tier
   (16.3% at tier 6).
 - **Alternating Current:** at 10 stacks, check whether both skills or only the
-  stacked one deal more damage. The planner applies the stacks to both.
+  stacked one deal more damage. Since r216 the planner's driven fights with skills give each skill its own slot's count, the second
+  slot 20 s behind the first; other results apply the setting to both.
 - **Sledgehammer:** with a grenade mark on a target, check whether the extra armor
   damage also applies to your other weapon. The planner applies it only while the
   Sledgehammer weapon is out.

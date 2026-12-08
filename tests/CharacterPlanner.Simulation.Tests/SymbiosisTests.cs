@@ -47,13 +47,14 @@ public sealed partial class DummyWeaponSimulatorTests
     [Fact]
     public void SymbiosisRunsUnderFireWithTheCommittedPacksDrain()
     {
-        // From r141.candidate.1 (R141) Symbiosis carries its 10% drain beside its 25% repair share, so the fight runs.
+        // From r141.candidate.1 (R141) Symbiosis carries its drain beside its repair share, so the fight runs: 8% and 35% since build
+        // 6644249 (10% and 25% before).
         var pack = CommittedPack();
         var symbiosis = pack.Pack.Talents.Single(talent => talent.ID == Symbiosis);
         // SymbiosisPack sets every modifier that isn't the drain to the share, so it relies on these two alone.
         Assert.Equal(2, symbiosis.Modifiers.Length);
-        Assert.Contains(symbiosis.Modifiers, modifier => modifier.Stat == DummyWeaponSimulator.ShieldDrainStat && modifier.Value == new ModifierValue(0.1));
-        Assert.Contains(symbiosis.Modifiers, modifier => modifier.Stat == DummyWeaponSimulator.ShieldDamageShareStat && modifier.Value == new ModifierValue(0.25));
+        Assert.Contains(symbiosis.Modifiers, modifier => modifier.Stat == DummyWeaponSimulator.ShieldDrainStat && modifier.Value == new ModifierValue(0.08));
+        Assert.Contains(symbiosis.Modifiers, modifier => modifier.Stat == DummyWeaponSimulator.ShieldDamageShareStat && modifier.Value == new ModifierValue(0.35));
         var incoming = SymbiosisFight(pack, Oxpecker(pack.Pack, "skill_striker_shield")).Incoming!;
         Assert.True(incoming.ShieldDrained > 0);
         Assert.True(incoming.ShieldRepaired > 0);

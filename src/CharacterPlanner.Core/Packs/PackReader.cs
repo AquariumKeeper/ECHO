@@ -160,7 +160,8 @@ public static class PackReader
         };
 
         private static List<T> List<T>(List<T>? values) => values ?? [];
-        private static ImmutableArray<string> Strings(List<string>? values) => values is null ? [] : [.. values];
+        // An empty list is the default instance, as a list left out is: a record compares arrays by reference.
+        private static ImmutableArray<string> Strings(List<string>? values) => values is not { Count: > 0 } ? [] : [.. values];
 
         private static ImmutableArray<StatModifier> Modifiers(List<ModifierWire>? values) => values is null ? [] : [.. values.Select(modifier => new StatModifier
         {
@@ -328,11 +329,11 @@ public static class PackReader
             Triggers = [.. List(simulation.Triggers).Select(trigger => new SimTriggerDefinition
             {
                 Talent = trigger.Talent, Key = trigger.Key, On = trigger.On ?? "", Kind = trigger.Kind, Duration = trigger.Duration ?? 0, Max = trigger.Max ?? 0,
-                Refresh = trigger.Refresh ?? false, FromFirstGain = trigger.FromFirstGain ?? false, RefillOnSwap = trigger.RefillOnSwap ?? false, Every = trigger.Every ?? 0, EveryGroup = trigger.EveryGroup ?? "", Chance = trigger.Chance ?? 1, RequiresContext = trigger.Requires?.ToImmutableDictionary(StringComparer.Ordinal), CooldownFromEnd = trigger.CooldownFromEnd ?? false, ResetOn = trigger.ResetOn ?? "", AlsoResetOn = trigger.AlsoResetOn ?? "", ConsumeOn = trigger.ConsumeOn ?? "",
-                Phases = [.. List(trigger.Phases).Select(phase => new SimPhase { Until = phase.Until, Value = phase.Value })],
-                Percent = trigger.Percent ?? false, Within = trigger.Within ?? 0, Count = trigger.Count ?? 0, Refill = trigger.Refill?.Refill ?? false, RefillBoth = trigger.Refill?.Both ?? false, Gain = trigger.Gain ?? 0,
-                Also = [.. List(trigger.Also).Select(gain => new SimGain { On = gain.On, Gain = gain.Gain ?? 0, Count = gain.Count ?? 0 })],
-                Decay = trigger.Decay ?? 0, AtLeast = trigger.AtLeast ?? 0, Purge = trigger.Purge ?? false, Status = trigger.Status ?? "", ApplyOnHit = trigger.ApplyOnHit ?? false, GainWhileHolstered = trigger.GainWhileHolstered ?? 0, PrimeHolstered = trigger.PrimeHolstered ?? 0, ShareCopies = trigger.ShareCopies ?? false, WeaponTypes = Strings(trigger.WeaponTypes), DifferentTypes = trigger.DifferentTypes ?? false,
+                Refresh = trigger.Refresh ?? false, FromFirstGain = trigger.FromFirstGain ?? false, RefillOnSwap = trigger.RefillOnSwap ?? false, SpendsStacks = trigger.SpendsStacks ?? "", RefillAtEnd = trigger.RefillAtEnd ?? false, Every = trigger.Every ?? 0, EveryGroup = trigger.EveryGroup ?? "", Chance = trigger.Chance ?? 1, RequiresContext = trigger.Requires?.ToImmutableDictionary(StringComparer.Ordinal), CooldownFromEnd = trigger.CooldownFromEnd ?? false, ResetOn = trigger.ResetOn ?? "", AlsoResetOn = trigger.AlsoResetOn ?? "", ConsumeOn = trigger.ConsumeOn ?? "",
+                Phases = trigger.Phases is not { Count: > 0 } ? [] : [.. trigger.Phases.Select(phase => new SimPhase { Until = phase.Until, Value = phase.Value })],
+                Percent = trigger.Percent ?? false, Within = trigger.Within ?? 0, Beyond = trigger.Beyond ?? 0, Count = trigger.Count ?? 0, Refill = trigger.Refill?.Refill ?? false, RefillBoth = trigger.Refill?.Both ?? false, Gain = trigger.Gain ?? 0,
+                Also = trigger.Also is not { Count: > 0 } ? [] : [.. trigger.Also.Select(gain => new SimGain { On = gain.On, Gain = gain.Gain ?? 0, Count = gain.Count ?? 0 })],
+                Decay = trigger.Decay ?? 0, AtLeast = trigger.AtLeast ?? 0, Purge = trigger.Purge ?? false, Status = trigger.Status ?? "", ApplyOnHit = trigger.ApplyOnHit ?? false, OnStatuses = Strings(trigger.OnStatuses), ChanceStat = trigger.ChanceStat ?? "", ApplyNow = trigger.ApplyNow ?? false, BlockFor = trigger.BlockFor ?? 0, WhileNewlyOn = trigger.WhileNewlyOn ?? "", WhileAnyNewlyOn = Strings(trigger.WhileAnyNewlyOn), FromSkill = trigger.FromSkill ?? "", DurationFromStatus = trigger.DurationFromStatus ?? false, DurationBonusStat = trigger.DurationBonusStat ?? "", BlockedBy = trigger.BlockedBy ?? "", GainWhileHolstered = trigger.GainWhileHolstered ?? 0, PrimeHolstered = trigger.PrimeHolstered ?? 0, ShareCopies = trigger.ShareCopies ?? false, WeaponTypes = Strings(trigger.WeaponTypes), DifferentTypes = trigger.DifferentTypes ?? false,
                 EveryPerType = trigger.EveryPerType ?? false, AssumeWithoutDistance = trigger.AssumeWithoutDistance ?? false,
                 LockoutAlways = trigger.LockoutAlways ?? false, GainAtLockoutEnd = trigger.GainAtLockoutEnd ?? false,
                 WhileStatus = trigger.WhileStatus ?? "", WhilePlayerStatus = trigger.WhilePlayerStatus ?? "", AnyStatusExcept = Strings(trigger.AnyStatusExcept), Pool = trigger.Pool ?? "", PoolMax = trigger.PoolMax ?? 0,
@@ -340,10 +341,13 @@ public static class PackReader
                 ClearGrant = trigger.ClearGrant ?? "", ClearAmount = trigger.ClearAmount ?? 0, ClearDuration = trigger.ClearDuration ?? 0,
                 WeaponTags = Strings(trigger.WeaponTags), ForceHeadshot = trigger.ForceHeadshot ?? false,
                 ForceCritical = trigger.ForceCritical ?? false, ForceWholeShot = trigger.ForceWholeShot ?? false,
-                Grant = trigger.Grant ?? "", GrantAmount = trigger.GrantAmount ?? 0, GrantDuration = trigger.GrantDuration ?? 0, GrantInstances = trigger.GrantInstances ?? "", GrantHoldDelay = trigger.GrantHoldDelay ?? 0, GrantAmountStat = trigger.GrantAmountStat ?? "", ActiveAfter = trigger.ActiveAfter ?? 0, CountWindow = trigger.CountWindow ?? 0,
-                MaxMagazine = trigger.MaxMagazine ?? 0, WhileKey = trigger.WhileKey ?? "", WhileFull = trigger.WhileFull ?? false,
-                WhileArmorBelow = trigger.WhileArmorBelow ?? 0, DurationStat = trigger.DurationStat ?? "",
-                WhileStatAtLeast = trigger.WhileStatAtLeast is { } gate ? new SimStatGate { Stat = gate.Stat, Value = gate.Value } : null
+                Grant = trigger.Grant ?? "", GrantAmount = trigger.GrantAmount ?? 0, GrantDuration = trigger.GrantDuration ?? 0, GrantInstances = trigger.GrantInstances ?? "", GrantHoldDelay = trigger.GrantHoldDelay ?? 0, GrantSkill = trigger.GrantSkill ?? "", GrantAmountStat = trigger.GrantAmountStat ?? "", ActiveAfter = trigger.ActiveAfter ?? 0, CountWindow = trigger.CountWindow ?? 0,
+                MaxMagazine = trigger.MaxMagazine ?? 0, MaxWith = trigger.MaxWith is { } raised ? new SimStackMax { Talent = raised.Talent, Max = raised.Max } : null,
+                Loss = trigger.Loss is not { Count: > 0 } ? [] : [.. trigger.Loss.Select(row => new SimStackLoss { Above = row.Above, Amount = row.Amount })], LossEvery = trigger.LossEvery ?? 0, FiringEvery = trigger.FiringEvery ?? 0, MaxMagazines = trigger.MaxMagazines ?? 0, WhileKey = trigger.WhileKey ?? "", WhileValue = trigger.WhileValue ?? "", ScaleStat = trigger.ScaleStat ?? "", NoRenew = trigger.NoRenew ?? false, LimitStat = trigger.LimitStat ?? "", LimitBlocks = trigger.LimitBlocks ?? false, LossFromRise = trigger.LossFromRise ?? false, WhileFull = trigger.WhileFull ?? false,
+                WhileArmorBelow = trigger.WhileArmorBelow ?? 0, DurationStat = trigger.DurationStat ?? "", EveryStat = trigger.EveryStat ?? "",
+                WhileOtherSkillCooling = trigger.WhileOtherSkillCooling ?? false, GainPerSkill = Strings(trigger.GainPerSkill), ForSkillUsed = trigger.ForSkillUsed ?? false,
+                WhileStatAtLeast = trigger.WhileStatAtLeast is { } gate ? new SimStatGate { Stat = gate.Stat, Value = gate.Value } : null,
+                WhileStatBelow = trigger.WhileStatBelow is { } below ? new SimStatGate { Stat = below.Stat, Value = below.Value } : null
             })],
             Skills = [.. List(simulation.Skills).Select(skill => new SimSkillDefinition
             {
@@ -362,14 +366,17 @@ public static class PackReader
             })],
             StatusDamage = [.. List(simulation.StatusDamage).Select(damage => new SimStatusDamageDefinition
             {
-                Status = damage.Status, Tick = damage.Tick, Period = damage.Period, TickOnApply = damage.TickOnApply ?? false, ArmorBonus = damage.ArmorBonus ?? ""
+                Status = damage.Status, Tick = damage.Tick, Period = damage.Period, TickOnApply = damage.TickOnApply ?? false, ArmorBonus = damage.ArmorBonus ?? "",
+                DurationBonus = damage.DurationBonus ?? "",
+                TakenFactor = damage.TakenFactor is { } factor ? new SimTakenFactor { Key = factor.Key, Stat = factor.Stat } : null
             })],
             TalentDamage = [.. List(simulation.TalentDamage).Select(damage => new SimTalentDamageDefinition
             {
                 Talent = damage.Talent, On = damage.On, Total = damage.Total, Duration = damage.Duration, Period = damage.Period, MaxStacks = damage.MaxStacks ?? 1
             })],
             PassOns = [.. List(simulation.PassOns).Select(passOn => new SimPassOnDefinition { Talent = passOn.Talent, Within = passOn.Within ?? 0, WithinStat = passOn.WithinStat ?? "", Status = passOn.Status ?? "", Share = passOn.Share ?? 0, ShareStat = passOn.ShareStat ?? "", To = passOn.To ?? "", SkillStatuses = passOn.SkillStatuses ?? false })],
-            Spreads = [.. List(simulation.Spreads).Select(spread => new SimSpreadDefinition { Talent = spread.Talent, Within = spread.Within, Every = spread.Every ?? 0, SkillStatuses = spread.SkillStatuses ?? false })],
+            Spreads = [.. List(simulation.Spreads).Select(spread => new SimSpreadDefinition { Talent = spread.Talent, Within = spread.Within, Every = spread.Every ?? 0, SkillStatuses = spread.SkillStatuses ?? false, FromSkill = spread.FromSkill ?? "", WithinStat = spread.WithinStat ?? "", Repeat = spread.Repeat ?? 0 })],
+            Shares = [.. List(simulation.Shares).Select(share => new SimShareDefinition { Talent = share.Talent, On = share.On, Key = share.Key, Share = share.Share })],
             Redirects = [.. List(simulation.Redirects).Select(redirect => new SimRedirectDefinition { Talent = redirect.Talent, Share = redirect.Share, Within = redirect.Within })],
             Traps = [.. List(simulation.Traps).Select(trap => new SimTrapDefinition
             {
@@ -382,11 +389,40 @@ public static class PackReader
                 Talent = cycle.Talent, WeaponTag = cycle.WeaponTag, Key = cycle.Key, Repair = cycle.Repair, BonusArmorCap = cycle.BonusArmorCap,
                 Allowance = cycle.Allowance, KillFrom = cycle.KillFrom
             })],
+            Pools = [.. List(simulation.Pools).Select(pool => new SimPool
+            {
+                Talent = pool.Talent, Key = pool.Key, WeaponTags = [.. pool.WeaponTags ?? []], Count = pool.Count, SkipAfterGrant = pool.SkipAfterGrant ?? false,
+                Rolls = [.. (pool.Rolls ?? []).Select(roll => new SimPoolRoll { Weight = roll.Weight, Shots = roll.Shots })], Max = pool.Max, Duration = pool.Duration
+            })],
+            CoverStacks = [.. List(simulation.CoverStacks).Select(row => new SimCoverStacks
+            {
+                Talent = row.Talent, Key = row.Key, GainIn = row.GainIn, Gain = row.Gain, Max = row.Max, Loss = row.Loss ?? "", Spend = row.Spend ?? "",
+                RepairPerStack = row.RepairPerStack ?? "", OpenKey = row.OpenKey ?? ""
+            })],
+            ArmorPasses = [.. List(simulation.ArmorPasses).Select(row => new SimArmorPass { Talent = row.Talent, Key = row.Key, Every = row.Every })],
+            TargetCounts = [.. List(simulation.TargetCounts).Select(row => new SimTargetCount { Talent = row.Talent, Key = row.Key, DecoyKey = row.DecoyKey ?? "", Every = row.Every, Max = row.Max, Radius = row.Radius })],
+            SkillStacks = [.. List(simulation.SkillStacks).Select(row => new SimSkillStacks { Talent = row.Talent, Key = row.Key, Slot = row.Slot, Every = row.Every, Max = row.Max })],
+            BonusArmorStacks = [.. List(simulation.BonusArmorStacks).Select(row => new SimBonusArmorStacks { Talent = row.Talent, Key = row.Key, Every = row.Every, Max = row.Max })],
+            RepairStacks = [.. List(simulation.RepairStacks).Select(row => new SimRepairStacks { Talent = row.Talent, Key = row.Key, Start = row.Start, Every = row.Every, Max = row.Max })],
+            SwapStacks = [.. List(simulation.SwapStacks).Select(row => new SimSwapStacks { Talent = row.Talent, Key = row.Key, Max = row.Max, Duration = row.Duration })],
+            DecoyDraws = [.. List(simulation.DecoyDraws).Select(row => new SimDecoyDraw { Talent = row.Talent, Key = row.Key })],
+            SkillsIdle = [.. List(simulation.SkillsIdle).Select(row => new SimSkillsIdle { Talent = row.Talent, Key = row.Key })],
+            CoverTimers = [.. List(simulation.CoverTimers).Select(row => new SimCoverTimer { Talent = row.Talent, Key = row.Key, After = row.After, Linger = row.Linger })],
+            SkillAgents = [.. List(simulation.SkillAgents).Select(row => new SimSkillAgents
+            {
+                Talent = row.Talent,
+                Key = row.Key,
+                Linger = row.Linger,
+                Cut = row.Cut,
+                Agents = [.. List(row.Agents).Select(agent => new SimSkillAgent { Skill = agent.Skill, Seconds = agent.Seconds })]
+            })],
+            SkillClocks = [.. List(simulation.SkillClocks).Select(row => new SimSkillClock { Talent = row.Talent, Key = row.Key, Every = row.Every, Max = row.Max, Hold = row.Hold, Slots = [.. row.Slots] })],
+            Alternations = [.. List(simulation.Alternations).Select(entry => new SimAlternation { Talent = entry.Talent, Range = entry.Range, Threshold = entry.Threshold, Lockout = entry.Lockout })],
             NextHitBonuses = [.. List(simulation.NextHitBonuses).Select(bonus => new SimNextHitBonus
             {
                 Talent = bonus.Talent, Share = bonus.Share, Cap = bonus.Cap, Window = bonus.Window
             })],
-            Blasts = [.. List(simulation.Blasts).Select(blast => new SimBlastDefinition { Talent = blast.Talent, On = blast.On, Amount = blast.Amount ?? "", Mark = blast.Mark ?? "", Within = blast.Within, Status = blast.Status ?? "", StatusDuration = blast.StatusDuration ?? 0 })],
+            Blasts = [.. List(simulation.Blasts).Select(blast => new SimBlastDefinition { Talent = blast.Talent, On = blast.On, Amount = blast.Amount ?? "", Mark = blast.Mark ?? "", Within = blast.Within ?? 0, WithinStat = blast.WithinStat ?? "", Status = blast.Status ?? "", StatusDuration = blast.StatusDuration ?? 0, FixedDuration = blast.FixedDuration ?? false, TargetWithin = blast.TargetWithin ?? 0, WeaponOnly = blast.WeaponOnly ?? false, WhileKeys = Strings(blast.WhileKeys), AmountFromVictim = blast.AmountFromVictim ?? false, VictimArmorShare = blast.VictimArmorShare ?? "", ReceiverFactor = blast.ReceiverFactor ?? "" })],
             DistanceDefaults = [.. List(simulation.DistanceDefaults).Select(entry => new SimDistanceDefault
             {
                 Input = entry.Input, Bands = [.. entry.Bands.Select(band => new SimDistanceBand { UpTo = band.UpTo, Value = band.Value })]

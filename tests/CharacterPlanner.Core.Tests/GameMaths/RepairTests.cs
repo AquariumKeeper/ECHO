@@ -35,7 +35,7 @@ public sealed class RepairTests
         Assert.True(c.Of("estimated_crit_repair_per_second") > 0, "Caduceus repairs from critical hits");
 
         var o = Stats(With("primary_weapon", "primary_weapon_oxpecker", "weapon_talent_symbiosis"), primary);
-        CloseTo(o.Of("estimated_shield_repair_per_second"), 0.25 * o.Of("equipped_weapon_practical_firing_dps"), 1e-6);
+        CloseTo(o.Of("estimated_shield_repair_per_second"), 0.35 * o.Of("equipped_weapon_practical_firing_dps"), 1e-6); // build 6644249: 35% (was 25%)
 
         var d = Stats(With("primary_weapon", "primary_weapon_doctor_home", "weapon_talent_doctor_home"), primary);
         // R43 candidate 3: Doctor Home's 50% is its kit's own preview stat, not generic repair per kill, which the kit rule
@@ -106,12 +106,13 @@ public sealed class RepairTests
     public void G149UmbraShadowRepairEstimates()
     {
         const string key = "umbra_shadow_stacks_to_consume";
-        static void Check(BuildSnapshot b, string input, double stacks)
+        // R200: the backpack's Into the Light spends 20 a second, not 10, so it halves the time and doubles the rate.
+        static void Check(BuildSnapshot b, string input, double stacks, double perSecond = 10)
         {
             var r = Stats(b, Context((key, input)));
             CloseTo(r.Of("umbra_shadow_repair_budget"), r.Of("character_armor") * .008 * stacks, 1e-8);
-            CloseTo(r.Of("umbra_shadow_delivery_time"), stacks / 10, 1e-8);
-            CloseTo(r.Of("umbra_shadow_average_repair_rate"), stacks > 0 ? r.Of("character_armor") * .08 : 0, 1e-8);
+            CloseTo(r.Of("umbra_shadow_delivery_time"), stacks / perSecond, 1e-8);
+            CloseTo(r.Of("umbra_shadow_average_repair_rate"), stacks > 0 ? r.Of("character_armor") * .008 * perSecond : 0, 1e-8);
         }
         foreach (var pieces in new[] { 3, 4, 5 })
         {
@@ -135,7 +136,7 @@ public sealed class RepairTests
                 }
                 foreach (var stacks in new[] { 0, 1, 9, 10, 25, 49, 50, 51, 75, 100 })
                 {
-                    Check(selected, stacks.ToString(CultureInfo.InvariantCulture), Math.Min(stacks, cap));
+                    Check(selected, stacks.ToString(CultureInfo.InvariantCulture), Math.Min(stacks, cap), backpack ? 20 : 10);
                 }
             }
         }

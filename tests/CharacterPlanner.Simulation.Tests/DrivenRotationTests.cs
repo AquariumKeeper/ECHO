@@ -821,6 +821,29 @@ public sealed partial class DummyWeaponSimulatorTests
     }
 
     [Fact]
+    public void AGatedOffRuleLeavesASteppedAsideRulesKeyToTheUser()
+    {
+        // A swap's rule steps aside without a rotation, and the result says its key is the user's setting. Another rule on the key, which the
+        // fight's context gates off, doesn't hold it off. Alone, it does.
+        (CompiledPackExpressions, BuildSnapshot) Shape(bool swap) => RotatingBuff("swap", gear: true, change: rules => rules with
+        {
+            Selectors = [.. rules.Selectors, new() { ID = "mode", Name = "Mode", Values = ["true"] }],
+            Simulation = new()
+            {
+                Triggers = [.. swap ? rules.Simulation.Triggers : [],
+                    rules.Simulation.Triggers[0] with { On = "kill", RequiresContext = ImmutableDictionary<string, string>.Empty.Add("mode", "true") }]
+            }
+        });
+        double FirstShot(bool swap, bool set)
+        {
+            var (pack, build) = Shape(swap);
+            return Run(pack, build, set ? Context.Add("buff", "true") : Context, DrivenRotation(2) with { Rotation = null }).FirstFightEvents.First(entry => entry.Kind == DummyEventKind.Shot).Damage;
+        }
+        Assert.Equal((10d, 20d), (FirstShot(true, false), FirstShot(true, true)));
+        Assert.Equal((10d, 10d), (FirstShot(false, false), FirstShot(false, true)));
+    }
+
+    [Fact]
     public void HolsteredEffectsOfATalentOnBothWeaponsReadItsSharedKey()
     {
         // Back and Forth's swap-from shape on both weapons: +5 damage while holstered, on a shared key gained on a swap. After the swap

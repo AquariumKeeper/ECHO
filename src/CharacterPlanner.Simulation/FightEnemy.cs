@@ -65,7 +65,12 @@ internal sealed class FightEnemy
     public EnemyMarks Marks { get; } = new();
     public StatusDamageState? Dots { get; }
     public Dictionary<string, int> PelletHits { get; }
+    /// <summary>When each skill's damage last reached this enemy (ADR 0052: Camaraderie's contributors).</summary>
+    public Dictionary<string, double> SkillsReached { get; } = new(StringComparer.Ordinal);
     public double Armor => pool?.Armor ?? 0;
+    /// <summary>Its maximum armor and health, as it arrived (ADR 0041: Full Flag's size).</summary>
+    public double FullArmor => fullArmor;
+    public double FullHealth => fullHealth;
     public double Health => pool?.Health ?? 0;
     public bool Dead => pool?.Dead ?? true;
     /// <summary>Whether the enemy has lost health (ADR 0029: The Howl's outright kill needs it).</summary>

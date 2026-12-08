@@ -46,6 +46,9 @@ public sealed record SimulationUptimeReport(bool HasResult, ImmutableArray<Simul
             // A talent on both swapped weapons reports each weapon's copy as key@slot.
             if (key.LastIndexOf('@') is var at and > 0 && pack.Slots.FirstOrDefault(slot => slot.ID == key[(at + 1)..]) is { } owner)
             { return $"{Name(key[..at])} ({owner.Name})"; }
+            // A bonus for the skill used (ADR 0045) reports each skill slot's copy as key@slot too.
+            if (key.LastIndexOf('@') is var skillAt and > 0 && pack.ActiveSkillSlots.FirstOrDefault(slot => slot.ID == key[(skillAt + 1)..]) is { } skillSlot)
+            { return $"{Name(key[..skillAt])} ({skillSlot.Name})"; }
             var name = selectors.GetValueOrDefault(key)?.Name ?? numeric.GetValueOrDefault(key)?.Name;
             return string.IsNullOrWhiteSpace(name) || name == key ? AssumptionViewModel.Humanize(key) : name;
         }

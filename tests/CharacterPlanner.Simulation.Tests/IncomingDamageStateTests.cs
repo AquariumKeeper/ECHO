@@ -47,6 +47,20 @@ public sealed class IncomingDamageStateTests
     }
 
     [Fact]
+    public void AFallThatTakesSharesTakesTheDifference()
+    {
+        // ADR 0038: 10 from ten stacks, spent to 4; two lost stacks take 2, and two gained add 2, so nothing spent comes back.
+        var state = new IncomingDamageState(20, 0, 30) { FallsTakeShares = true };
+        state.FollowStateBonusArmor(10);
+        state.Apply(6, 1);
+        foreach (var (amount, left) in new[] { (8.0, 2.0), (10, 4), (7, 1), (5, 0), (6, 1), (0, 0), (10, 10), (8, 8) })
+        {
+            state.FollowStateBonusArmor(amount);
+            Assert.Equal(left, state.BonusArmor, 9);
+        }
+    }
+
+    [Fact]
     public void LastingBonusArmorIsSpentAfterGrantsAndBeforeTheStates()
     {
         // ADR 0021: Headache's bonus armor at full armor has no expiry.
@@ -241,5 +255,49 @@ public sealed class IncomingDamageStateTests
         Assert.True(state.Downed);
         Assert.Equal(0, state.GrantBonusArmor(5, 2, 10));
         Assert.Equal(0, state.BonusArmor);
+    }
+
+    [Fact]
+    public void ArmorKnowsWhenItLastFilled()
+    {
+        // ADR 0050: full from the start; a hit on bonus armor alone leaves it full since 0; one on armor empties the time; regeneration that
+        // fills it between updates fills it when it got there (missing 4 at 2 a second from 1 s: at 3 s, read at 5 s); a repair fills it at
+        // once.
+        var state = new IncomingDamageState(20, 5, 30);
+        Assert.Equal(0, state.FullSince);
+        state.Apply(3, 0.5);
+        Assert.Equal(0, state.FullSince);
+        state.Apply(6, 1);
+        Assert.Null(state.FullSince);
+        state.Regenerate(2, 2);
+        Assert.Null(state.FullSince);
+        state.Regenerate(2, 5);
+        Assert.Equal(3, state.FullSince);
+        state.Apply(10, 6);
+        state.Repair(10, 0, 7);
+        Assert.Equal(7, state.FullSince);
+        // A revive gives back a share: full only at all of it.
+        state.Apply(100, 8);
+        Assert.True(state.Downed);
+        state.Revive(0.5, 9);
+        Assert.Null(state.FullSince);
+        state.Apply(100, 10);
+        state.Revive(1, 11);
+        Assert.Equal(11, state.FullSince);
+    }
+
+    [Fact]
+    public void AnArmorPassComesAfterTheFillAndTheLastDamage()
+    {
+        // ADR 0050, every 0.5 s: full from the start with no damage, on from 0. Filled at 1.2 s: on from the pass at 1.5 s. A hit on bonus armor
+        // alone at 2.1 s leaves armor full since 1.2 s, but takes the key off until the pass at 2.5 s; one at 3 s, on a pass, waits for 3.5 s.
+        Assert.True(ArmorPass.On(0, null, 0.5, 0));
+        Assert.False(ArmorPass.On(null, null, 0.5, 10));
+        Assert.False(ArmorPass.On(1.2, 1, 0.5, 1.49));
+        Assert.True(ArmorPass.On(1.2, 1, 0.5, 1.5));
+        Assert.False(ArmorPass.On(1.2, 2.1, 0.5, 2.4));
+        Assert.True(ArmorPass.On(1.2, 2.1, 0.5, 2.5));
+        Assert.False(ArmorPass.On(1.2, 3, 0.5, 3.4));
+        Assert.True(ArmorPass.On(1.2, 3, 0.5, 3.5));
     }
 }

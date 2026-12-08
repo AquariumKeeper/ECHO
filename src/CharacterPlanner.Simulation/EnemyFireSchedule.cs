@@ -105,7 +105,7 @@ public sealed class EnemyFireSchedule
     /// <summary>The player's bonus armor in this state: armor times the bonus armor share, plus the party's.</summary>
     public double BonusArmor => bonusArmor;
 
-    public IncomingDamageState CreateState() => new(armor, bonusArmor, health);
+    public IncomingDamageState CreateState(bool fallsTakeShares = false) => new(armor, bonusArmor, health) { FallsTakeShares = fallsTakeShares };
 
     // Rescaling hit damage rescales Core's incoming DPS too, so the derived interval can move by an ulp
     // while the cadence is unchanged. The base schedule is kept, so only a real change is refused. A fight's state may change the

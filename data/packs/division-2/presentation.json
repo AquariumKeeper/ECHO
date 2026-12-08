@@ -162,7 +162,6 @@
           "aggressive_recon_ammo_interval",
           "umbra_light_stack_limit",
           "umbra_light_stack_gain",
-          "umbra_light_stack_consumption",
           "umbra_light_normal_decay",
           "umbra_light_sprint_decay",
           "crowd_control_transfer_percent",

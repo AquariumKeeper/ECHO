@@ -60,8 +60,8 @@ public sealed partial class WeaponTalentTests
         [
             ("Overflowing", "overflowing_active", "true", 1),
             ("Perfect Overflowing", "overflowing_active", "true", 1),
-            ("Pakhan", "pakhan_stacks", "4", 3),
-            ("Eagle's Strike / Tenacity", "eagle_strike_accuracy_percent", "30", .30),
+            ("Pakhan", "pakhan_stacks", "3", 3.75),
+            ("Eagle's Strike / Tenacity", "eagle_strike_accuracy_percent", "60", .60),
             ("Restrained", "restrained_active", "true", .25),
             ("Ortiz Assault Interface", "ortiz_highlighted_hit", "true", .60),
             ("Binary Trigger", "binary_trigger_empowered_shot", "true", 5),
@@ -108,13 +108,13 @@ public sealed partial class WeaponTalentTests
         Assert.True(pakhan is not null && eagle is not null, $"missing numeric input definitions pakhan_stacks={pakhan is not null} eagle_strike_accuracy_percent={eagle is not null}");
         Assert.NotNull(pakhan);
         Assert.NotNull(eagle);
-        Assert.True(pakhan.Min == 0 && pakhan.Max == 4 && pakhan.Step == 1 && pakhan.Default == 0, $"pakhan_stacks definition = {pakhan.Min}..{pakhan.Max} step {pakhan.Step} default {pakhan.Default}");
-        Assert.True(eagle.Min == 0 && eagle.Max == 30 && eagle.Step == 1 && eagle.Default == 0, $"eagle_strike_accuracy_percent definition = {eagle.Min}..{eagle.Max} step {eagle.Step} default {eagle.Default}");
+        Assert.True(pakhan.Min == 0 && pakhan.Max == 3 && pakhan.Step == 1 && pakhan.Default == 0, $"pakhan_stacks definition = {pakhan.Min}..{pakhan.Max} step {pakhan.Step} default {pakhan.Default}");
+        Assert.True(eagle.Min == 0 && eagle.Max == 60 && eagle.Step == 1 && eagle.Default == 0, $"eagle_strike_accuracy_percent definition = {eagle.Min}..{eagle.Max} step {eagle.Step} default {eagle.Default}");
 
         foreach (var (name, key, stat, invalid) in new[]
         {
-            ("Pakhan", "pakhan_stacks", "magazine_size_percent", new[] { "-1", "1.5", "5", "NaN" }),
-            ("Eagle's Strike / Tenacity", "eagle_strike_accuracy_percent", "accuracy", new[] { "-1", "1.5", "31", "NaN" }),
+            ("Pakhan", "pakhan_stacks", "magazine_size_percent", new[] { "-1", "1.5", "4", "NaN" }),
+            ("Eagle's Strike / Tenacity", "eagle_strike_accuracy_percent", "accuracy", new[] { "-1", "1.5", "61", "NaN" }),
         })
         {
             var b = G51Build(name, "primary_weapon");
@@ -156,8 +156,8 @@ public sealed partial class WeaponTalentTests
         {
             ("Overflowing", "primary_weapon", "overflowing_active", "true"),
             ("Perfect Overflowing", "primary_weapon", "overflowing_active", "true"),
-            ("Pakhan", "primary_weapon", "pakhan_stacks", "4"),
-            ("Eagle's Strike / Tenacity", "primary_weapon", "eagle_strike_accuracy_percent", "30"),
+            ("Pakhan", "primary_weapon", "pakhan_stacks", "3"),
+            ("Eagle's Strike / Tenacity", "primary_weapon", "eagle_strike_accuracy_percent", "60"),
             ("Startling", "primary_weapon", "startling_active", "true"),
         })
         {
@@ -178,7 +178,7 @@ public sealed partial class WeaponTalentTests
     {
         foreach (var (name, itemId, attributeId, key, contextValue, stat, bonus) in new[]
         {
-            ("Pakhan", "primary_weapon_pakhan", "magazine_size_weapon_minor", "pakhan_stacks", "1", "magazine_size_percent", .75),
+            ("Pakhan", "primary_weapon_pakhan", "magazine_size_weapon_minor", "pakhan_stacks", "1", "magazine_size_percent", 1.25),
             ("Eagle's Strike / Tenacity", "primary_weapon_eagle_bearer", "accuracy_weapon_minor", "eagle_strike_accuracy_percent", "15", "accuracy", .15),
             ("Startling", "primary_weapon_vertigo", "dtoc_weapon_minor", "startling_active", "true", "dtoc", .30),
         })
@@ -199,14 +199,14 @@ public sealed partial class WeaponTalentTests
         }
     }
 
-    /// <summary>G51: Pakhan adds 75% magazine size per stack and Eagle's Strike 1% accuracy per percent.</summary>
+    /// <summary>G51: Pakhan adds 125% magazine size per stack (build 6644249; 75% before) and Eagle's Strike 1% accuracy per percent.</summary>
     [Fact]
     public void G51PakhanAndEagleStackValues()
     {
         foreach (var (name, key, stat, values, factor) in new[]
         {
-            ("Pakhan", "pakhan_stacks", "magazine_size_percent", new[] { 0, 1, 2, 4 }, .75),
-            ("Eagle's Strike / Tenacity", "eagle_strike_accuracy_percent", "accuracy", new[] { 0, 1, 15, 30 }, .01),
+            ("Pakhan", "pakhan_stacks", "magazine_size_percent", new[] { 0, 1, 2, 3 }, 1.25),
+            ("Eagle's Strike / Tenacity", "eagle_strike_accuracy_percent", "accuracy", new[] { 0, 1, 15, 60 }, .01),
         })
         {
             var b = G51Build(name, "primary_weapon");

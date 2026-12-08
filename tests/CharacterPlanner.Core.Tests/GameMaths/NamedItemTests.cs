@@ -65,7 +65,7 @@ public sealed class NamedItemTests
             b = b.WithEquipment(slot, slot + "_striker_s_battlegear_" + slot);
         }
         var r = Resolve(b, Context(("striker_stacks", "10")));
-        CloseTo(r.Calculation.Stats.Of("weapon_damage_multiplier"), 1.065, 1e-12);
+        CloseTo(r.Calculation.Stats.Of("projectile_weapon_damage_multiplier"), 1.065, 1e-12);
         Assert.True(r.ActiveSets.All(set => set.Pieces == 4 && set.BonusPieces == 1), $"bad threshold: {Describe(r.ActiveSets)}");
         b = b.WithEquipment("backpack", "backpack_providence_defense_backpack").WithTalentSelection("backpack", "talent", "gear_talent_resourceful");
         var sets = Resolve(b).ActiveSets;
