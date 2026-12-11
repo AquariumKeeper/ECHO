@@ -60,9 +60,9 @@ tab, and its combat simulator plays them through timed fights. Known limits:
 - **Stat screen estimates:** Build Time to Kill and similar figures outside a fight ignore
   headshots, falloff, cover and enemy resistances.
 - **Enemies:** cadence and hit rates are estimates. Enemies stay at their distance, and
-  which enemy you shoot follows a fixed pattern. Talents that choose a target keep their
-  assumptions; those whose effects reach enemies you aren't shooting (blasts, spreads, Negotiator's
-  Dilemma's share, True Patriot's colours) need several enemies at once, and some a spacing. Skills, swaps and
+  which enemy you shoot follows a fixed pattern. Talents whose effects reach enemies you aren't shooting (blasts, spreads, Negotiator's
+  Dilemma's share, True Patriot's colours, Ostracize's mark) need several enemies at once, and some a spacing
+  or a distance. Skills, swaps and
   kits have no priority list: a skill is used as soon as it's ready, under its "Use when"
   row's condition, a repair skill once your armor is below full.
 - **Skills:** each use reads your build as it deploys and keeps that, but for the Assault

@@ -372,8 +372,11 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
         var names = pack.Pack.Talents.ToDictionary(talent => talent.ID, talent => talent.Name, StringComparer.Ordinal);
         // A buff hive owns its charges' rule (ADR 0031).
         foreach (var skill in pack.Pack.ActiveSkills) { names.TryAdd(skill.ID, skill.Name); }
-        // A cycle's key is never off, so a skill can't wait for it (ADR 0041).
-        ImmutableArray<Choice> keys = [.. pack.Pack.Simulation.Triggers.Where(rule => talents.Contains(rule.Talent) && rule.Key.Length > 0 && rule.Kind != "cycle")
+        // A cycle's key is never off, so a skill can't wait for it (ADR 0041); nor can it wait for a factor's key held on each enemy, which fights
+        // keep off in the player's state (ADR 0046, ADR 0061).
+        var hidden = pack.Pack.Simulation.TakenFactors.Select(row => row.Key).Concat(pack.Pack.Simulation.StatusDamage.Select(row => row.TakenFactor?.Key ?? ""))
+            .ToHashSet(StringComparer.Ordinal);
+        ImmutableArray<Choice> keys = [.. pack.Pack.Simulation.Triggers.Where(rule => talents.Contains(rule.Talent) && rule.Key.Length > 0 && rule.Kind != "cycle" && !hidden.Contains(rule.Key))
             .Select(rule => new Choice(rule.Key, $"{names.GetValueOrDefault(rule.Talent, rule.Talent)}: {rule.Key}"))
             // A selected skill's zone mark sets a key too (ADR 0036).
             .Concat(pack.Pack.Simulation.Skills.Where(rule => DriveBuffs && rule.Zones is { Key.Length: > 0 } && snapshot.State.Build.ActiveSkillSelections.Values.Contains(rule.Skill))

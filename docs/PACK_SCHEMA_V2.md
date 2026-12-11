@@ -604,6 +604,26 @@ only to an id that exists in the same collection.
   `cancelOn`, `consumeOn`, `cooldownFromEnd`, `activeAfter`, `shareCopies` or `target_death` reset. The stacks are one rule's, with no `duration`, `durationStat`, `refresh`, `decay`, `fromFirstGain`,
   `refreshOn`, `pool`, `bank`, `loss`, `gainWhileHolstered`, `purge`, `consumeOn`, `clearGrant`, `count`, `requires`, `within`, `shareCopies` or `target_death` reset, gained on none of the buff's events, and
   reset only by events that reset the buff too. One buff spends a key.
+- `spendsFull` is new on 2026-12-08 (ADR 0062: Adaptive Instincts), optional, `true` on a buff with `spendsStacks`: the buff waits for the
+  stacks' cap, read after all of each event's gains, so its `on` must be the stacks' only event (no `also`, `differentTypes` or
+  `everyPerType` on them). It starts on the event that fills them, or, if its own gates shut it out then, on the first of its events after.
+  It starts from off for its fixed `duration`; the stacks then stay, gaining none, and go as it ends, as for any spending buff. It takes no
+  `durationStat`, status duration, `grant`, `refill`, `limitStat` or `gainAtLockoutEnd`. The event that starts it isn't raised by it.
+- `clearsOnConsume` is new on 2026-12-08 (ADR 0062: Binary Trigger), optional, on a `buff` with an event, `consumeOn` and a key of its own,
+  not held per enemy (no `target_death`) and with no `spendsStacks`: the key of one `stacks` rule of its talent, with no `pool`, `bank` or `clearGrant`, that no rule spends or another
+  clears. When its `consumeOn` event spends the buff while it's on, the stacks are emptied; a reset ending it leaves them. `clearPause`
+  (seconds, 0 to 60, only with it): for that long after the spending the stacks gain nothing; the spending event's own gains are dropped
+  even with a pause of 0. A shared rule (`shareCopies`) can't clear a copied rule's stacks. So
+  Binary Trigger's empowered shot is a buff on `hit` with `whileKey` its pairs and `whileFull`, spent by the next `hit` (`consumeOn`), with
+  `every` 2 and `cooldownFromEnd` for the 2 s in which hits don't arm it, and `clearsOnConsume` its pairs with `clearPause` 0.5.
+- `startFull` and `consumeOne` are new on 2026-12-09 (ADR 0064: First Blood), optional, on a `stacks` rule held per player (no
+  `target_death`). With `startFull` the fight starts with the stacks at their cap. Its rule owns the key, and has no `duration` or
+  `durationStat`, `pool`, `bank`, `gainWhileHolstered`, `decay`, `maxMagazine`, `maxWith`, `loss` or `firingEvery`. With
+  `consumeOne`, its `consumeOn` event spends one stack, the soonest to expire, not all; a reset still clears them all. It needs
+  `consumeOn`, and takes no `clearGrant`, `count` or `also`. A buff's `spendsStacks` can name neither (stacks it spends have no
+  `consumeOn`, and don't start full). So First Blood's armed shot is
+  stacks of 1 (the Perfect's 2) gaining 1 (2) on `reload_empty_end`, with `startFull`, `forceHeadshot`, `consumeOn` `shot` with
+  `consumeOne`, `resetOn` `swap`, and `requires` on its setting.
 - `scaleStat` is new on 2026-11-25 (ADR 0041: True Patriot), optional, on a `cycle` rule: a stat whose value as the fight starts multiplies the phases'
   boundaries, so phases until 1, 2 and 3 change every 2 s at 2 (Waving the Flag's 1 s at 1). It must be above 0, and the cycle no longer than 600 s.
 - `whileValue` is new on 2026-11-25 (ADR 0041), optional, on a `buff`, `ready` or `stacks` rule with an event and no `whileFull` or `gainWhileHolstered`: its `whileKey` is then one
@@ -620,11 +640,31 @@ only to an id that exists in the same collection.
   enemies hold the buff, a gain on an enemy not holding it is refused (it gains nothing, and its own gates and draws aren't reached),
   and those holding it keep it. A renewal on an enemy holding it still counts; a place freed by a death or a run-out buff takes the
   next gain.
+- `anyKey` is new on 2026-12-07 (ADR 0061 stage 3b: Ostracize's mark), optional, on a gear talent's `buff` with `limitStat` (a weapon
+  talent's per-weapon copies would share it): a true-only selector
+  that's on in the player's state while any enemy holds the buff, whichever enemy is being shot, so all the player's damage reads it,
+  ticks and blasts landing on other enemies too. No other rule's key, `whileKey` or `requires`, no blast's `whileKeys`, no zone mark,
+  `takenFactors` row or status `takenFactor` may name it, nor any key another row drives (a pool's, a cover count's, a timer's and so on),
+  and one rule has it. Fights drive it (the user's setting doesn't stand there)
+  and measure its time on; other fights, and static and preview results, read it as set.
+- `endsWithGate` is new on 2026-12-07 (ADR 0061 stage 3b), optional, `true` on a `buff` with `limitStat` whose `whileKey` is a
+  count's condition (below): when the fight's group changes and the count no longer holds, the buff ends at once on every enemy
+  holding it (Ostracize's mark with one enemy left), where the source checks each second.
+- From 2026-12-07 (ADR 0061 stage 3b), a `buff`, `ready` or `stacks` rule with an event may have as its `whileKey` a `count` rule's
+  condition that follows the group: `atLeast` on a true-only selector, with no `on`, `within` or `status`, one of the count's rules
+  the gated rule's own talent's (so it runs wherever the rule does); without `whileFull`,
+  `whileArmorBelow` or `gainWhileHolstered`. The rule gains only while that many enemies or more are alive in the group, read at the
+  event before it changes anything. A fight with one enemy at a time counts that one enemy (1), for the gate and for the count's key,
+  so such a rule never gains there with `atLeast` 2, and the result says so ("With one enemy at a time these count that one enemy");
+  the dummy is one enemy too.
 - A stat a fight's rule grants an armor repair from (`armor_repair` or `missing_armor_repair` with `grantAmountStat`), and the stats that read it, no longer refuse a fight under enemy fire
   (`incoming-repair-unsupported`) from 2026-11-25 (ADR 0041), where the rule's gate can open (its cycle runs, or another rule of the fight drives its key): the rule repairs.
 - From 2026-11-25 (ADR 0041: True Patriot's Blue), in a fight with several enemies at once, an enemy's fire reads the keys of rules held on each enemy (a `target_death` reset or consume) as
   they stand on that enemy, where it was the enemy being shot's: an enemy nothing has marked holds none. Keys a rule holds for the player are the same for all, a talent on both rotated weapons
   reads its copy in hand's, and a pulse the user holds on (ADR 0036) is on for every enemy. A zone mark stays the enemy being shot's. One target with several attackers is one stream, read as the target's.
+  From 2026-12-07 (ADR 0061 stage 3b: Ostracize's x7), an enemy's fire also reads the factor keys it holds (`takenFactors` and status
+  `takenFactor` keys), which the player's state keeps off: the enemy being shot's own fire, and with one enemy at a time the target's,
+  so a pack modifier on `enemy_damage_taken_factor` with such a key applies to that enemy's fire alone.
 - On a blast (`simulation.blasts`), from 2026-11-25 (ADR 0041: Full Flag), optional: `whileKeys`, distinct keys of buff, ready or stacks rules that must all be on for the event's
   enemy as the event comes, read before the event's own rules (a kill's own gains or spends don't count; the killing bullet's do), and for a talent on both rotated weapons as its copy in hand's;
   where a fight doesn't drive one of them, it never goes off. `amountFromVictim` (in place of `amount`, on a kill): each enemy reached takes the dead enemy's maximum health and armor, the armor
@@ -632,6 +672,12 @@ only to an id that exists in the same collection.
   `whileKeys`, each held on each enemy (every rule on it cleared at `target_death`), so a fresh enemy can't set one off. An enemy the blast kills sets off its own blast the same way.
   `receiverFactor` (a stat, on a blast that deals damage): it multiplies the damage on each enemy reached, read as the blast lands in that enemy's state: the keys held on it (its Red), its
   target profile, and its distance's rules, as its own fire reads them; statuses and a zone mark stay the event enemy's. A value below 0 refuses the fight.
+- On a blast, from 2026-12-08 (ADR 0062: Binary Trigger's explosion), optional: `onTarget`, `true` on a blast with an `amount` and no
+  `receiverFactor`, on a weapon's hit event (not a kill or a skill's): its amount, read in the state after the event's own rules (so a key its
+  `whileKeys` read on, spent by the event, no longer counts), lands on the event's own enemy too, if alive, the dummy included, and with one enemy at a time
+  or no spacing, where it reaches nobody else. Its status and mark still go only to the others. An enemy it kills dies as to a status: the
+  kill is settled after the event's other rules, so it's no weapon `kill` (gear talents hear it, as any status kill), and the shot that set
+  it off isn't the killing shot. Its damage is talent damage.
 - `refillAtEnd` is new on 2026-11-25 (ADR 0040: On Point), optional, on a `buff` with an event and a duration, without `cancelOn`, a lockout or `target_death`: as its time runs out, not as a
   reset ends it, the weapon in hand is refilled (whichever weapon's talent the rule is), once nothing else is due by then: an event at that very moment, a shot or a swap among them, comes first. A reload
   already running runs on, and it's no reload event.
@@ -724,7 +770,7 @@ only to an id that exists in the same collection.
     reading the same status, from a talent with this count. With `enemiesAtOnce` the count takes over from that rule, and other
     fights keep it.
   - It only runs with `enemiesAtOnce`. In any other fight the key stays the user's assumption, so
-    a rule changes no results there.
+    a rule changes no results there, except a count a rule's `whileKey` names (2026-12-07, ADR 0061), which counts the one enemy.
 - Six trigger fields are new in v2 (2026-10-30), all optional; the writer omits
   them when unset:
   - `cancelOn` (an event) and `cancelFor` (seconds, default 0), on `buff` rules
@@ -828,6 +874,15 @@ only to an id that exists in the same collection.
   `grantAmount` 1, with no `grantDuration` or `grantInstances`. With a `chance` the use is free that share
   of the time. It acts only in fights that carry kits; without them the rule steps aside, as any rule on
   `armor_kit` does, and the result names its talent.
+- The `grant` kind `magazine_round` is new on 2026-12-09 (ADR 0065: Boomerang), optional, only on a `buff`
+  `on` `hit` or `crit`, with no `also`: `grantAmount` 1, with no `grantAmountStat`, `grantDuration` or
+  `grantInstances`. Each firing gives the shot's round back to its weapon's magazine, before the fight
+  decides on a reload or a swap, so a return on the last round keeps the magazine from emptying. It never
+  takes the magazine above its size as loaded. `crit` fires once a shot, so a shot with several critical
+  pellets rolls once. A round fired apart from the magazine (ADR 0043) comes back into the magazine,
+  which such rounds usually find full. With a `chance` it returns that share of the time. The
+  buff's key can carry the next shot's bonus, spent by `consumeOn` `shot` and cleared by `resetOn`
+  `reload` and `alsoResetOn` `swap`; a second firing while it's on renews it.
 - The event `skill_kill` and the field `chance` are new on 2026-11-08 (P13: Skilled), optional:
   - `skill_kill` fires when a skill's damage kills, its own burn or bleed included, to the gear
     talents a skill kill already reaches as `kill`. From 2026-11-08 (R84) it also reaches the talents of
@@ -955,6 +1010,10 @@ only to an id that exists in the same collection.
   `reload`, so what `reload` spends is spent before `reload_empty` gains. A reload
   started with rounds left (behind cover, for one) is `reload` only. Overflowing counts
   only reloads from empty, and the next reload of any kind ends it.
+- The event `reload_empty_end` is new on 2026-12-09 (ADR 0064: First Blood): a reload
+  that began from an empty magazine completing, for the reloaded weapon. It fires
+  right after that reload's `reload_end`. A reload begun with rounds left completes
+  as `reload_end` only. Fights reload a magazine whole, so it always ends full.
 - The event `pickup` is new in v2 (2026-10-30): a kill's dropped item (Kill
   Confirmed's trophy) being collected. When and whether it's collected is a
   simulation assumption (`pickupDelay`, `pickupChance`), not pack data.
@@ -1278,6 +1337,19 @@ only to an id that exists in the same collection.
     - The key is read in place of the user's setting. Results report its time above 0 and mean count.
   - **Other fights,** and static and preview results, keep the user's settings, and a fight with the talent but without enemy fire says
     so.
+- `simulation.skillDamageRepairs` is new on 2026-12-10 (ADR 0066: Refactor's Return to Sender), optional: a list of `{ "talent", "share",
+  "every", "bonusArmorCap", "except" }`.
+  - **Fields:** `share` is a stat, the share of the damage repaired; `every` is seconds, from 0.1 up to 60; `bonusArmorCap`, optional, is
+    a stat, a share of max armor; `except`, optional, lists active skills, each once. One row a talent.
+  - **In fights with skills under enemy fire with the talent,** driven or not: the damage the player's skills deal as they hit gathers (an
+    impact's on every enemy it reaches, and continuous damage, each cut to what the enemy has left). A status's ticks don't, nor do the
+    skills in `except`.
+    - **Each tick,** every `every` seconds from the fight's start, repairs `share` of what gathered to armor and clears it. A tick comes
+      after every other event at its time (a billionth of a second after, so continuous damage's rounding can't miss it). Damage at a
+      tick's moment counts in it. While the player is down the repair is lost. One that repaired anything sends `talent_repair`.
+    - **Bonus armor:** with `bonusArmorCap` above 0 and armor full after the repair, the whole repair also becomes bonus armor with no
+      end, up to that share of max armor in all the player's bonus armor.
+  - **Other fights,** and static and preview results, don't read it.
 - `simulation.swapStacks` is new on 2026-12-07 (ADR 0059: Busy Little Bee), optional: a list of `{ "talent", "key", "max",
   "duration" }`.
   - **Fields:** `key` is a numeric input from 0, in whole numbers, up to at least `max`, that nothing else drives (as a repairing
@@ -1295,6 +1367,88 @@ only to an id that exists in the same collection.
     - Results report the key's time above 0 and its mean.
   - **Other fights,** and static and preview results, keep the user's settings, and a fight with the talent but without a weapon
     rotation says so. So does a fight against the dummy, one enemy that never goes, which would hold the count at 1.
+- `simulation.swapCycles` is new on 2026-12-07 (ADR 0060: Counter), optional: a list of `{ "talent", "key", "values", "slots",
+  "duration", "refill" }`, `refill` optional.
+  - **Fields:** `key` is a selector that nothing else drives (no trigger's key or bank, headshot cycle, pool, cover count, zone mark,
+    target count, other count, Decoy draw, idle key, skill clock, cover timer, agent key, armor pass, nor the cover or full-armor
+    selectors); no trigger's or skill's `requires` or skill use reads it. `values` are 2 to 10 of the selector's values, each once,
+    in the order stepped (a value left out is never stepped to). `slots` are 1 to 3 weapon slots, each once. `duration` is seconds, from 0.1 up to 600.
+    `refill`, if given, is one of `values`.
+  - **Rows:** one a talent, each its own key.
+  - **In driven fights with a weapon rotation, with the talent:** the key is unset (an empty value) from the start.
+    - **A step:** each swap whose drawn weapon is in one of `slots` (at the swap's start, after its events, so they read the value
+      before it) sets the key to the next of `values`, from the first, for `duration` seconds or until the next step. A swap drawing
+      another slot neither steps nor ends anything.
+    - **Running out:** a step's end leaves the key unset and keeps the cycle's place, so the next step gives the next value. It comes
+      after every other event at its time, but before the weapon's decision then, as a swap count's bonus end does. Downs don't move
+      the cycle.
+    - **The refill:** a step into `refill` fills the drawn weapon, in hand from the swap's start, as a triggered refill does: to its
+      magazine then, with the new value, taking back a reload booked for its arrival. It fires no reload event.
+    - Results report the key's time in each value, as a cycle's, and its time with any value on.
+  - **Other fights,** and static and preview results, keep the user's settings, and a driven fight with the talent but without a weapon
+    rotation says so.
+- `simulation.takenFactors` is new on 2026-12-07 (ADR 0061 stage 3a: Opportunistic, Veer Override), optional: a list of `{ "key",
+  "stat" }`.
+  - **Fields:** `key` is as a status's `takenFactor` key: a true-only selector held only by buffs reset on `target_death` (held on each
+    enemy), none `forSkillUsed`; no rule's `whileKey` or `requires`, no blast's `whileKeys` and no zone mark names it. Each row has its
+    own key, and no status's `takenFactor` names it. From 2026-12-09 (ADR 0063: Weakest Link) the key may instead be a tier key
+    (`tierKeys`) that no trigger holds or gates on, no blast's `whileKeys` names and no zone mark sets; it's held as that row says.
+    `stat` is a stat.
+  - **In a fight where a rule drives the key:** the key stays off in the player's state (the user's setting too), so the pack's own
+    modifiers on it don't apply there. The factor is the stat, read once with the key on as the fight starts (0 to 100). Every part of
+    the player's damage an enemy takes while it holds the key is multiplied by it, read as the damage lands: weapon hits (a redirected
+    share takes its receiver's), skill hits on the enemy being shot and a skill's area and extra-target hits (each enemy's own), status
+    ticks and talent ticks, blasts and shares. A skill's batch over a stretch (a continuous window, its own status) takes each factor over
+    the part of the stretch the enemy holds its key. Factors multiply, with each other and with a status's. A fight refuses a key held by
+    a weapon talent's per-weapon copies, and a skill use waiting for the key (as for a status factor's).
+  - **Other fights** (no rule drives the key), and static and preview results, read the key as set.
+- `simulation.roamingMarks` is new on 2026-12-07 (ADR 0061 stage 3c: Agonizing Bite), optional: a list of `{ "talent", "key", "factor",
+  "critKey", "near", "far", "critSeconds", "sameDelay", "removeDelay", "retry" }`, one per talent.
+  - **Fields:** `talent` is a talent. `key` and `critKey` are two true-only selectors of the row's own that nothing else drives or reads:
+    no trigger's key, bank, `anyKey`, `whileKey` or `requires`, no headshot cycle, pool, cover count, armor pass, target count, Decoy draw,
+    slot count, armor, repair or swap count, swap cycle, clock, idle key, timer or agent key, no zone mark, blast `whileKeys` or taken
+    factor, nor the cover. `factor` is a stat. `near` is above 0 and up to `far`, which is up to 50 m. `critSeconds` and `retry` are
+    above 0, `sameDelay` and `removeDelay` from 0, all up to 600 s.
+  - **In driven fights with a distance and the talent** (one such talent a build; both weapons share it):
+    - **The search** runs `removeDelay` after the start. Two or more living enemies within `near` give a random one of them; otherwise
+      the closest within `far` (the first place on a tie). Either way the last marked is skipped while another is in reach. The last
+      marked alone waits `sameDelay`, after which it can be marked again (another in reach by then still comes first); nobody in reach
+      waits `retry`. The fight's enemies are its group, or one at a time the target (or the dummy), each at its distance; between a kill
+      and the next arrival there is nobody. Enemies don't move, so the source's drop beyond 50 m never comes.
+    - **The bite:** the player's next bullet hit (each pellet, with either weapon) on the marked enemy consumes the mark. That hit is a
+      forced critical hit (head or body as rolled) times the factor: the stat, read once with `key` on and the talent's weapon in hand
+      as the fight starts (0 to 100).
+    - **The run:** every bullet hit after that shot for `critSeconds` is a forced critical hit, past the cap; `critKey` is on in the
+      player's state meanwhile. No mark comes during the run; the search runs as it ends.
+    - **Removal:** a reload starting (as it begins: one a rotation books and takes back takes nothing), the marked enemy's death to anything but the consuming hit, or the player going down takes the
+      mark off (the run goes on), and the search runs `removeDelay` later; after a down, once up again (or at the run's end).
+    - `key` stays off in the player's state (the user's setting too), so the pack's own modifiers on it apply only through the factor.
+      Results report `key`'s time on (a mark waiting) and `critKey`'s. A skill use can't wait for either key.
+    - Its random picks draw from a stream of their own, so no other fight's draws move.
+  - **A driven fight without a distance** steps aside: the keys read the user's settings, and the result names the talent. Other fights,
+    and static and preview results, read the keys as set.
+- `simulation.targetTiers` and `simulation.tierKeys` are new on 2026-12-09 (ADR 0063: High Priority Target, Weakest Link), optional.
+  - **`targetTiers`:** a list of `{ "profile", "tiers": [{ "tier", "share" }] }`, each an `enemy_target` profile above 0, once. Its tiers
+    are 1 (ranking highest) to 3, once each, with shares above 0 summing to 1: one tier of share 1, or a mixed profile's shares of its
+    declarations, summing to 1 within 0.005 (the source's rounded percentages).
+  - **`tierKeys`:** a list of `{ "talent", "key", "pick" }`, one per talent, needing `targetTiers`. `key` is a true-only selector that
+    nothing else drives (no trigger's key, bank or `anyKey`, cycle, pool, count, armor pass, Decoy draw, idle key, timer, agent key, clock,
+    swap cycle, zone mark, roaming mark or status factor, nor the cover or full armor). `pick` is `highest` or `lowest`. Talents may share
+    a key (a talent and its Perfect), and then its pick.
+  - **In driven fights with the talent:** each enemy holds a tier: its profile's (the fight's sequence, else its chosen target), or for a
+    mixed profile a draw from the shares, made in the fight's order on a stream of its own, so no other draws move (driven fights are
+    random; without a roll the largest share would stand, the higher tier on a tie). An enemy of no profile ties with every other. The key is held by each living enemy of the
+    group whose tier is the highest (`highest`) or lowest (`lowest`) among the group's living enemies; ties all hold it. It moves at once
+    at each arrival and death (the source re-ranks on a 1 s timer). One enemy at a time, or the dummy, the one enemy holds every key
+    throughout, and needs no tier. With several at once, an enemy of a profile with no tier row is refused (`trigger-unsupported`).
+  - **Reading it:** the player's state reads the key as the enemy being shot holds it (between a kill and the next arrival, the arriving
+    one's), so a shot's modifiers on it apply to that enemy. A blast on other enemies reads the shot's state, as other keys of the enemy
+    shot do; whether a bonus belongs on projectiles alone is the rows' choice of stat. A key a `takenFactors` row names (Weakest Link) is
+    kept off in the player's state instead, and its factor multiplies all the player's damage to each enemy holding it, read as the
+    damage lands (a skill's batch over a stretch reads it as it stands, since it moves only at arrivals and deaths). A skill use can't
+    wait for a tier key, nor may one gate a rule's or a skill's `requires`, read once as the fight starts. The result notes that the
+    setting gives way.
+  - **Other fights** (without talent triggers), and static and preview results, read the keys as set.
 - `simulation.skillsIdle` is new on 2026-12-06 (ADR 0056: Streamline), optional: a list of `{ "talent", "key" }`, one per talent.
   - **The key** is a selector with only the value `true` that nothing else drives: no trigger's key or bank, headshot cycle, pool, cover
     count, zone mark, armor pass, target count, slot count or Decoy draw, nor the cover or `full_armor`. No trigger's or skill's
@@ -1405,6 +1559,12 @@ only to an id that exists in the same collection.
   living target, right after the shot's single `hit`, with the same reach as `crit_pellet`;
   a status may apply on it. A talent counting pellets, such as Afterburn on a shotgun, reads
   it instead of `hit`.
+- The event `pair_hit` is new on 2026-12-08 (ADR 0062: Binary Trigger). Each weapon's shots in a
+  fight count from 1, hit or miss, through reloads and swaps (a shotgun's shot is one, whatever its
+  pellets): odd ones are pulls, even ones releases. A release that lands on the enemy its pull
+  landed on, the pull not having killed it, fires `pair_hit`, after the shot's `headshot` or
+  `body_hit` and before its kill events. It's a weapon event, so weapon tags filter it as they do
+  `hit`. A talent's damage may start on it; a blast or a status's `applyOnHit` may not.
 - From 2026-11-03 a rule may name a set talent that no item's talent slot offers, such as Apex
   Engine. A fight selects it, as a gear talent, once its set's top bonus applies; set-piece
   credit counts. A set talent an item offers is selected through that item, as before. Such a

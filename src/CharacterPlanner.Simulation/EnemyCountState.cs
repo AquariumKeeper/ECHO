@@ -68,6 +68,20 @@ internal sealed class EnemyCountState
         early.Clear();
     }
 
+    /// <summary>
+    /// Whether a count's condition that follows the group holds now (ADR 0061: a gate on two or more living enemies), or null when no such rule
+    /// has this key. A read.
+    /// </summary>
+    public bool? Holds(string key, double at, Func<SimTriggerDefinition, double, int> present)
+    {
+        ArgumentNullException.ThrowIfNull(present);
+        foreach (var rule in rules)
+        {
+            if (rule.Key == key && rule.On.Length == 0 && rule.AtLeast > 0) { return present(rule, at) >= rule.AtLeast; }
+        }
+        return null;
+    }
+
     /// <param name="read">The state so far.</param>
     /// <param name="present">How many enemies a rule counts. Only a rule with no event reads it, and those have no status, so no time.</param>
     public ImmutableDictionary<string, string> Context(ImmutableDictionary<string, string> read, Func<SimTriggerDefinition, double, int> present)

@@ -3,7 +3,7 @@
 The planner's numbers come from sources that sometimes disagree.
 One reading on the item card or stats screen usually
 settles it. Values below are for the bundled pack
-(`y8s4-pve.2026-12-07.r221.candidate.1`).
+(`y8s4-pve.2026-12-10.r238.candidate.1`).
 
 ## How to report a reading
 
@@ -20,8 +20,9 @@ For each check, send:
 ## New in this release
 
 This release follows Year 8 Season 4: on Legendary, does a normal enemy have more health and
-armor than on Master (the game files say 2.36 times)? The gear sets and talents below are new to fights.
-Still open from the last release, read on the skill screen, with the bonus you used:
+armor than on Master (the game files say 2.36 times)? The gear sets and talents below are new to fights
+in this release and the last, as are Boomerang, First Blood, High Priority Target and Weakest Link
+under "Newly modeled talents". Still open from before, read on the skill screen, with the bonus you used:
 
 - **Transference Overclock and hives:** does each hive's cooldown shorten by 15% a Skill
   Tier (90% at tier 6, 105% overcharged), apart from Skill Haste?
@@ -80,6 +81,49 @@ Still open from the last release, read on the skill screen, with the bonus you u
 - **Busy Little Bee:** hit two enemies with the Bee, then swap away: does the bonus hold 2 stacks for 10 s on the other weapon, and on
   the Bee if you swap back within it? Swap away with no stacks, then hit enemies with the other weapon: do they count (the planner
   counts the Bee's hits only)?
+- **Counter:** with the Centurion Scabbard just equipped, swap primary to secondary: is the first group rate of fire and damage, and
+  do later swaps alternate? Let a group run its 12 s out, then swap: does the other group come (the planner keeps the order)? During
+  offense, swap to the sidearm: does the group run on, and does the pistol fire faster? Empty half the secondary, swap to the primary
+  (offense), then back (handling): is the secondary full at once at 150%, and does the reserve drop? When handling ends with its extra
+  rounds loaded, are they kept (the planner keeps them until fired)? Does the icon come as the swap starts (the planner's) or as the
+  draw ends?
+- **Opportunistic:** hit an enemy with one shotgun pellet, then swap to an assault rifle within 5 s: is the rifle's damage to it 10%
+  higher, and your skills' damage to it, and an ally's? Hit enemy A, then B, then A within 5 s: does each hold its own timer, renewed by
+  the second hit on A? Does a sidearm shotgun's hit or a turret's apply it? Is the first hit on a fresh enemy raised (the planner's
+  isn't)?
+- **Ostracize:** with one enemy and no other within 100 m, does a mark ever come (the planner's never does)? With two, hit A (marked),
+  then B, then A: is the marking hit unraised, A's later hits unchanged (or +6.9%) and B's +30%, and does hitting B leave the mark on
+  A? Are skill damage and burns on B raised too, does the 30% stop when the mark ends (15 s, or A's death), and come back only at the
+  next marking hit? Is a hit from the marked enemy 7 times one from an unmarked enemy of its type, and still so with damage-taken
+  bonuses near their cap? Does a skill hit or a grenade place the mark?
+- **Agonizing Bite:** with enemies at about 15 m, 30 m and 45 m only, which is marked (the planner: the 15 m one)? With two within 20 m,
+  is the pick random, never the last one twice running? Hit the mark in the body: is it a crit at +20% on that hit, then 5 s of crits on
+  every shot, the other weapon's too after a swap (the planner's are)? Swap away with a mark on: does it stay, and does the other
+  weapon's hit consume it? Does a mark on an enemy 55 m away drop after about 5 s? With one enemy, how long from the bite to the next
+  mark (about 8 s?), and from a reload's start (about 3 s?)?
+- **Veer Override:** at 2 Apex Engine stacks, does a skill hit mark? At 3? Does the mark hold its 10 s after the stacks run out? Does a
+  hive, firefly or chem launcher mark every enemy it damages (the planner marks only the enemy being shot)? Does a turret's shot mark,
+  and burn or cloud ticks? Does a second skill hit within 10 s renew the mark, and must an enemy wait 5 s to be marked again? Is the 20%
+  on weapon and skill damage alike, and on an ally's?
+- **Adaptive Instincts:** land 29 headshots, then reload, swap, leave combat for a minute and come back: does the 30th still start the
+  buff? With the headshot buff on, land 30 more: does the 45 s renew, or does nothing count until it ends, and does the count then start
+  from 0 (the planner's)? Start a buff and leave combat for over 45 s: is it still on, with a full 45 s on coming back? Do helmet, hand
+  and arm-armor hits count as head and body shots, foot and leg-armor hits as leg shots, and weak points, shields and enemy drones as none?
+  Does a killing bullet count (the planner's does), and a headshot toward the 65 body shots (the planner's doesn't)? With the Chameleon
+  holstered, do the other weapon's hits count, and does a running buff raise it?
+- **Binary Trigger:** hold the trigger: does the release fire only on letting go, how short can the pull-to-release gap be, and is 400
+  RPM per bullet (the planner's) or per pull? At 7 stacks, which bullet takes the amplified damage and the explosion: the hit after the
+  next (the planner's), or the next? Is a miss between them ignored? Pull on enemy A and release on B (or a miss, or a pull that kills
+  A): no stack? Do stacks stay through a reload, a swap and leaving combat, and stop at 7? Is the amplified bullet 6 times the same shot,
+  body and head? Does a pair completed just after the explosion count (the planner loses pairs for 0.5 s)? Does the explosion hurt the
+  enemy hit as well as others within 7 m, the same at 1 m and 6 m, at 5 times the listed per-bullet damage whatever the headshot or
+  crit? Can it crit, and do its kills set off kill talents? After an explosion, is there a 2 s wait before the next shot can arm? Armed
+  at 7, swap: does the other weapon's next hit take it and set off the explosion (the planner's doesn't)?
+- **Refactor:** with four pieces, below full armor and out of enemy fire, does armor rise as each skill hits (a Sticky Bomb, a Seeker Mine,
+  an Assault Turret, the Incinerator's flame), and not from a burn's ticks, the Gas Bomber's poison or the Oxidizer's cloud? Is it 10% of
+  the damage shown, 25% with Increased Interest, and 30% when a blast hits three? On a nearly dead enemy, is it 10% of the hit or of what
+  the enemy had left (the planner's)? With Over-engineered and armor just below full, does one big hit give the whole repair as bonus
+  armor (the planner's) or only what filling armor left over? Does the bonus armor stay, and do other bonuses count toward its 80%?
 - **Precision Strike:** kill an enemy beyond 20 m, holster the weapon, draw it again: is the stack still there? Does the bonus raise a
   turret's damage?
 - **Intimidate:** with bonus armor from a shield's Protector or a kit, how fast do the stacks climb, and do they go at once when the
@@ -356,9 +400,22 @@ and what you were shooting at.
 
 - **Boomerang:** fire a full magazine at a target and count the rounds fired before
   reloading, with a known critical hit chance. The planner expects the magazine to
-  last 1 / (1 - 0.5 x crit chance x hit rate) times as long.
+  last 1 / (1 - 0.5 x crit chance x hit rate) times as long. Fights roll each
+  critical hit, give the round back at the hit, and put the bonus on the next shot
+  fired: does a critical hit on the last round stop the reload, is the hit after a
+  return x1.4 (the Perfect x1.5) on its own rather than added to other weapon damage,
+  does a miss spend it, does it time out, and does a reload or a swap lose it?
+- **High Priority Target and Weakest Link:** with a Tier 1 enemy (a Medic or a Tank)
+  and Assaults in combat, do only the Tier 1's hits take High Priority Target's x2.25,
+  and only the Assaults' Weakest Link's x1.3? As the Tier 1 dies, do the rest take both,
+  and how soon? Does Weakest Link raise your skills, burns and bleeds too (fights say
+  so), and High Priority Target your bullets alone? With both on one enemy, x2.925?
 - **First Blood:** with an 8x scope, check whether the first shot after any reload
-  counts as a headshot, or only after reloading from empty as the text says.
+  counts as a headshot, or only after reloading from empty as the text says. Fights
+  arm it (two for the Perfect) at the fight's start and as a reload from empty
+  completes, spend one at each shot fired, hit or miss, and lose it at a swap: does a
+  hip-fired shot spend it unforced, does leaving combat arm it again, does swapping
+  away and back lose it, and does the Model 700's round-by-round reload ever arm it?
 
 - **Headhunter:** after a headshot kill, read the damage of your next hit and the
   killing blow's. The planner adds 125% of the killing blow, capped at 800% of

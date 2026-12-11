@@ -166,16 +166,16 @@
       "characterplanner.application": {
         "type": "Project",
         "dependencies": {
-          "CharacterPlanner.Core": "[0.2.0-beta.10, )",
-          "CharacterPlanner.Simulation": "[0.2.0-beta.10, )"
+          "CharacterPlanner.Core": "[0.2.0-beta.11, )",
+          "CharacterPlanner.Simulation": "[0.2.0-beta.11, )"
         }
       },
       "characterplanner.cli": {
         "type": "Project",
         "dependencies": {
-          "CharacterPlanner.Application": "[0.2.0-beta.10, )",
-          "CharacterPlanner.Infrastructure": "[0.2.0-beta.10, )",
-          "CharacterPlanner.Legacy": "[0.2.0-beta.10, )"
+          "CharacterPlanner.Application": "[0.2.0-beta.11, )",
+          "CharacterPlanner.Infrastructure": "[0.2.0-beta.11, )",
+          "CharacterPlanner.Legacy": "[0.2.0-beta.11, )"
         }
       },
       "characterplanner.core": {
@@ -184,20 +184,20 @@
       "characterplanner.infrastructure": {
         "type": "Project",
         "dependencies": {
-          "CharacterPlanner.Application": "[0.2.0-beta.10, )",
-          "CharacterPlanner.Core": "[0.2.0-beta.10, )"
+          "CharacterPlanner.Application": "[0.2.0-beta.11, )",
+          "CharacterPlanner.Core": "[0.2.0-beta.11, )"
         }
       },
       "characterplanner.legacy": {
         "type": "Project",
         "dependencies": {
-          "CharacterPlanner.Core": "[0.2.0-beta.10, )"
+          "CharacterPlanner.Core": "[0.2.0-beta.11, )"
         }
       },
       "characterplanner.simulation": {
         "type": "Project",
         "dependencies": {
-          "CharacterPlanner.Core": "[0.2.0-beta.10, )"
+          "CharacterPlanner.Core": "[0.2.0-beta.11, )"
         }
       }
     },

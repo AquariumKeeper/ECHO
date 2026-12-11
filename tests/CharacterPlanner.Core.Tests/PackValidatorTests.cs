@@ -990,6 +990,69 @@ public sealed class PackValidatorTests
     }
 
     [Fact]
+    public void SwapCyclesValidateAndRoundTrip()
+    {
+        // ADR 0060: a known talent's cycle, one row a talent, each its own key, a selector nothing else drives; 2 to 10 of its values, each
+        // once (one left out is never stepped to); 1 to 3 weapon slots, each once; a step from 0.1 up to 600 seconds; a refill on one of the
+        // values, or none.
+        string[] eleven = [.. Enumerable.Range(0, 11).Select(n => $"v{n}")];
+        GamePack With(params SimSwapCycle[] rows) => Pack with
+        {
+            Selectors = [.. Pack.Selectors, new() { ID = "group", Name = "Group", Values = ["handling", "offense", "spare", .. eleven] },
+                new() { ID = "group_2", Name = "Group 2", Values = ["handling", "offense"] }],
+            NumericContextInputs = [.. Pack.NumericContextInputs, new() { ID = "count", Name = "Count", Min = 0, Max = 10, Step = 1, Default = 0 }],
+            Simulation = Pack.Simulation with { SwapCycles = [.. rows] }
+        };
+        var row = new SimSwapCycle { Talent = "talent_holster", Key = "group", Values = ["offense", "handling"], Slots = ["primary_weapon", "secondary_weapon"], Duration = 12, Refill = "handling" };
+        foreach (var good in new[] { new[] { row }, [row with { Refill = "", Duration = 0.1, Slots = ["secondary_weapon"] },
+            row with { Talent = "talent_killer", Key = "group_2", Values = ["handling", "offense"], Duration = 600 }] })
+        {
+            var result = PackValidator.Load(PackWriter.Write(With(good)));
+            Assert.Empty(result.Diagnostics);
+            var read = result.Compiled!.Pack.Simulation.SwapCycles;
+            Assert.Equal(good.Length, read.Length);
+            for (var i = 0; i < good.Length; i++)
+            {
+                Assert.Equal((good[i].Talent, good[i].Key, good[i].Duration, good[i].Refill), (read[i].Talent, read[i].Key, read[i].Duration, read[i].Refill));
+                Assert.Equal(good[i].Values, read[i].Values);
+                Assert.Equal(good[i].Slots, read[i].Slots);
+            }
+        }
+        Assert.DoesNotContain("swapCycles", System.Text.Encoding.UTF8.GetString(PackWriter.Write(Pack)[PackFiles.Simulation].Span), StringComparison.Ordinal);
+        foreach (var (bad, field) in new (SimSwapCycle, string)[]
+        {
+            (row with { Talent = "nope" }, "talent"),
+            (row with { Key = "nope" }, "key"), (row with { Key = "count" }, "key"),
+            (row with { Values = ["offense"] }, "values"), (row with { Values = ["offense", "offense"] }, "values"),
+            (row with { Values = ["offense", "nope"], Refill = "" }, "values"), (row with { Values = [.. eleven], Refill = "" }, "values"),
+            (row with { Slots = [] }, "slots"), (row with { Slots = ["mask"] }, "slots"), (row with { Slots = ["primary_weapon", "primary_weapon"] }, "slots"),
+            (row with { Duration = 0.05 }, "duration"), (row with { Duration = 601 }, "duration"), (row with { Duration = double.NaN }, "duration"),
+            (row with { Refill = "spare" }, "refill")
+        })
+        {
+            Assert.Contains(PackValidator.Validate(With(bad)).Diagnostics,
+                d => d.Code == "bad-sim-swap-cycle" && d.Path == "simulation.swapCycles[0]." + field);
+        }
+        // Two rows of a talent, or two rows on a key, are refused.
+        Assert.Contains(PackValidator.Validate(With(row, row with { Key = "group_2" })).Diagnostics,
+            d => d.Code == "bad-sim-swap-cycle" && d.Path == "simulation.swapCycles[1].talent");
+        Assert.Contains(PackValidator.Validate(With(row, row with { Talent = "talent_killer" })).Diagnostics,
+            d => d.Code == "bad-sim-swap-cycle" && d.Path == "simulation.swapCycles[1].key");
+        // Ten distinct values are allowed.
+        Assert.DoesNotContain(PackValidator.Validate(With(row with { Values = [.. eleven[..10]], Refill = "" })).Diagnostics, d => d.Code == "bad-sim-swap-cycle");
+        // A rule may not hold the key, nor be gated on it, nor a skill require it.
+        var rule = new SimTriggerDefinition { Talent = "talent_killer", Key = "group", On = "kill", Kind = "buff", Duration = 5 };
+        var one = With(row);
+        Assert.Contains(PackValidator.Validate(one with { Simulation = one.Simulation with { Triggers = [rule] } }).Diagnostics,
+            d => d.Code == "bad-sim-swap-cycle" && d.Path == "simulation.swapCycles[0].key");
+        Assert.Contains(PackValidator.Validate(one with { Simulation = one.Simulation with { Triggers = [rule with { Key = "group_2", RequiresContext = ImmutableDictionary<string, string>.Empty.Add("group", "offense") }] } }).Diagnostics,
+            d => d.Code == "bad-sim-trigger" && d.Path == "simulation.triggers[0].requires.group");
+        var gated = Pack.Simulation.Skills.Single() with { RequiresContext = ImmutableDictionary<string, string>.Empty.Add("group", "offense") };
+        Assert.Contains(PackValidator.Validate(one with { Simulation = one.Simulation with { Skills = [gated] } }).Diagnostics,
+            d => d.Code == "bad-sim-skill" && d.Path == "simulation.skills[0].requires.group");
+    }
+
+    [Fact]
     public void DecoyDrawsValidateAndRoundTrip()
     {
         // ADR 0053: a known talent's key, one row a talent, a selector with only the value true that nothing else drives; talents may share
@@ -1536,6 +1599,137 @@ public sealed class PackValidatorTests
         Refused(gated with { Simulation = gated.Simulation with { Triggers = [.. gated.Simulation.Triggers, new() { Talent = "talent_holster", Key = "overwatch_active", On = "hit", Kind = "buff", Duration = 1, WhileKey = "combustion" }] } }, "key");
         Refused(gated with { Simulation = gated.Simulation with { StatusDamage = [.. gated.Simulation.StatusDamage, new() { Status = "bleeding", Tick = "total_damage", Period = 0.5, TakenFactor = good }] } }, "key");
         Assert.Contains(PackValidator.Validate(WithFactor(good with { Stat = "nowhere" })).Diagnostics, d => d.Path == "simulation.statusDamage[0].takenFactor.stat");
+    }
+
+    [Fact]
+    public void EnemyTakenFactorsValidateAndRoundTrip()
+    {
+        // ADR 0061 stage 3a: simulation.takenFactors, a factor on all the player's damage, with a key as a status's factor needs; each its own
+        // key, which no status's factor names.
+        var good = new SimTakenFactor { Key = "combustion", Stat = "total_damage" };
+        GamePack With(params SimTakenFactor[] rows)
+        {
+            var pack = WithDebuff(rule => rule);
+            return pack with { Simulation = pack.Simulation with { TakenFactors = [.. rows] } };
+        }
+        var result = PackValidator.Load(PackWriter.Write(With(good)));
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(good, Assert.Single(result.Compiled!.Pack.Simulation.TakenFactors));
+        Assert.DoesNotContain("takenFactors", System.Text.Encoding.UTF8.GetString(PackWriter.Write(Pack)[PackFiles.Simulation].Span), StringComparison.Ordinal);
+        void Refused(GamePack pack, string path) =>
+            Assert.Contains(PackValidator.Validate(pack).Diagnostics, d => d.Code is "bad-sim-taken-factor" or "bad-sim-status-damage" && d.Path == path);
+        Refused(With(good with { Key = "headshot_mode" }), "simulation.takenFactors[0].key");
+        Refused(With(good with { Key = "overwatch_active" }), "simulation.takenFactors[0].key");
+        Refused(With(good, good), "simulation.takenFactors[1].key");
+        var reset = With(good);
+        Refused(reset with { Simulation = reset.Simulation with { Triggers = [.. reset.Simulation.Triggers.Select(rule => rule.Key == "combustion" ? rule with { ResetOn = "" } : rule)] } },
+            "simulation.takenFactors[0].key");
+        Refused(reset with { Simulation = reset.Simulation with { Triggers = [.. reset.Simulation.Triggers, new() { Talent = "talent_holster", Key = "overwatch_active", On = "hit", Kind = "buff", Duration = 1, WhileKey = "combustion" }] } },
+            "simulation.takenFactors[0].key");
+        // A status's factor and a row may not share a key, either way round.
+        var both = WithFactor(good) with { Simulation = WithFactor(good).Simulation with { TakenFactors = [good] } };
+        Refused(both, "simulation.takenFactors[0].key");
+        Refused(both, "simulation.statusDamage[0].takenFactor.key");
+        Assert.Contains(PackValidator.Validate(With(good with { Stat = "nowhere" })).Diagnostics, d => d.Path == "simulation.takenFactors[0].stat");
+    }
+
+    [Fact]
+    public void OstracizeMarkFieldsValidateAndRoundTrip()
+    {
+        // ADR 0061 stage 3b: a mark one enemy holds at a time, gained while a count of the living group holds, ending everywhere when it
+        // fails (endsWithGate), and shown on the player while any enemy holds it (anyKey).
+        GamePack With(Func<SimTriggerDefinition, SimTriggerDefinition> change, Func<SimTriggerDefinition, SimTriggerDefinition>? count = null, params SimTriggerDefinition[] more) => Pack with
+        {
+            Selectors = [.. Pack.Selectors, new() { ID = "ost_mark", Name = "Marked", Values = ["true"] }, new() { ID = "ost_any", Name = "A mark", Values = ["true"] },
+                new() { ID = "ost_crowd", Name = "Two or more", Values = ["true"] }],
+            Stats = [.. Pack.Stats, new() { ID = "mark_limit", Name = "Mark limit", Formula = "1" }],
+            Simulation = Pack.Simulation with
+            {
+                Triggers =
+                [
+                    (count ?? (rule => rule))(new() { Talent = "talent_party", Key = "ost_crowd", Kind = "count", AtLeast = 2 }),
+                    change(new() { Talent = "talent_party", Key = "ost_mark", On = "hit", Kind = "buff", Duration = 15, NoRenew = true, ResetOn = "target_death",
+                        LimitStat = "mark_limit", LimitBlocks = true, WhileKey = "ost_crowd", EndsWithGate = true, AnyKey = "ost_any" }),
+                    .. more
+                ]
+            }
+        };
+        var loaded = PackValidator.Load(PackWriter.Write(With(rule => rule)));
+        Assert.Empty(loaded.Diagnostics);
+        var read = loaded.Compiled!.Pack.Simulation.Triggers[1];
+        Assert.Equal(("ost_any", true, "ost_crowd"), (read.AnyKey, read.EndsWithGate, read.WhileKey));
+        var written = System.Text.Encoding.UTF8.GetString(PackWriter.Write(Pack)[PackFiles.Simulation].Span);
+        Assert.DoesNotContain("anyKey", written, StringComparison.Ordinal);
+        Assert.DoesNotContain("endsWithGate", written, StringComparison.Ordinal);
+        void Refused(GamePack pack, string field) =>
+            Assert.Contains(PackValidator.Validate(pack).Diagnostics, d => d.Code == "bad-sim-trigger" && d.Path == "simulation.triggers[1]." + field);
+        // anyKey: on a limited buff, a true-only selector of its own that no rule turns on or gates on.
+        Refused(With(rule => rule with { LimitStat = "", LimitBlocks = false }), "anyKey");
+        Refused(With(rule => rule with { AnyKey = "ost_mark" }), "anyKey");
+        Refused(With(rule => rule with { AnyKey = "headshot_mode" }), "anyKey");
+        // A weapon talent's per-weapon copies would share it; and a key another row drives is refused.
+        Refused(With(rule => rule with { Talent = "talent_killer" }, count => count with { Talent = "talent_killer" }), "anyKey");
+        var pooled = With(rule => rule);
+        Refused(pooled with { Simulation = pooled.Simulation with { Pools = [new() { Talent = "talent_party", Key = "ost_any" }] } }, "anyKey");
+        Refused(With(rule => rule, more: new SimTriggerDefinition { Talent = "talent_killer", Key = "ost_any", On = "kill", Kind = "buff", Duration = 1 }), "anyKey");
+        Refused(With(rule => rule, more: new SimTriggerDefinition { Talent = "talent_killer", Key = "overwatch_active", On = "kill", Kind = "buff", Duration = 1, WhileKey = "ost_any" }), "anyKey");
+        // endsWithGate: a limited buff whose gate is a count's condition.
+        Refused(With(rule => rule with { WhileKey = "" }), "endsWithGate");
+        Refused(With(rule => rule with { LimitStat = "", LimitBlocks = false, AnyKey = "" }), "endsWithGate");
+        // A count gate follows the group: no event, range or status; and the rule reading it takes no whileFull.
+        Refused(With(rule => rule, count => count with { On = "reload" }), "whileKey");
+        Refused(With(rule => rule, count => count with { On = "reload" }), "endsWithGate");
+        Refused(With(rule => rule with { WhileFull = true }), "whileKey");
+        // The count must be the gated rule's own talent's, so it runs wherever the rule does.
+        Refused(With(rule => rule, count => count with { Talent = "talent_copier" }), "whileKey");
+        Refused(With(rule => rule with { Kind = "status", Status = "burning", Duration = 3, NoRenew = false, LimitStat = "", LimitBlocks = false, AnyKey = "", EndsWithGate = false, ResetOn = "" }),
+            "whileKey");
+    }
+
+    [Fact]
+    public void RoamingMarksValidateAndRoundTrip()
+    {
+        // ADR 0061 stage 3c: a talent's mark on an enemy in reach (Agonizing Bite): two true-only selectors of its own, a factor stat, reaches
+        // and times in bounds.
+        GamePack With(Func<SimRoamingMark, SimRoamingMark> change, params SimRoamingMark[] more) => Pack with
+        {
+            Selectors = [.. Pack.Selectors, new() { ID = "bite_mark", Name = "Marked", Values = ["true"] }, new() { ID = "bite_crits", Name = "Crits", Values = ["true"] }],
+            Simulation = Pack.Simulation with
+            {
+                RoamingMarks =
+                [
+                    change(new() { Talent = "talent_killer", Key = "bite_mark", Factor = Pack.Stats[0].ID, CritKey = "bite_crits", Near = 40, Far = 50, CritSeconds = 5,
+                        SameDelay = 3, RemoveDelay = 0.2, Retry = 0.5 }),
+                    .. more
+                ]
+            }
+        };
+        var loaded = PackValidator.Load(PackWriter.Write(With(row => row)));
+        Assert.Empty(loaded.Diagnostics);
+        Assert.Equal(With(row => row).Simulation.RoamingMarks[0], loaded.Compiled!.Pack.Simulation.RoamingMarks[0]);
+        var written = System.Text.Encoding.UTF8.GetString(PackWriter.Write(Pack)[PackFiles.Simulation].Span);
+        Assert.DoesNotContain("roamingMarks", written, StringComparison.Ordinal);
+        void Refused(GamePack pack, string field, string code = "bad-sim-roaming-mark") =>
+            Assert.Contains(PackValidator.Validate(pack).Diagnostics, d => d.Code == code && d.Path == "simulation.roamingMarks[0]." + field);
+        Refused(With(row => row with { Talent = "missing" }), "talent");
+        // One row a talent; and two rows can't share a key.
+        var twice = PackValidator.Validate(With(row => row, With(row => row).Simulation.RoamingMarks[0])).Diagnostics;
+        Assert.Contains(twice, d => d.Code == "bad-sim-roaming-mark" && d.Path == "simulation.roamingMarks[1].talent");
+        Assert.Contains(twice, d => d.Code == "bad-sim-roaming-mark" && d.Path == "simulation.roamingMarks[1].key");
+        Refused(With(row => row with { Key = "headshot_mode" }), "key");
+        Refused(With(row => row with { CritKey = "bite_mark" }), "critKey");
+        Refused(With(row => row with { Key = "missing" }), "key");
+        Refused(With(row => row with { Factor = "missing" }), "factor", "unknown-stat");
+        // A key another row drives is refused.
+        var pooled = With(row => row);
+        Refused(pooled with { Simulation = pooled.Simulation with { Pools = [new() { Talent = "talent_party", Key = "bite_crits" }] } }, "critKey");
+        Refused(With(row => row with { Near = 0 }), "far");
+        Refused(With(row => row with { Near = 60 }), "far");
+        Refused(With(row => row with { Far = double.PositiveInfinity }), "far");
+        Refused(With(row => row with { CritSeconds = 0 }), "critSeconds");
+        Refused(With(row => row with { Retry = 0 }), "critSeconds");
+        Refused(With(row => row with { SameDelay = -1 }), "critSeconds");
+        Refused(With(row => row with { RemoveDelay = 601 }), "critSeconds");
     }
 
     // Striker's shape (R169): a loss by the count every second, and a cap a gear talent raises.
@@ -2205,6 +2399,76 @@ public sealed class PackValidatorTests
         var paths = PackValidator.Validate(With(forcing with { ForceHeadshot = false })).Diagnostics.Where(diagnostic => diagnostic.Code == "bad-sim-trigger")
             .Select(diagnostic => diagnostic.Path[diagnostic.Path.LastIndexOf('.')..]).Order(StringComparer.Ordinal);
         Assert.Equal([".forceCritical", ".forceWholeShot"], paths);
+    }
+
+    [Fact]
+    public void StacksStartingFullAndSpentOneAtATimeAreCheckedAndRoundTrip()
+    {
+        // ADR 0064: First Blood's armed shots start full, fill again as a reload begun empty completes, and each shot spends one.
+        var armed = new SimTriggerDefinition
+        {
+            Talent = "talent_killer",
+            Key = "stacks",
+            On = "reload_empty_end",
+            Kind = "stacks",
+            Max = 2,
+            Gain = 2,
+            StartFull = true,
+            ForceHeadshot = true,
+            ConsumeOn = "shot",
+            ConsumeOne = true,
+            ResetOn = "swap"
+        };
+        GamePack With(params SimTriggerDefinition[] rules) => Pack with { Simulation = Pack.Simulation with { Triggers = [.. Pack.Simulation.Triggers.Where(entry => entry.Key != "stacks"), .. rules] } };
+        var loaded = PackValidator.Load(PackWriter.Write(With(armed)));
+        Assert.Empty(loaded.Diagnostics);
+        var read = loaded.Compiled!.Pack.Simulation.Triggers.Single(entry => entry.Key == "stacks");
+        Assert.Equal(("reload_empty_end", true, true), (read.On, read.StartFull, read.ConsumeOne));
+        int Path(GamePack pack, string field) => PackValidator.Validate(pack).Diagnostics.Count(diagnostic => diagnostic.Code == "bad-sim-trigger" && diagnostic.Path.EndsWith(field, StringComparison.Ordinal));
+        // startFull: stacks with no time of their own, held per player, owning their key.
+        Assert.Equal(1, Path(With(armed with { Duration = 5 }), ".startFull"));
+        Assert.Equal(1, Path(With(armed with { ResetOn = "target_death" }), ".startFull"));
+        Assert.Equal(1, Path(With(armed with { Pool = "pool", PoolMax = 2 }), ".startFull"));
+        Assert.Equal(2, Path(With(armed, armed with { On = "kill", ConsumeOne = false }), ".startFull"));
+        // consumeOne: a consume to spend from, no clear grant or count, and no buff spending the stacks.
+        Assert.Equal(1, Path(With(armed with { ConsumeOn = "", ForceHeadshot = false }), ".consumeOne"));
+        Assert.Equal(1, Path(With(armed with { Count = 2 }), ".consumeOne"));
+        Assert.Equal(1, Path(With(armed with { ClearGrant = "shield_repair", ClearAmount = 0.1 }), ".consumeOne"));
+        // A buff can't spend stacks starting full (the spender's own check).
+        var spender = new SimTriggerDefinition { Talent = "talent_killer", Key = "spender", On = "hit", Kind = "buff", Duration = 1, SpendsStacks = "stacks" };
+        var plain = new SimTriggerDefinition { Talent = "talent_killer", Key = "stacks", On = "kill", Kind = "stacks", Max = 2 };
+        Assert.Equal(0, Path(With(plain, spender), ".spendsStacks"));
+        Assert.Equal(1, Path(With(plain with { StartFull = true }, spender), ".spendsStacks"));
+    }
+
+    [Fact]
+    public void AReturnedRoundIsCheckedAndRoundTrips()
+    {
+        // ADR 0065: Boomerang's return is one round, granted by a buff heard at the shot's own crit (or hit).
+        var returning = Pack.Simulation.Triggers.First(entry => entry.Kind == "buff") with
+        {
+            On = "crit",
+            Duration = 0,
+            Chance = 0.5,
+            ConsumeOn = "shot",
+            ResetOn = "reload",
+            AlsoResetOn = "swap",
+            Grant = "magazine_round",
+            GrantAmount = 1
+        };
+        GamePack With(SimTriggerDefinition rule) => Pack with { Simulation = Pack.Simulation with { Triggers = [.. Pack.Simulation.Triggers.Where(entry => entry.Key != rule.Key), rule] } };
+        var loaded = PackValidator.Load(PackWriter.Write(With(returning)));
+        Assert.Empty(loaded.Diagnostics);
+        var read = loaded.Compiled!.Pack.Simulation.Triggers.Single(entry => entry.Key == returning.Key);
+        Assert.Equal(("magazine_round", 1d, "crit"), (read.Grant, read.GrantAmount, read.On));
+        int Grants(SimTriggerDefinition rule) => PackValidator.Validate(With(rule)).Diagnostics.Count(diagnostic => diagnostic.Code == "bad-sim-trigger" && diagnostic.Path.EndsWith(".grant", StringComparison.Ordinal));
+        Assert.Equal(0, Grants(returning with { On = "hit" }));
+        Assert.Equal(1, Grants(returning with { On = "kill" }));
+        Assert.Equal(1, Grants(returning with { GrantAmount = 0.5 }));
+        Assert.Equal(1, Grants(returning with { GrantDuration = 5 }));
+        Assert.Equal(1, Grants(returning with { GrantAmount = 0, GrantAmountStat = Pack.Stats[0].ID }));
+        // A buff's also is refused before its grant is read.
+        Assert.Contains(PackValidator.Validate(With(returning with { Also = [new() { On = "kill", Gain = 1 }] })).Diagnostics, diagnostic => diagnostic.Code == "bad-sim-trigger");
     }
 
     [Fact]

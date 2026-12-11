@@ -303,6 +303,9 @@ public static class DummyWeaponSimulator
         CombatTriggerState? combat = null;
         EnemyCountState? enemyCounts = null;
         var uncountedKeys = ImmutableArray<string>.Empty;
+        // ADR 0061: the counts gates read that a fight with one enemy at a time counts as that one, and every count the fight runs.
+        var aloneKeys = ImmutableArray<string>.Empty;
+        IReadOnlySet<string> countKeys = ImmutableHashSet<string>.Empty;
         var kitlessTalents = ImmutableArray<string>.Empty;
         var swaplessTalents = ImmutableArray<string>.Empty;
         var distancelessTalents = ImmutableArray<string>.Empty;
@@ -335,6 +338,8 @@ public static class DummyWeaponSimulator
         SimHeadshotCycle? cycleRow = null;
         // A talent's pool of empowered hits (ADR 0048: Dead Man's Hand), in driven fights; its key is driven like a trigger's.
         SimPool? poolRow = null;
+        // ADR 0061 stage 3c: a talent's mark on an enemy in reach (Agonizing Bite), in driven fights with a distance.
+        SimRoamingMark? roamingRow = null;
         // Talents' counts stepping with the open cover cycle (ADR 0049: Umbra Initiative), in driven fights with it; in other fights their rows
         // step aside and the user's settings stand.
         SimCoverStacks[] coverStackRows = [], coverRowsAside = [];
@@ -352,6 +357,8 @@ public static class DummyWeaponSimulator
         var secondsUsed = false;
         var reloadEndUsed = false;
         var hitPelletUsed = false;
+        // ADR 0062: whether a rule hears a pull and its release landing on one enemy (Binary Trigger's stacks).
+        var pairHitUsed = false;
         var selected = new HashSet<string>(StringComparer.Ordinal);
         // Set talents a fight runs at their set's top bonus, and active specialization nodes: owners checked at setup.
         var setTalents = new HashSet<string>(StringComparer.Ordinal);
@@ -387,6 +394,12 @@ public static class DummyWeaponSimulator
         var drawDecoyOut = !drawRows.IsEmpty && options.IncludeSkills && pack.Pack.Simulation.Skills.Any(rule => rule.DecoyHealth.Length > 0 && build.ActiveSkillSelections.Values.Contains(rule.Skill));
         string DrawVerb(string one, string many) => drawRows.Select(row => RuleOwnerName(pack.Pack, row.Talent)).Distinct(StringComparer.Ordinal).Count() == 1 ? one : many;
         foreach (var key in drawKeys) { context = context.SetItem(key, ""); }
+        // ADR 0063: keys held on the highest or lowest tier of enemy present (High Priority Target, Weakest Link), in driven fights, in place
+        // of the user's settings. The fight starts with each key on (one enemy holds both), but a key a taken factor names, which is kept off in
+        // the player's state. Off is an empty value, as above. Other fights, static and preview results leave the settings.
+        var tierRows = options.DriveSimpleBuffs ? pack.Pack.Simulation.TierKeys.Where(row => selected.Contains(row.Talent)).ToImmutableArray() : [];
+        var tierKeys = tierRows.Select(row => row.Key).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToImmutableArray();
+        foreach (var key in tierKeys) { context = context.SetItem(key, pack.Pack.Simulation.TakenFactors.Any(row => row.Key == key) ? "" : "true"); }
         // ADR 0054: counts for each skill slot (Kinetic Momentum), built while the slot isn't cooling, in driven fights with skills: from 0,
         // on the fight's ticks, in place of the user's settings. In other fights, static and preview results the settings stand.
         var stackRows = pack.Pack.Simulation.SkillStacks.Where(row => selected.Contains(row.Talent)).ToImmutableArray();
@@ -404,12 +417,20 @@ public static class DummyWeaponSimulator
         var repairStackRows = pack.Pack.Simulation.RepairStacks.Where(row => selected.Contains(row.Talent)).ToImmutableArray();
         var repairStacks = options.DriveSimpleBuffs && options.IncludeIncoming ? repairStackRows : [];
         foreach (var row in repairStacks) { context = context.SetItem(row.Key, row.Start.ToString(CultureInfo.InvariantCulture)); }
+        // ADR 0066: armor repairs from the damage skills deal (Return to Sender), in fights with skills under enemy fire.
+        var skillRepairRows = options.IncludeSkills && options.IncludeIncoming ? pack.Pack.Simulation.SkillDamageRepairs.Where(row => selected.Contains(row.Talent)).ToImmutableArray() : [];
         // ADR 0059: counts of enemies hit, cashed in at a swap away (Busy Little Bee), in driven fights with a weapon rotation against
         // targets: 0 until a swap starts a bonus, in place of the user's settings. Against the dummy, one enemy that never goes, other
         // fights, static and preview results the settings stand.
         var swapStackRows = pack.Pack.Simulation.SwapStacks.Where(row => selected.Contains(row.Talent)).ToImmutableArray();
         var swapStacks = options.DriveSimpleBuffs && options.Rotation is not null && targeted ? swapStackRows : [];
         foreach (var row in swapStacks) { context = context.SetItem(row.Key, "0"); }
+        // ADR 0060: groups stepped through at swaps (Counter), in driven fights with a weapon rotation: unset until the first counted swap
+        // (the owner, 2026-12-07), in place of the user's settings. Fights without a rotation, other fights, static and preview results keep
+        // the settings.
+        var swapCycleRows = pack.Pack.Simulation.SwapCycles.Where(row => selected.Contains(row.Talent)).ToImmutableArray();
+        var swapCycles = options.DriveSimpleBuffs && options.Rotation is not null ? swapCycleRows : [];
+        foreach (var row in swapCycles) { context = context.SetItem(row.Key, ""); }
         // ADR 0056: keys on while no skill is deployed or on cooldown (Streamline), in driven fights with skills, in place of the user's
         // settings; off is an empty value. Driven fights without skills, other fights, static and preview results keep the settings.
         var idleRows = pack.Pack.Simulation.SkillsIdle.Where(row => selected.Contains(row.Talent)).ToImmutableArray();
@@ -492,12 +513,17 @@ public static class DummyWeaponSimulator
                 unfiredBonusTalents = [.. combatRules.Where(rule => rule.Kind == "bonus_armor").Select(rule => rule.Talent).Distinct(StringComparer.Ordinal)
                     .Select(id => RuleOwnerName(pack.Pack, id)).Order(StringComparer.Ordinal)];
             }
-            // Only a fight with several enemies knows who's around. One at a time, the talents read the user's assumption.
-            var countRules = options.EnemiesAtOnce is null ? [] : groups[nameof(EnemyCountState)].ToArray();
+            // Only a fight with several enemies knows who's around. One at a time, the talents read the user's assumption, but a count a rule
+            // gates on (ADR 0061: Ostracize's two or more) counts the one enemy.
+            bool GateCount(SimTriggerDefinition count) => count.On.Length == 0 && count.AtLeast > 0 && count.Within == 0 && count.Status.Length == 0 &&
+                groups[nameof(TimedBuffState)].Any(rule => rule.WhileKey == count.Key);
+            var countRules = options.EnemiesAtOnce is null ? groups[nameof(EnemyCountState)].Where(GateCount).ToArray() : groups[nameof(EnemyCountState)].ToArray();
+            aloneKeys = options.EnemiesAtOnce is null ? [.. countRules.Select(rule => rule.Key).Distinct().Order(StringComparer.Ordinal)] : [];
+            countKeys = countRules.Select(rule => rule.Key).ToHashSet(StringComparer.Ordinal);
             // A count on a status replaces the reading of the enemy shot (Bleeding Edge), which still runs with one enemy at a time.
             statusRules = [.. groups[nameof(StatusTriggerState)].Where(rule => !countRules.Any(count => count.Key == rule.Key))];
             uncountedKeys = options.EnemiesAtOnce is null ? [.. groups[nameof(EnemyCountState)].Select(rule => rule.Key)
-                .Where(key => !statusRules.Any(rule => rule.Key == key)).Distinct().Order(StringComparer.Ordinal)] : [];
+                .Where(key => !statusRules.Any(rule => rule.Key == key) && !aloneKeys.Contains(key)).Distinct().Order(StringComparer.Ordinal)] : [];
             // A rule that requires selector values the fight's context doesn't hold (Calculated outside cover) takes no part, and its key
             // stays off for the fight rather than taking the user's setting: the fight has decided the talent can't act.
             var fightContext = context;
@@ -612,9 +638,9 @@ public static class DummyWeaponSimulator
             {
                 enemyCounts = new EnemyCountState(pack, countRules);
                 if (enemyCounts.NeedsDistance && firstDistance is null) { throw new SimulationException("distance-required", "Selected enemy counts require an explicit fight distance"); }
-                context = enemyCounts.Context(context, (rule, _) => CountPresent(Enumerable.Range(0, options.EnemiesAtOnce!.Value), rule.Within));
+                context = enemyCounts.Context(context, (rule, _) => CountPresent(Enumerable.Range(0, options.EnemiesAtOnce ?? 1), rule.Within));
             }
-            var supportedEvents = new[] { "shot", "hit", "hit_pellet", "crit", "crit_pellet", "headshot", "body_hit", "unarmored_hit", "kill", "crit_kill", "headshot_kill", "reload", "reload_empty", "reload_end", "status_applied", "armor_kit", "kit_ability", "pickup", "second" };
+            var supportedEvents = new[] { "shot", "hit", "hit_pellet", "pair_hit", "crit", "crit_pellet", "headshot", "body_hit", "unarmored_hit", "kill", "crit_kill", "headshot_kill", "reload", "reload_empty", "reload_end", "reload_empty_end", "status_applied", "armor_kit", "kit_ability", "pickup", "second" };
             if (options.FocusSeconds is not null) { supportedEvents = [.. supportedEvents, "target_changed"]; }
             // Without skills they're never emitted, so their rules simply never fire (named above).
             supportedEvents = [.. supportedEvents, "skill_hit", "skill_kill", "skill_charge", "skill_out", SimAlternation.NearKill, SimAlternation.FarKill, SimAlternation.Full];
@@ -701,8 +727,10 @@ public static class DummyWeaponSimulator
             pickupsUsed = Uses("pickup");
             skillUseUsed = Uses("skill_use");
             secondsUsed = Uses("second");
-            reloadEndUsed = Uses("reload_end");
+            // ADR 0064: a reload begun empty completing is heard at the same moment, so either event queues the ends.
+            reloadEndUsed = Uses("reload_end") || Uses("reload_empty_end");
             hitPelletUsed = Uses("hit_pellet") || talentDamageRules.Any(rule => rule.On == "hit_pellet");
+            pairHitUsed = Uses("pair_hit") || talentDamageRules.Any(rule => rule.On == "pair_hit");
             // Bank keys are driven too: a pool cap changes them, and resolved states are cached by every driven key.
             var cycleRows = pack.Pack.Simulation.HeadshotCycles.Where(row => selected.Contains(row.Talent)).ToArray();
             if (cycleRows.Length > 1)
@@ -718,6 +746,19 @@ public static class DummyWeaponSimulator
                     $"{string.Join(" and ", poolRows.Select(row => RuleOwnerName(pack.Pack, row.Talent)))} each keep a pool of empowered hits, which one build can't have together");
             }
             poolRow = poolRows.FirstOrDefault();
+            var roamingRows = pack.Pack.Simulation.RoamingMarks.Where(row => selected.Contains(row.Talent)).ToArray();
+            if (roamingRows.Length > 1)
+            {
+                throw new SimulationException("roaming-mark-unsupported",
+                    $"{string.Join(" and ", roamingRows.Select(row => RuleOwnerName(pack.Pack, row.Talent)))} each mark an enemy in reach, which one build can't have together");
+            }
+            roamingRow = roamingRows.FirstOrDefault();
+            // Its reaches need the enemies' distances: without a fight distance it steps aside, its keys the user's settings, and the result names it.
+            if (roamingRow is not null && firstDistance is null)
+            {
+                distancelessTalents = [.. distancelessTalents.Append(RuleOwnerName(pack.Pack, roamingRow.Talent)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+                roamingRow = null;
+            }
             var coverRows = pack.Pack.Simulation.CoverStacks.Where(row => selected.Contains(row.Talent)).ToArray();
             if (cycle?.Open == true) { coverStackRows = coverRows; } else { coverRowsAside = coverRows; }
             if (armorDriven) { passRows = [.. pack.Pack.Simulation.ArmorPasses.Where(row => selected.Contains(row.Talent))]; }
@@ -733,12 +774,27 @@ public static class DummyWeaponSimulator
                 .Concat(sequence.IsEmpty ? [] : [TargetProfileKey])
                 .Concat(bandInputs)
                 .Concat(buffRules.Where(rule => rule.Bank.Length > 0).Select(rule => rule.Bank))
+                .Concat(buffRules.Where(rule => rule.AnyKey.Length > 0).Select(rule => rule.AnyKey))
                 .Concat(options.Rotation is not null ? [GamePack.WeaponSlotSelector] : []).Distinct().Order(StringComparer.Ordinal)];
             // The cycle drives its key like a trigger's, so no other driven key may be it.
             if (cycleRow is not null)
             {
                 if (drivenKeys.Contains(cycleRow.Key)) { throw new SimulationException("trigger-key-conflict", "A headshot cycle's key can't also be driven another way"); }
                 drivenKeys = [.. drivenKeys.Append(cycleRow.Key).Order(StringComparer.Ordinal)];
+            }
+            // So do a roaming mark's (ADR 0061): its mark key stays off, read only by its factor, and its critical hits' key follows the run.
+            if (roamingRow is not null)
+            {
+                if (drivenKeys.Contains(roamingRow.Key) || drivenKeys.Contains(roamingRow.CritKey))
+                { throw new SimulationException("trigger-key-conflict", "A roaming mark's keys can't also be driven another way"); }
+                drivenKeys = [.. drivenKeys.Append(roamingRow.Key).Append(roamingRow.CritKey).Order(StringComparer.Ordinal)];
+                context = context.Remove(roamingRow.Key).Remove(roamingRow.CritKey);
+            }
+            // So do the tier keys (ADR 0063).
+            foreach (var key in tierKeys)
+            {
+                if (drivenKeys.Contains(key)) { throw new SimulationException("trigger-key-conflict", "A tier key can't also be driven another way"); }
+                drivenKeys = [.. drivenKeys.Append(key).Order(StringComparer.Ordinal)];
             }
             // So does a pool's (ADR 0048), in place of the user's setting.
             if (poolRow is not null)
@@ -788,6 +844,12 @@ public static class DummyWeaponSimulator
             foreach (var key in swapStacks.Select(row => row.Key))
             {
                 if (drivenKeys.Contains(key)) { throw new SimulationException("trigger-key-conflict", "A swap count's key can't also be driven another way"); }
+                drivenKeys = [.. drivenKeys.Append(key).Order(StringComparer.Ordinal)];
+            }
+            // And the swap cycles (ADR 0060).
+            foreach (var key in swapCycles.Select(row => row.Key))
+            {
+                if (drivenKeys.Contains(key)) { throw new SimulationException("trigger-key-conflict", "A swap cycle's key can't also be driven another way"); }
                 drivenKeys = [.. drivenKeys.Append(key).Order(StringComparer.Ordinal)];
             }
             // The open cycle's cover (ADR 0049) changes as the fight goes, so the state follows it.
@@ -874,7 +936,7 @@ public static class DummyWeaponSimulator
                 var pools = copiedRules.Select(rule => rule.Pool).Where(pool => pool.Length > 0).ToHashSet(StringComparer.Ordinal);
                 // A shared rule can't hold a copy's key, pool or bank, nor gate on one (with whileKey or a context requirement): it has no
                 // weapon of its own to pick the copy. Nor can it take a magazine-sized cap, which is each weapon's own.
-                if (sharedRules.Any(rule => names.Contains(rule.Key) || names.Contains(rule.Bank) || pools.Contains(rule.Pool) || names.Contains(rule.WhileKey) ||
+                if (sharedRules.Any(rule => names.Contains(rule.Key) || names.Contains(rule.Bank) || pools.Contains(rule.Pool) || names.Contains(rule.WhileKey) || names.Contains(rule.ClearsOnConsume) ||
                     rule.RequiresContext?.Keys.Any(names.Contains) == true || rule.MaxMagazine > 0))
                 { throw new SimulationException("rotation-shared-talent-unsupported", "A rule shared by a talent's copies on both swapped weapons can't share a key, pool or gate with a copied rule, or take a magazine-sized cap"); }
                 // The note says what the talent's shared rules do instead of one copy per weapon.
@@ -898,7 +960,8 @@ public static class DummyWeaponSimulator
                     Bank = For(rule.Bank, slot),
                     // A copy's gate on its own talent's key (a primed draw, ADR 0019) reads its own copy's key.
                     WhileKey = names.Contains(rule.WhileKey) ? For(rule.WhileKey, slot) : rule.WhileKey,
-                    SpendsStacks = For(rule.SpendsStacks, slot)
+                    SpendsStacks = For(rule.SpendsStacks, slot),
+                    ClearsOnConsume = For(rule.ClearsOnConsume, slot)
                 }))];
                 // Each weapon's copy reacts as that weapon's talent.
                 foreach (var (slot, owned) in weaponTalents) { owned.UnionWith(copied.Select(talent => For(talent, slot))); }
@@ -948,7 +1011,32 @@ public static class DummyWeaponSimulator
             { throw new SimulationException("status-damage-invalid", $"takenFactor {factor.Stat} needs a factor from 0 to 100"); }
             takenFactors[damage.Status] = (factor.Key, value);
         }
-        IReadOnlySet<string> hiddenKeys = takenFactors.Values.Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
+        // ADR 0061 stage 3a: factors on all the player's damage an enemy takes while it holds a key (Opportunistic, Veer Override), kept off in the
+        // player's state and read the same way.
+        var enemyFactors = new List<(string Key, double Value)>();
+        foreach (var row in options.DriveSimpleBuffs ? pack.Pack.Simulation.TakenFactors : [])
+        {
+            if (fightBuffRules.Any(rule => rule.Key.StartsWith(row.Key + "@", StringComparison.Ordinal)))
+            { throw new SimulationException("trigger-unsupported", $"takenFactors' key {row.Key} can't be held by a weapon talent on both rotated weapons"); }
+            // Or a tier key (ADR 0063: Weakest Link), held by the tier the enemy is of.
+            if (!fightBuffRules.Any(rule => rule.Key == row.Key) && !tierKeys.Contains(row.Key)) { continue; }
+            var keyed = BuildResolver.Resolve(pack, build, context.SetItem(row.Key, "true"));
+            if (!keyed.Calculation.Stats.TryGetValue(row.Stat, out var value) || !double.IsFinite(value) || value < 0 || value > 100)
+            { throw new SimulationException("trigger-unsupported", $"takenFactors' {row.Stat} needs a factor from 0 to 100"); }
+            enemyFactors.Add((row.Key, value));
+        }
+        IReadOnlySet<string> hiddenKeys = takenFactors.Values.Select(entry => entry.Key).Concat(enemyFactors.Select(entry => entry.Key)).ToHashSet(StringComparer.Ordinal);
+        // ADR 0061 stage 3c: the consuming hit's factor, read with the mark's key on as the fight starts.
+        var roamingFactor = 1d;
+        if (roamingRow is not null)
+        {
+            // With the talent's weapon in hand, where it's one of the fight's weapons (a rotation's second weapon too), as its modifiers apply.
+            var hand = build.TalentSelections.Where(entry => entry.Value.Values.Contains(roamingRow.Talent, StringComparer.Ordinal)).Select(entry => entry.Key)
+                .FirstOrDefault(slot => slot == context.GetValueOrDefault(GamePack.WeaponSlotSelector) || slot == options.Rotation?.SecondSlot);
+            var keyed = BuildResolver.Resolve(pack, build, (hand is null ? context : context.SetItem(GamePack.WeaponSlotSelector, hand)).SetItem(roamingRow.Key, "true"));
+            if (!keyed.Calculation.Stats.TryGetValue(roamingRow.Factor, out roamingFactor) || !double.IsFinite(roamingFactor) || roamingFactor < 0 || roamingFactor > 100)
+            { throw new SimulationException("trigger-unsupported", $"A roaming mark's {roamingRow.Factor} needs a factor from 0 to 100"); }
+        }
         // ADR 0041: a cycle sized by a stat reads it now.
         phases?.Scale(stats);
         var initialWeapon = ShotProfile.Read(resolved, targeted, firstDistance, zones, pack.Pack.Simulation.StatusDamage);
@@ -1052,7 +1140,7 @@ public static class DummyWeaponSimulator
             // A repair the fight's own rules grant (ADR 0041: True Patriot's White) is theirs, with the stats that read its share, where its gate can open:
             // on a cycle this fight runs, or a key it drives.
             .Concat(fightBuffRules.Where(rule => rule.Grant is "armor_repair" or "missing_armor_repair" && rule.GrantAmountStat.Length > 0 &&
-                    (rule.WhileKey.Length == 0 || (rule.WhileValue.Length > 0 ? phases?.CycleValue(rule.WhileKey, 0) is not null : fightBuffRules.Any(other => other.Key == rule.WhileKey) || rule.WhileKey == zoneKey)))
+                    (rule.WhileKey.Length == 0 || (rule.WhileValue.Length > 0 ? phases?.CycleValue(rule.WhileKey, 0) is not null : fightBuffRules.Any(other => other.Key == rule.WhileKey) || rule.WhileKey == zoneKey || countKeys.Contains(rule.WhileKey))))
                 .SelectMany(rule => StatsReading(pack.Pack, rule.GrantAmountStat)))
             // A fight without talent triggers plays none of those rules, so it leaves their repairs out, and the result says so (R180).
             .Concat(undrivenRepairRules.SelectMany(rule => StatsReading(pack.Pack, rule.GrantAmountStat)))
@@ -1066,6 +1154,13 @@ public static class DummyWeaponSimulator
             foreach (var repair in unreachedRepairs.Where(repair => repair.Stats.Any(stat => current.Calculation.Stats.GetValueOrDefault(stat) != 0))) { unreachedSeen.Add(repair.Talent); }
             if (options.IncludeSkills && profile.WeaponKillArmor > 0)
             { throw new SimulationException("skill-kill-repair-unsupported", "Unmodeled repair-per-kill sources require eligibility tracking"); }
+            // ADR 0066: the share of skill damage each row repairs, and its cap on bonus armor.
+            double SkillRepairStat(string id)
+            {
+                var value = id.Length == 0 ? 0 : current.Calculation.Stats.GetValueOrDefault(id);
+                return double.IsFinite(value) && value >= 0 ? value : throw new SimulationException("incoming-repair-invalid", $"Invalid {id}");
+            }
+            if (!skillRepairRows.IsEmpty) { profile = profile with { SkillDamage = [.. skillRepairRows.Select(row => (SkillRepairStat(row.Share), SkillRepairStat(row.BonusArmorCap)))] }; }
             return profile;
         }
         var initialRecovery = incoming is not null ? ReadRecovery(resolved) : null;
@@ -1142,6 +1237,8 @@ public static class DummyWeaponSimulator
         // it can reach someone: a fight it plays no part in isn't refused for its values.
         if (reachActive) { blastRules = [.. blastRules.Select(rule => BlastFromStats(rule, stats))]; }
         var blastGated = blastRules.Any(rule => !rule.WhileKeys.IsDefaultOrEmpty);
+        // ADR 0062: a blast landing on the event's own enemy goes off with no reach.
+        var targetBlasts = blastRules.Any(rule => rule.OnTarget);
         // ADR 0042: a share reaches marked enemies at any distance, so it needs several enemies but no spacing; its size is read as the fight starts,
         // and only when it can reach someone.
         // Without moves between enemies (focusSeconds) the player shoots one until it dies, and its mark goes with it, so nobody else is ever marked.
@@ -1377,15 +1474,19 @@ public static class DummyWeaponSimulator
                 // Nor is the open cycle's cover a rule's key (ADR 0049): nothing behind cover would release the skill. Nor is full armor
                 // (ADR 0050): nothing marks the moment armor fills. Nor is a target count's (ADR 0051): recounts aren't events. Nor is a
                 // Decoy draw's (ADR 0053): a Decoy's end by its health isn't an event. Nor is a slot count's (ADR 0054): its ticks don't release a hold.
-                // Nor is a bonus armor count's, a repairing count's or a swap count's (ADR 0059), for the same reason.
-                if (condition.When == SkillUseCondition.KeyOn && (!(options.DriveSimpleBuffs && drivenKeys.Contains(condition.Key)) || condition.Key == DummyFightOptions.CoverInput ||
+                // Nor is a bonus armor count's, a repairing count's or a swap count's (ADR 0059), for the same reason, nor a swap cycle's
+                // (ADR 0060), whose steps running out aren't events. Nor is a factor's key held on each enemy (ADR 0046, ADR 0061), which fights keep
+                // off in the player's state, nor a roaming mark's (ADR 0061 stage 3c): its mark key is off there too, and its run's end isn't an event.
+                if (condition.When == SkillUseCondition.KeyOn && (!(options.DriveSimpleBuffs && drivenKeys.Contains(condition.Key)) || hiddenKeys.Contains(condition.Key) || condition.Key == DummyFightOptions.CoverInput ||
                     condition.Key == DummyFightOptions.FullArmorInput || pack.Pack.Simulation.ArmorPasses.Any(row => row.Key == condition.Key) ||
                     pack.Pack.Simulation.TargetCounts.Any(row => row.Key == condition.Key || row.DecoyKey == condition.Key) ||
                     pack.Pack.Simulation.DecoyDraws.Any(row => row.Key == condition.Key) || pack.Pack.Simulation.SkillStacks.Any(row => row.Key == condition.Key) ||
                     pack.Pack.Simulation.BonusArmorStacks.Any(row => row.Key == condition.Key) || pack.Pack.Simulation.RepairStacks.Any(row => row.Key == condition.Key) ||
-                    pack.Pack.Simulation.SwapStacks.Any(row => row.Key == condition.Key) ||
+                    pack.Pack.Simulation.SwapStacks.Any(row => row.Key == condition.Key) || pack.Pack.Simulation.SwapCycles.Any(row => row.Key == condition.Key) ||
                     pack.Pack.Simulation.SkillsIdle.Any(row => row.Key == condition.Key) || pack.Pack.Simulation.SkillClocks.Any(row => row.Key == condition.Key) ||
                     pack.Pack.Simulation.CoverTimers.Any(row => row.Key == condition.Key) || pack.Pack.Simulation.SkillAgents.Any(row => row.Key == condition.Key) ||
+                    pack.Pack.Simulation.RoamingMarks.Any(row => row.Key == condition.Key || row.CritKey == condition.Key) ||
+                    pack.Pack.Simulation.TierKeys.Any(row => row.Key == condition.Key) ||
                     pack.Pack.Simulation.Triggers.Any(rule => rule.Key == condition.Key && (rule.Kind == "cycle" || rule.ForSkillUsed))))
                 { throw new SimulationException("skill-use-unsupported", $"A skill use can wait only for a key the build's rules drive, with talent triggers on: {condition.Key}"); }
                 if (condition.When == SkillUseCondition.EnemiesAtLeast && (options.EnemiesAtOnce is not { } atOnce || condition.Count > atOnce))
@@ -1411,7 +1512,7 @@ public static class DummyWeaponSimulator
         var dps = new double[fights];
         var skillStatistics = options.IncludeSkills ? new SkillStatistics(fights) : null;
         var statusDps = dotRules.IsEmpty ? null : new double[fights];
-        var talentDps = talentDamageRules.IsEmpty && !(reachActive && !blastRules.IsEmpty) && !shareActive ? null : new double[fights];
+        var talentDps = talentDamageRules.IsEmpty && !(reachActive && !blastRules.IsEmpty) && !targetBlasts && !shareActive ? null : new double[fights];
         var totalDps = new double[fights];
         long work = 0;
         double shots = 0, reloads = 0, swaps = 0;
@@ -1537,6 +1638,8 @@ public static class DummyWeaponSimulator
             // A reload a down cut short starts over with rounds left too, as a top-up in cover did (ADR 0037).
             var reloadRestarting = false;
             var reloadCompleting = false;
+            // Whether the reload under way began from an empty magazine (ADR 0064: reload_empty_end as it completes).
+            var reloadBeganEmpty = false;
             // With a cover cycle: the earliest the next shot may fire (the fire interval outlasts a short cover phase), and the
             // last cycle whose cover phase has had its reload decision.
             var shotReady = 0d;
@@ -1550,6 +1653,13 @@ public static class DummyWeaponSimulator
             var headshots = cycleRow is null ? null : new HeadshotCycleState(cycleRow, cycleAllowance);
             // Its own stream, so a fight's shots draw as they would without one.
             var cards = poolRow is null ? null : new CardPoolState(poolRow, poolHands, new SimulationRandom(options.Seed, (1UL << 57) | (uint)fight).NextDouble);
+            // Its random picks draw from a stream of their own, so other fights' draws stay as they were.
+            var bite = roamingRow is null ? null : new RoamingMarkState(roamingRow, new SimulationRandom(options.Seed, (1UL << 56) | (uint)fight).NextDouble);
+            // ADR 0063: each enemy's tier, drawn on its own stream so other draws don't move.
+            var tiers = tierRows.IsEmpty ? null : new TargetTierState(tierRows, pack.Pack.Simulation.TargetTiers, place => sequence.IsEmpty ? chosenProfile : sequence[place % sequence.Length],
+                options.Mode == SimulationMode.Random ? new SimulationRandom(options.Seed, (1UL << 55) | (uint)fight).NextDouble : null);
+            // One at a time, the place of the target whose death has been settled.
+            int? biteGone = null;
             // The open cover cycle's clock (ADR 0049): its boundaries, so the state follows the cover, and the counts stepping with it.
             var coverClock = cycle?.Open == true && (coverSelector || coverStackStats.Length > 0) ? new CoverStacksState(cycle, coverStackStats) : null;
             // ADR 0054: whether a skill slot is cooling at a time, and its first cooldown start since one. A shield the fight runs cools from
@@ -1574,15 +1684,21 @@ public static class DummyWeaponSimulator
             var armorClock = armorStacks.IsEmpty ? null : new BonusArmorStacksState(armorStacks, at => player!.BonusArmorAt(at) > 0);
             // ADR 0059: the repairing counts, spent by hits taken.
             var repairClock = repairStacks.IsEmpty ? null : new RepairStacksState(repairStacks);
+            // ADR 0066: the skill damage gathered for armor repairs.
+            var skillRepairs = skillRepairRows.IsEmpty || player is null ? null : new SkillDamageRepairState(skillRepairRows);
             // ADR 0059: the swap counts, built by the weapon's hits and cashed in at swaps.
             var swapCounts = swapStacks.IsEmpty ? null : new SwapStacksState(swapStacks);
+            // ADR 0060: the swap cycles, stepped at swaps into their slots.
+            var swapCycle = swapCycles.IsEmpty ? null : new SwapCycleState(swapCycles);
             ImmutableDictionary<string, string> Pooled(ImmutableDictionary<string, string> state, double at)
             {
+                state = bite?.Context(state, at) ?? state;
                 state = Timed(Agented(Idled(Drawn(Counted(Armored(Covered(coverClock?.Context(cards?.Context(state, at) ?? state, at) ?? cards?.Context(state, at) ?? state, at), at), at), at), at), at), at,
                     down is not null || player?.Downed == true, timerSince);
                 state = slotClock?.Context(state) ?? state;
                 state = armorClock?.Context(state) ?? state;
                 state = repairClock?.Context(state) ?? state;
+                state = swapCycle?.Context(state) ?? state;
                 return swapCounts?.Context(state) ?? state;
             }
             // ADR 0056: whether a skill is deployed or on cooldown: a shield the fight runs (busy throughout, up or cooling, the moment between
@@ -1736,8 +1852,14 @@ public static class DummyWeaponSimulator
             var hand = active;
             // ADR 0043: the rounds each weapon holds apart from its magazine; the key is on while the weapon in hand has some.
             var rounds = new Dictionary<string, long>(StringComparer.Ordinal);
+            // ADR 0062: each weapon's bullets fired this fight, odd ones pulls and even ones releases, and its last pull: whether it landed
+            // without killing, and on which enemy.
+            var bulletsFired = new Dictionary<string, long>(StringComparer.Ordinal);
+            var lastPull = new Dictionary<string, (bool Landed, int Place, double ArrivedAt)>(StringComparer.Ordinal);
             // Whether the shot whose events run now fires a round: it's counted until they end, but a cap leaves it out, as it's already gone.
             var roundInFlight = false;
+            // ADR 0065: whether the shot whose events run now has had a round given back to its magazine (Boomerang's return).
+            var roundReturned = false;
             void UpdateRounds(double at) { if (roundsKey.Length > 0) { buffs!.SetRounds(roundsKey, rounds.GetValueOrDefault(hand) > 0, Math.Min(at, options.Duration)); } }
             if (rotation is not null && roundsKey.Length > 0) { rotation.HasRounds = slot => rounds.GetValueOrDefault(slot) > 0; }
             // Holstered-gain rules (Quick Draw) start gaining when the fight starts without one of their weapons in hand.
@@ -1781,6 +1903,8 @@ public static class DummyWeaponSimulator
             string? aimedWith = null;
             var comingPlace = 0;
             var moveAt = double.PositiveInfinity;
+            // ADR 0063: every enemy the fight has made, by place (not a move's stand-in), so a dead one reads dead wherever it's kept.
+            var met = new Dictionary<int, FightEnemy>();
             // The player's state reads and writes what this enemy holds.
             void HoldState(FightEnemy enemy, double at)
             {
@@ -1789,6 +1913,8 @@ public static class DummyWeaponSimulator
             }
             FightEnemy NewTarget()
             {
+                // ADR 0061 stage 3c: the searches due before the arrival find the enemies as they were.
+                if (bite?.Candidates is not null && available < options.Duration) { bite.Settle(available); }
                 groupMovedOn = false;
                 if (left.Remove(comingPlace, out var enemy)) { enemy.Reach(available); }
                 else
@@ -1799,6 +1925,7 @@ public static class DummyWeaponSimulator
                     enemy = new(comingPlace, profile, distances.IsEmpty ? options.Distance : distances[comingPlace % distances.Length], fullArmor, fullHealth, available,
                         incoming?.Attackers ?? 1, profiles.Keys, NewDots());
                 }
+                met[enemy.Place] = enemy;
                 HoldState(enemy, available);
                 if (options.FocusSeconds is { } focus) { moveAt = available + focus; }
                 // With blasts, a waiting enemy can die out of order, so the next arrival is the earliest one left.
@@ -1812,8 +1939,20 @@ public static class DummyWeaponSimulator
             }
             var target = NewTarget();
             // Held once: state refreshes and events read it all fight.
-            Func<SimTriggerDefinition, double, int> present = (rule, at) => CountPresent(rule.Status.Length == 0 ? group!.Alive :
+            // One at a time without a group, only a gate's count of the group is read (ADR 0061): the one enemy.
+            Func<SimTriggerDefinition, double, int> present = (rule, at) => CountPresent(rule.Status.Length == 0 ? (IEnumerable<int>?)group?.Alive ?? [0] :
                 group!.Alive.Where(place => EnemyAt(place)?.Statuses.Has(rule.Status, at) == true), rule.Within);
+            if (buffs is not null) { buffs.CountGate = (key, at) => counts?.Holds(key, at, present); }
+            // ADR 0061 stage 3c: who a roaming mark can go on: the living group, or one at a time the target while it lives (the dummy too), each at
+            // its own distance.
+            // One at a time, the target counts as gone from its death's settling (searches before it see it alive) to the next arrival, which
+            // settles the searches due before it first.
+            if (bite is not null)
+            {
+                double Away(int place) => distances.IsEmpty ? firstDistance!.Value : distances[place % distances.Length];
+                bite.Candidates = _ => group is not null && options.EnemiesAtOnce is not null ? [.. group.Alive.Select(place => (place, Away(place)))] :
+                    !targeted ? [(0, firstDistance!.Value)] : target.Place == biteGone ? [] : [(target.Place, Away(target.Place))];
+            }
             // A driven state reads the current target's profile; between a kill and the next arrival, the arriving one's.
             // After the last enemy no target arrives, so readings stay on it.
             var noTargetsLeft = false;
@@ -1821,6 +1960,12 @@ public static class DummyWeaponSimulator
             ImmutableDictionary<string, string> OnTarget(ImmutableDictionary<string, string> read)
             {
                 if (target.Profile >= 0) { read = read.SetItem(TargetProfileKey, TargetInPlay().ToString(CultureInfo.InvariantCulture)); }
+                // ADR 0063: the tier keys the target holds (between a kill and the next arrival, the arriving one), but a factor's.
+                if (tiers is not null)
+                {
+                    var place = target.Dead && !noTargetsLeft ? comingPlace : target.Place;
+                    foreach (var key in tiers.Keys) { if (!hiddenKeys.Contains(key)) { read = read.SetItem(key, TierHolds(key, place) ? "true" : ""); } }
+                }
                 read = counts?.Context(read, present) ?? read;
                 return distanceBands.Count == 0 ? read : AtDistance(read, DistanceNow()!.Value);
             }
@@ -1968,6 +2113,8 @@ public static class DummyWeaponSimulator
                         rounds[hand] = grant.MaxMagazines > 0 ? Math.Max(held, Math.Min(checked(held + magazine), cap)) : checked(held + magazine);
                         UpdateRounds(at);
                     }
+                    // ADR 0065: the shot's round comes back; the shot's commit puts it in the magazine before a reload is decided.
+                    else if (grant.Kind == "magazine_round") { roundReturned = true; }
                     else if (grant.Kind == "temporary_armor" && player is not null)
                     {
                         var amount = player.GrantBonusArmor(grant.Share * player.MaxArmor, at, at + grant.Duration);
@@ -2334,6 +2481,12 @@ public static class DummyWeaponSimulator
             // A dead target's statuses and the pellets that landed on it never carry to the next one.
             void ClearTarget(double at, bool talents = true)
             {
+                // ADR 0061 stage 3c: a roaming mark on it goes, unless the hit that killed it consumed it first.
+                if (at < options.Duration && bite is not null)
+                {
+                    bite.Died(targeted ? target.Place : 0, at);
+                    biteGone = target.Place;
+                }
                 // The target's death reaches every talent in the fight, after its kill events and however it died (R41: Doctor
                 // Home's kit; a mark consumed here clears with its target). An outright kill (ADR 0029) gives no talent credit: marks and
                 // stacks that end with their target still clear, but no talent gains from the death, and nothing passes on.
@@ -2351,6 +2504,8 @@ public static class DummyWeaponSimulator
                     nextEnemy = group.Next;
                     groupMovedOn = true;
                     counts?.ReadAgain(at, present);
+                    // ADR 0061: a mark gated on the count ends everywhere once it fails (Ostracize with one enemy left).
+                    if (buffs is not null && at < options.Duration) { buffs.EndShut(at); }
                 }
                 targeting?.Living(at, TargetingNow);
             }
@@ -2421,6 +2576,7 @@ public static class DummyWeaponSimulator
                 var enemy = new FightEnemy(place, profile, distances.IsEmpty ? options.Distance : distances[place % distances.Length], fullArmor, fullHealth, at,
                     incoming?.Attackers ?? 1, profiles.Keys, NewDots(), reached: false);
                 left[place] = enemy;
+                met[place] = enemy;
                 return enemy;
             }
             // A driven value is on unless it's missing, empty, zero or false (ADR 0014's key condition).
@@ -2496,22 +2652,41 @@ public static class DummyWeaponSimulator
             // enemy's own pools (ADR 0013). Kills it makes are settled after the event.
             void Blast(string name, double at, IReadOnlySet<string>? eligible, string? weapon, TriggerGates? before)
             {
-                if (!reachActive || at >= options.Duration || target.Placeholder || !group!.Alive.Contains(target.Place)) { return; }
+                if (at >= options.Duration || target.Placeholder) { return; }
+                var reaching = reachActive && group!.Alive.Contains(target.Place);
+                if (!reaching && !targetBlasts) { return; }
                 foreach (var rule in blastRules)
                 {
-                    if (rule.On != name || eligible?.Contains(rule.Talent) == false) { continue; }
+                    if (rule.On != name || eligible?.Contains(rule.Talent) == false || !reaching && !rule.OnTarget) { continue; }
                     // A blast may need a weapon behind its event, and the event's enemy near the player (ADR 0039), which without a distance nobody is
                     // known to be.
                     if (rule.WeaponOnly && weapon is null || rule.TargetWithin > 0 && !(target.Distance <= rule.TargetWithin)) { continue; }
                     // ADR 0041: keys that must be on for the event's enemy, read as they stand now (before its death clears them).
                     // A copied talent's key is its copy in hand's. The killing bullet's own gains count; the event's own rules don't.
                     if (!rule.WhileKeys.IsDefaultOrEmpty && (before is null || !rule.WhileKeys.All(key => before.Open(copiedKeys.TryGetValue(key, out var copies) ? copies[hand] : key, false)))) { continue; }
+                    // ADR 0062: a blast on its own enemy reads its amount in the state after the event's own rules, so the bonus its gate's key
+                    // gave the event (Binary Trigger's x6) is gone.
+                    if (rule.OnTarget) { RefreshWeapon(at); }
                     var amount = rule.AmountFromVictim ? VictimAmount(rule, target) : rule.Amount.Length == 0 ? 0 : statusTicks[rule.Amount];
+                    // ADR 0062: the event's own enemy takes it too, the dummy as well; its death waits to be settled as a status kill, after the event's
+                    // other rules, so the shot doesn't count it as its own.
+                    if (rule.OnTarget && (!targeted || !target.Dead))
+                    {
+                        var dealt = targeted ? target.Apply(amount * Taken(target, at), 1, 1) : amount * Taken(null, at);
+                        talentTotal += dealt;
+                        total += dealt;
+                        timeline[(int)at] += dealt / fights;
+                        if (!double.IsFinite(total) || !double.IsFinite(timeline[(int)at]))
+                        { throw new SimulationException("damage-overflow", "Blast damage overflowed"); }
+                        Record(DummyEventKind.TalentBlast, dealt, at, "");
+                        if (targeted && target.Dead) { blastKills.Enqueue((target, at)); }
+                    }
+                    if (!reaching) { continue; }
                     foreach (var (_, enemy) in LivingNear(target.Place, rule.Within, at))
                     {
                         if (rule.Amount.Length > 0 || rule.AmountFromVictim)
                         {
-                            var dealt = enemy.Apply(rule.ReceiverFactor.Length == 0 ? amount : amount * ReceiverFactor(rule.ReceiverFactor, enemy, at), 1, 1);
+                            var dealt = enemy.Apply((rule.ReceiverFactor.Length == 0 ? amount : amount * ReceiverFactor(rule.ReceiverFactor, enemy, at)) * Taken(enemy, at), 1, 1);
                             talentTotal += dealt;
                             total += dealt;
                             timeline[(int)at] += dealt / fights;
@@ -2548,7 +2723,7 @@ public static class DummyWeaponSimulator
                     foreach (var enemy in left.Values.Where(enemy => !ReferenceEquals(enemy, target) && !enemy.Dead && !enemy.Placeholder).ToArray())
                     {
                         if (!buffs.HoldsOn(enemy.Marks, key, at)) { continue; }
-                        var share = enemy.Apply(amount, 1, 1);
+                        var share = enemy.Apply(amount * Taken(enemy, at), 1, 1);
                         talentTotal += share;
                         total += share;
                         timeline[(int)at] += share / fights;
@@ -2578,6 +2753,38 @@ public static class DummyWeaponSimulator
                 }
                 return double.IsFinite(value) && value >= 0 ? value : throw new SimulationException("trigger-unsupported", $"receiverFactor {stat} needs a value of 0 or more");
             }
+            // ADR 0061 stage 3a: the factor the player's damage takes on this enemy (null: the dummy, or the enemy held), from the keys it holds as
+            // the damage lands.
+            double Taken(FightEnemy? enemy, double at)
+            {
+                if (enemyFactors.Count == 0) { return 1; }
+                var factor = 1d;
+                foreach (var (key, value) in enemyFactors)
+                {
+                    // ADR 0063: a tier key, by the tier of the enemy (the held one for null) among those living now.
+                    var on = tiers?.Drives(key) == true ? TierHolds(key, (enemy ?? target).Place) :
+                        buffs is not null && (enemy is null ? buffs.HoldsOnHeld(key, at) : buffs.HoldsOn(enemy.Marks, key, at));
+                    if (on) { factor *= value; }
+                }
+                return factor;
+            }
+            // ADR 0061: over [from, to), on the enemy held now, each factor for the part of the stretch the enemy holds its key. A tier key (ADR
+            // 0063) is read as it stands at the stretch's end: a death elsewhere inside a batch (at most its 0.1 s) counts for all of it.
+            double TakenOver(double from, double to)
+            {
+                if (enemyFactors.Count == 0) { return 1; }
+                var factor = 1d;
+                foreach (var (key, value) in enemyFactors)
+                {
+                    if (tiers?.Drives(key) == true) { if (TierHolds(key, target.Place)) { factor *= value; } }
+                    else if (buffs is not null) { factor *= 1 + (value - 1) * buffs.OnSpan(key, from, to) / (to - from); }
+                }
+                return factor;
+            }
+            // ADR 0063: whether the enemy at this place holds a tier key: with several at once, by the tiers of the group's living enemies; one at a
+            // time, or the dummy, always.
+            bool TierHolds(string key, int place) => tiers is null || group is null || options.EnemiesAtOnce is null ||
+                tiers.Holds(key, place, group.Alive.Where(other => !(met.TryGetValue(other, out var enemy) && enemy.Dead)));
             // ADR 0041: the dead enemy's maximum health and armor, its armor at its own profile's share, read as the fight started.
             double VictimAmount(SimBlastDefinition rule, FightEnemy dead)
             {
@@ -2728,8 +2935,9 @@ public static class DummyWeaponSimulator
                 {
                     var (impact, _, statusRate) = enemy.Profile >= 0 && plan.Amounts is { } amounts ? amounts[enemy.Profile] : (plan.Impact, plan.Rate, plan.StatusRate);
                     // Full damage near the centre, falling in a straight line to the edge's share (R107); the status goes on whole.
-                    var dealt = enemy.Apply(impact * plan.AreaShare(group!.Distance(target.Place, place, spacing)), 1, plan.ArmorOnly ? 0 : 1);
+                    var dealt = enemy.Apply(impact * plan.AreaShare(group!.Distance(target.Place, place, spacing)) * Taken(enemy, at), 1, plan.ArmorOnly ? 0 : 1);
                     if (dealt > 0) { enemy.SkillsReached[plan.Skill] = at; }
+                    skillRepairs?.Add(plan.Skill, dealt, at);
                     skillTotal += dealt;
                     skillImpactTotal += dealt;
                     total += dealt;
@@ -2756,8 +2964,9 @@ public static class DummyWeaponSimulator
                 foreach (var (_, enemy) in LivingNear(target.Place, double.PositiveInfinity, at).Take(plan.Targets - 1))
                 {
                     var impact = enemy.Profile >= 0 && plan.Amounts is { } amounts ? amounts[enemy.Profile].Impact : plan.Impact;
-                    var dealt = enemy.Apply(impact, 1, plan.ArmorOnly ? 0 : 1);
+                    var dealt = enemy.Apply(impact * Taken(enemy, at), 1, plan.ArmorOnly ? 0 : 1);
                     if (dealt > 0) { enemy.SkillsReached[plan.Skill] = at; }
+                    skillRepairs?.Add(plan.Skill, dealt, at);
                     skillTotal += dealt;
                     skillImpactTotal += dealt;
                     total += dealt;
@@ -2899,6 +3108,8 @@ public static class DummyWeaponSimulator
             }
             // Settles the kills blasts made, each as any kill on an enemy the player isn't shooting. Under focus fire the next arrival
             // moves past one that died waiting first, so the kill doesn't take the arrival with it.
+            // ADR 0062: whether the enemy being shot died to a blast on itself, its kill still to be settled.
+            bool BlastKilled() => targetBlasts && blastKills.Any(entry => ReferenceEquals(entry.Enemy, target));
             void SettleBlastKills()
             {
                 while (blastKills.TryDequeue(out var entry))
@@ -2907,7 +3118,7 @@ public static class DummyWeaponSimulator
                     Spend();
                     var (dying, at) = entry;
                     // A kill already settled (the enemy being shot dying to its own shot) is gone from the group.
-                    if (!dying.Dead || !group!.Alive.Contains(dying.Place)) { continue; }
+                    if (!dying.Dead || group is not null && !group.Alive.Contains(dying.Place)) { continue; }
                     // The enemy being shot can die to a blast another kill set off: that's its own kill, on the spot.
                     KillElsewhere(dying, at);
                 }
@@ -3021,6 +3232,28 @@ public static class DummyWeaponSimulator
                     if (added > 0) { FlushRegeneration(); Record(DummyEventKind.BonusArmorGranted, added, at, ""); }
                 }
             }
+            // ADR 0066: a tick of the repairs from skill damage: the share of what gathered goes to armor, and with a cap, if armor is full after
+            // that, the whole repair becomes lasting bonus armor too, up to the cap on all the player's bonus armor (R237). None reaches a
+            // downed player.
+            void RepairFromSkills(double at)
+            {
+                foreach (var (row, damage) in skillRepairs!.Take(at))
+                {
+                    if (player is null || player.Downed || down is not null) { continue; }
+                    var (share, cap) = recoveryProfile!.SkillDamage[row];
+                    var amount = Math.Min(double.MaxValue, damage * share);
+                    if (amount <= 0) { continue; }
+                    var before = ArmorShare();
+                    var repaired = player.Repair(amount, 0, at);
+                    RecordRepair(repaired.Armor, 0, at);
+                    if (cap > 0 && player.ArmorFull && cap * player.MaxArmor - player.BonusArmorAt(at) is var room && room > 0)
+                    {
+                        var added = player.AddLastingBonusArmor(Math.Min(amount, room));
+                        if (added > 0) { FlushRegeneration(); Record(DummyEventKind.BonusArmorGranted, added, at, ""); }
+                    }
+                    if (repaired.Armor > 0) { FireRepairEvent("talent_repair", at, before, refresh: false); }
+                }
+            }
             // The player's bonus armor as a percentage of max armor, for bonus armor readings (ADR 0021); none without the player's pools.
             double? BonusArmorPercent(double at) => player is null ? null : player.MaxArmor > 0 ? player.BonusArmorAt(at) / player.MaxArmor * 100 : 0;
             // The player's bonus armor follows the state (ADR 0020): a rise is gained as a grant is, and lasts while the state holds.
@@ -3128,12 +3361,18 @@ public static class DummyWeaponSimulator
             // profile and from its own distance.
             EnemyFireSchedule Shooter(double at)
             {
-                if (group is null) { return enemyProfile!; }
-                int? profile = sequence.IsEmpty ? null : sequence[group.Firing % sequence.Length];
-                double? meters = distances.IsEmpty ? null : distances[group.Firing % distances.Length];
+                if (group is null && (hiddenKeys.Count == 0 || buffs is null)) { return enemyProfile!; }
+                // Without a group the enemy being shot fires, as its own profile and from the fight's distance.
+                var firing = group?.Firing ?? target.Place;
+                int? profile = group is null || sequence.IsEmpty ? null : sequence[firing % sequence.Length];
+                double? meters = group is null || distances.IsEmpty ? null : distances[firing % distances.Length];
                 // ADR 0041: what rules hold on each enemy (True Patriot's Blue) is the firing enemy's own; one nothing has marked holds none.
                 // A copied talent's keys are the copy in hand's, as for the enemy being shot; a pulse the user holds on is on every enemy.
-                var held = buffs?.HoldsEnemies == true && group.Firing != target.Place ? InHand(buffs.OnEnemy(lastChanged, EnemyAt(group.Firing)?.Marks, at), hand) : lastChanged;
+                // ADR 0061: its fire reads the factor keys it holds too, which the player's state keeps off (Ostracize's x7 from its mark).
+                // The enemy being shot is held, so its state is the player's own, in hand already.
+                var held = buffs?.HoldsEnemies != true ? lastChanged :
+                    firing != target.Place ? InHand(buffs.Firing(lastChanged, EnemyAt(firing)?.Marks, at), hand) :
+                    hiddenKeys.Count > 0 ? buffs.Firing(lastChanged, target.Marks, at) : lastChanged;
                 if (pulsedByUser.Length > 0 && !ReferenceEquals(held, lastChanged)) { held = held.SetItem(pulsedByUser, "true"); }
                 var marked = ReferenceEquals(held, lastChanged) ? "" : string.Join(";", held.Where(pair => !lastChanged.TryGetValue(pair.Key, out var value) || value != pair.Value)
                     .Select(pair => pair.Key + "=" + pair.Value).Concat(lastChanged.Keys.Where(key => !held.ContainsKey(key)).Select(key => key + "!")).Order(StringComparer.Ordinal));
@@ -3142,7 +3381,8 @@ public static class DummyWeaponSimulator
                 {
                     var changed = held;
                     if (profile is { } own) { changed = changed.SetItem(TargetProfileKey, own.ToString(CultureInfo.InvariantCulture)); }
-                    if (meters is { } away)
+                    // The enemy being shot's own fire (ADR 0061: its hidden marks) keeps the state's readings, already its own.
+                    if (meters is { } away && firing != target.Place)
                     {
                         // Distance rules and bands read this enemy's distance, not the one being shot; what it holds isn't read (ADR 0011).
                         // The state's own bonus armor reading stands: another enemy's fire reads the same player.
@@ -3207,7 +3447,14 @@ public static class DummyWeaponSimulator
             {
                 if (buffs is null || !reloadEndUsed || at >= options.Duration) { return; }
                 FireStatuses("reload_end", at, buffWeapon.StatusDurationFactor);
-                if (FireBuffs("reload_end", at, statuses!.Active(at), weapon: hand)) { Refill(at); }
+                var refilled = FireBuffs("reload_end", at, statuses!.Active(at), weapon: hand);
+                // ADR 0064: one begun empty is reload_empty_end too, after reload_end, as reload_empty follows reload.
+                if (reloadBeganEmpty)
+                {
+                    FireStatuses("reload_empty_end", at, buffWeapon.StatusDurationFactor);
+                    refilled |= FireBuffs("reload_empty_end", at, statuses!.Active(at), weapon: hand);
+                }
+                if (refilled) { Refill(at); }
                 RefreshWeapon(at);
             }
             double StartReload()
@@ -3215,6 +3462,7 @@ public static class DummyWeaponSimulator
                 RefreshWeapon(time);
                 var reloadDuration = buffs is null ? initialWeapon.Reload : buffWeapon.Reload;
                 reloads++;
+                reloadBeganEmpty = ammo < 1;
                 if (buffs is not null)
                 {
                     FireStatuses("reload", time, buffWeapon.StatusDurationFactor);
@@ -3229,6 +3477,8 @@ public static class DummyWeaponSimulator
                 }
                 RefreshWeapon(time);
                 Record(DummyEventKind.ReloadStarted);
+                // ADR 0061 stage 3c: a reload starting takes a roaming mark off.
+                if (time < options.Duration) { bite?.Reload(time); }
                 var completed = time + reloadDuration;
                 if (!double.IsFinite(completed) || reloadDuration > 0 && completed <= time)
                 { throw new SimulationException("time-not-advancing", "The reload duration cannot advance time"); }
@@ -3461,6 +3711,8 @@ public static class DummyWeaponSimulator
                 if (hit.Downed)
                 {
                     Record(DummyEventKind.Downed, at: at, slot: "");
+                    // ADR 0061 stage 3c: a down takes a roaming mark off.
+                    if (at < options.Duration) { bite?.Down(at); }
                     if (GoDown(at))
                     {
                         // ADR 0058: rules hear a down with a revive on its way (Combat Medic's resistance); enemy fire reads the state
@@ -3483,7 +3735,8 @@ public static class DummyWeaponSimulator
             while (time < options.Duration || skills?.Next is not null || nextEnemy < options.Duration || Ticking()?.Dots!.NextTick < options.Duration ||
                 pickups.Count > 0 && pickups.Peek() < options.Duration || actionEvents.Count > 0 && actionEvents.Peek().At < options.Duration || nextSecond < options.Duration ||
                 HeldDue() < options.Duration || blastKills.Count > 0 || playerStatuses?.NextTick < options.Duration || NextDeath() < options.Duration || down?.Due < options.Duration ||
-                coverClock?.Due < options.Duration || slotClock?.Due < options.Duration || armorClock?.Due < options.Duration || repairClock?.Due < options.Duration || swapCounts?.Due < options.Duration)
+                coverClock?.Due < options.Duration || slotClock?.Due < options.Duration || armorClock?.Due < options.Duration || repairClock?.Due < options.Duration || swapCounts?.Due < options.Duration || swapCycle?.Due < options.Duration ||
+                skillRepairs?.Due < options.Duration)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (blastKills.Count > 0)
@@ -3527,8 +3780,9 @@ public static class DummyWeaponSimulator
                 // ADR 0049: the open cover cycle's step or boundary, after everything else due by then and before the weapon's decision then.
                 var coverDue = coverClock?.Due ?? double.PositiveInfinity;
                 // ADR 0054: a slot count's clear or tick, after everything else due by then, the cover clock's included, and before the weapon's
-                // decision then. A bonus armor count's or a repairing count's tick, or a swap count's bonus end (ADR 0059), takes the same place.
-                var slotDue = new[] { slotClock?.Due, armorClock?.Due, repairClock?.Due, swapCounts?.Due }.Min(due => due ?? double.PositiveInfinity);
+                // decision then. A bonus armor count's or a repairing count's tick, or a swap count's bonus end (ADR 0059), takes the same place,
+                // as does a swap cycle's step running out (ADR 0060). A repair from skill damage (ADR 0066) comes a hair after its tick.
+                var slotDue = new[] { slotClock?.Due, armorClock?.Due, repairClock?.Due, swapCounts?.Due, swapCycle?.Due, skillRepairs?.Due }.Min(due => due ?? double.PositiveInfinity);
                 // ADR 0037: a downed player is revived, or bleeds out, ahead of anything else then.
                 if (down is not null && down.Due is var downDue && downDue < options.Duration && downDue <= time && downDue <= nextEnemy && downDue <= nextSkillTime && downDue <= nextStatusTick &&
                     downDue <= nextPickup && downDue <= nextAction && downDue <= nextSecond && downDue <= heldDue && downDue <= nextPlayerTick && downDue <= nextDeath && downDue <= buffEnd && downDue <= coverDue && downDue <= slotDue)
@@ -3549,6 +3803,8 @@ public static class DummyWeaponSimulator
                     down = null;
                     revives++;
                     Record(DummyEventKind.Revived, at: downDue, slot: "");
+                    // Being up again starts its search.
+                    if (downDue < options.Duration) { bite?.Up(downDue); }
                     RecordRepair(back.Armor, back.Health, downDue);
                     // ADR 0058: rules hear the revive once the player is up (Combat Medic's skill tier); a stat gate reads the build before it.
                     if (buffs is not null && heardRepairEvents.Contains("revive")) { FirePlayerEvent("revive", downDue); }
@@ -3641,6 +3897,8 @@ public static class DummyWeaponSimulator
                     armorClock?.Advance(slotDue, player?.Downed == true || down is not null);
                     repairClock?.Advance(slotDue, player?.Downed == true || down is not null);
                     swapCounts?.Advance(slotDue);
+                    swapCycle?.Advance(slotDue);
+                    if (skillRepairs?.Due <= slotDue) { RepairFromSkills(slotDue); }
                     RefreshWeapon(slotDue);
                     continue;
                 }
@@ -3799,6 +4057,10 @@ public static class DummyWeaponSimulator
                         // ADR 0059: a swap away from a swap count's weapon cashes its count in, after the swap's events (the weapon's damage
                         // is read again below).
                         swapCounts?.Swap(at, weaponTalents.GetValueOrDefault(from));
+                        // ADR 0060: a swap drawing a weapon in a swap cycle's slots steps it, after the swap's events, so they read the group
+                        // before it. A step into the cycle's refill value fills the drawn weapon, in hand from the swap's start, as a triggered
+                        // refill: to its magazine then, with the new group, taking back a reload booked for its arrival. No reload event.
+                        if (swapCycle?.Swap(at, hand) == true) { refilled = true; }
                         // ADR 0033: a skill_out buff refilling on swaps (the Precision Smart Cover's), on now, fills the weapon put away,
                         // with no reload event, after every swap event has read it as put away. It never lowers its rounds.
                         if (swapRefillKeys.Length > 0 && buffs.Gates(at) is var swapGates && swapRefillKeys.Any(key => swapGates.Open(key, false))) { rotation!.RefillUp(from, at); }
@@ -3829,6 +4091,8 @@ public static class DummyWeaponSimulator
                             action = retimed;
                         }
                         var name = ending ? "reload_end" : "reload";
+                        // ADR 0061 stage 3c: a reload starting takes a roaming mark off, as it begins (a booked one can still be taken back).
+                        if (!ending && at < options.Duration) { bite?.Reload(at); }
                         FireStatuses(name, at, buffWeapon.StatusDurationFactor);
                         refilled = FireBuffs(name, at, statuses!.Active(at), weapon: action.To);
                         // An empty magazine's reload is reload_empty too (R138), after reload: read from the rounds the reload started
@@ -3837,6 +4101,13 @@ public static class DummyWeaponSimulator
                         {
                             FireStatuses("reload_empty", at, buffWeapon.StatusDurationFactor);
                             refilled |= FireBuffs("reload_empty", at, statuses!.Active(at), weapon: action.To);
+                        }
+                        // ADR 0064: one begun empty completing is reload_empty_end too, after reload_end. The rounds it began with stay
+                        // readable until the weapon's next reload is committed, which can't come before this one ends.
+                        if (ending && rotation!.ReloadStartRounds(action.To) < 1)
+                        {
+                            FireStatuses("reload_empty_end", at, buffWeapon.StatusDurationFactor);
+                            refilled |= FireBuffs("reload_empty_end", at, statuses!.Active(at), weapon: action.To);
                         }
                     }
                     if (refilled) { Refill(at); }
@@ -3936,6 +4207,7 @@ public static class DummyWeaponSimulator
                     // ADR 0046: a tick on an enemy holding a status's factor key takes the factor, read at the tick.
                     if (!talentTick && takenFactors.TryGetValue(status, out var taken) &&
                         (targeted ? buffs!.HoldsOn(ticking.Marks, taken.Key, at) : buffs!.HoldsOnHeld(taken.Key, at))) { tick *= taken.Value; }
+                    tick *= Taken(targeted ? ticking : null, at);
                     var dealt = targeted ? ticking.Apply(tick, ArmorFactor(statusArmorBonuses.GetValueOrDefault(status, "")), 1) : tick;
                     if (talentTick) { talentTotal += dealt; }
                     else { statusTotal += dealt; }
@@ -4256,9 +4528,15 @@ public static class DummyWeaponSimulator
                         _ => 1
                     };
                     // An armor-only impact (ADR 0029) stops at the enemy's armor.
+                    // ADR 0061: as it lands, the factors the enemy holds then; a batch over a stretch takes each over the part of the stretch the
+                    // enemy being shot holds its key, as ADR 0046's status factor does.
+                    var batchFrom = targeted ? Math.Max(entry.Start, arrival) : entry.Start;
+                    rawSkillDamage *= entry.Kind.IsBatch() && entry.Time > batchFrom ? TakenOver(batchFrom, entry.Time) : Taken(targeted ? target : null, entry.Time);
                     var dealt = targeted ? target.Apply(rawSkillDamage, skillArmorFactor, entry.Kind == SkillDamageKind.Impact && skillPlan.ArmorOnly ? 0 : 1) : rawSkillDamage;
                     // ADR 0052: the skill's damage reached the enemy being shot.
                     if (targeted && dealt > 0) { target.SkillsReached[skillPlan.Skill] = entry.Time; }
+                    // ADR 0066: a status's ticks aren't hits, so they repair nothing (the owner's call).
+                    if (entry.Kind != SkillDamageKind.StatusDot) { skillRepairs?.Add(skillPlan.Skill, dealt, entry.Time); }
                     skillTotal += dealt;
                     switch (entry.Kind)
                     {
@@ -4487,6 +4765,7 @@ public static class DummyWeaponSimulator
                 // A shot from a weapon holding rounds apart from its magazine fires one of them (ADR 0043), as it stood before this shot's grants.
                 var roundShot = roundsKey.Length > 0 && rounds.GetValueOrDefault(hand) > 0;
                 roundInFlight = roundShot;
+                roundReturned = false;
                 var hitEvent = false;
                 var critEvent = false;
                 // Each critical pellet landing on a living target fires crit_pellet once (Clutch repairs per critical damage event;
@@ -4529,7 +4808,10 @@ public static class DummyWeaponSimulator
                         if (random.NextDouble() >= weapon.Hit) { continue; }
                         hitEvent = true;
                         landed++;
-                        var critical = random.NextDouble() < weapon.Crit || forceCrit;
+                        // ADR 0061 stage 3c: a hit on the marked enemy consumes its mark, a forced critical hit times the factor; a run of critical
+                        // hits after it forces every bullet hit's. The draws come first, so other fights draw as before.
+                        var bitten = bite is not null && (!targeted || !target.Dead) && bite.Consume(targeted ? target.Place : 0, time);
+                        var critical = random.NextDouble() < weapon.Crit || forceCrit || bitten || bite?.Crits(time) == true;
                         var headshot = random.NextDouble() < weapon.Head || forceHead;
                         if (!forceWhole) { forceHead = false; forceCrit = false; }
                         critEvent |= critical;
@@ -4539,6 +4821,7 @@ public static class DummyWeaponSimulator
                         var zoned = !headshot && alive && mark is { Left: > 0 } && random.NextDouble() < weapon.ZoneShare;
                         var raw = (zoned ? weapon.ZoneDamage(critical, mark!.Factor)
                             : headshot ? critical ? weapon.CritHeadDamage : weapon.HeadDamage : critical ? weapon.CritDamage : weapon.BodyDamage) / weapon.Pellets;
+                        if (bitten) { raw *= roamingFactor; }
                         var own = raw;
                         if (alive && nextHitBonus > 0)
                         {
@@ -4554,15 +4837,18 @@ public static class DummyWeaponSimulator
                             if (critical) { critPellets++; }
                         }
                         if (zoned) { zoneHits++; }
+                        // ADR 0061: the enemy's factors as the pellet lands; a redirected share takes its receiver's.
+                        var takenHere = Taken(targeted ? target : null, time);
                         if (!targeted)
                         {
+                            raw *= takenHere;
                             damage += raw;
                             if (zoned) { mark!.Left -= raw; }
                             continue;
                         }
                         // A redirect moves its share of the pellet to another enemy, which takes it as a fixed amount (Bewildered).
                         var redirect = alive ? Redirect(time) : null;
-                        var dealt = target.Apply(redirect is { } moving ? raw * (1 - moving.Share) : raw, weapon.ArmorFactor, weapon.HealthFactor);
+                        var dealt = target.Apply((redirect is { } moving ? raw * (1 - moving.Share) : raw) * takenHere, weapon.ArmorFactor, weapon.HealthFactor);
                         damage += dealt;
                         // A zone hit spends its zones' health by what it dealt the enemy.
                         if (zoned) { mark!.Left -= dealt; }
@@ -4571,8 +4857,9 @@ public static class DummyWeaponSimulator
                         if (alive && target.Dead) { killingCrit = critical; killingHeadshot = headshot; killingRaw = own; }
                         if (redirect is { } moved)
                         {
-                            // As the hit dealt it, with the weapon's armor and health factors, but none of the receiver's own.
-                            var share = moved.Enemy.Apply(raw * moved.Share, weapon.ArmorFactor, weapon.HealthFactor);
+                            // As the hit dealt it, with the weapon's armor and health factors, but none of the receiver's own but its taken factors
+                            // (ADR 0061).
+                            var share = moved.Enemy.Apply(raw * moved.Share * Taken(moved.Enemy, time), weapon.ArmorFactor, weapon.HealthFactor);
                             redirected += share;
                             Record(DummyEventKind.DamageRedirected, share, time);
                             if (moved.Enemy.Dead) { blastKills.Enqueue((moved.Enemy, time)); }
@@ -4593,6 +4880,7 @@ public static class DummyWeaponSimulator
                         expectedShot += zonedDamage - hits * ((1 - weapon.Crit) * weapon.BodyDamage + weapon.Crit * weapon.CritDamage);
                         zoneHits += hits * weapon.Pellets;
                     }
+                    // Driven fights are random, so no taken factor (ADR 0061) reaches an average shot.
                     damage = targeted ? target.Apply(expectedShot, weapon.ArmorFactor, weapon.HealthFactor) : expectedShot;
                     if (zonedDamage > 0 && expectedShot > 0) { mark!.Left -= damage * zonedDamage / expectedShot; }
                 }
@@ -4606,6 +4894,17 @@ public static class DummyWeaponSimulator
                 { throw new SimulationException("damage-overflow", "Simulation damage overflowed"); }
                 shots++;
                 Record(DummyEventKind.Shot, damage);
+                // ADR 0062: a release landing on the enemy its pull landed on, the pull not having killed it, is a pair; every bullet counts
+                // toward the parity, hit or miss.
+                var pairEvent = false;
+                if (pairHitUsed)
+                {
+                    var fired = bulletsFired[hand] = bulletsFired.GetValueOrDefault(hand) + 1;
+                    var place = targeted ? target.Place : 0;
+                    var arrived = targeted ? target.ArrivedAt : 0;
+                    if (fired % 2 == 1) { lastPull[hand] = (hitEvent && !(targeted && target.Dead), place, arrived); }
+                    else { pairEvent = hitEvent && lastPull.TryGetValue(hand, out var pull) && pull.Landed && pull.Place == place && pull.ArrivedAt == arrived; }
+                }
                 if (hitEvent) { Tag(time); }
                 // A talent's repair from damage (ADR 0026: Symbiosis): its share of what the shot dealt its target, with its weapon in
                 // hand, goes to a raised shield at once. A redirect's share isn't a bullet's (R140), so it repairs nothing.
@@ -4664,7 +4963,8 @@ public static class DummyWeaponSimulator
                     }
                     if (headEvent) { Emit("headshot"); }
                     if (bodyEvent) { Emit("body_hit"); }
-                    if (targeted && target.Dead)
+                    if (pairEvent) { Emit("pair_hit"); }
+                    if (targeted && target.Dead && !BlastKilled())
                     {
                         Emit("kill");
                         if (killingCrit) { Emit("crit_kill"); }
@@ -4704,7 +5004,7 @@ public static class DummyWeaponSimulator
                 }
                 // ADR 0048: a landed hit with the pool's weapons spends one, after its damage, then counts, a headshot twice.
                 if (cards is not null && hitEvent && poolRow!.WeaponTags.Any(weaponTags[hand].Contains)) { cards.Hit(time, headEvent); }
-                if (targeted && target.Dead) { ClearTarget(time); }
+                if (targeted && target.Dead && !BlastKilled()) { ClearTarget(time); }
                 // The interval this shot waits out, before anything reads what its stretch of firing left.
                 buffs?.KeepFiring(time, weapon.Interval);
                 RefreshWeapon(time);
@@ -4732,13 +5032,16 @@ public static class DummyWeaponSimulator
                     // In the open cycle (ADR 0049) a reload or swap the shot's interval runs into cover starts behind it, so its time is read
                     // in cover's state (in_cover on), not the shot's.
                     actionAt = coverSelector && cycle!.Open && coverStart < time + weapon.Interval ? coverStart : null;
-                    ScheduleAction(rotation.Fire(time, targeted && target.Dead, refill, weapon.Interval, SwapAllowed(), coverStart, spendsMagazine: !roundShot));
+                    ScheduleAction(rotation.Fire(time, targeted && target.Dead && !BlastKilled(), refill, weapon.Interval, SwapAllowed(), coverStart, spendsMagazine: !roundShot,
+                        returned: roundReturned));
                     actionAt = null;
                     continue;
                 }
                 if (!weapon.NoReload)
                 {
-                    if (refill) { Fill(time); } else if (!roundShot) { SetAmmo(ammo - 1, time); }
+                    // A round given back by the shot's events (ADR 0065) returns to the magazine, never above it as last filled.
+                    if (refill) { Fill(time); }
+                    else if (!roundShot || roundReturned) { SetAmmo(Math.Min((roundShot ? ammo : ammo - 1) + (roundReturned ? 1 : 0), filled), time); }
                 }
                 // Magazine-driven regeneration starts with the post-shot rounds, not the next shot.
                 if (player is not null) { RefreshWeapon(time); }
@@ -4750,7 +5053,7 @@ public static class DummyWeaponSimulator
                 if (!weapon.NoReload && ammo < 1 && rounds.GetValueOrDefault(hand) == 0 && time < options.Duration)
                 {
                     // Enemy attempts, status ticks, pickups and whole seconds may land before the reload starts, so it waits its turn.
-                    if (incoming is not null || dotsUsed || pickupsUsed || secondsUsed || endsUsed) { reloadStarting = true; continue; }
+                    if (incoming is not null || dotsUsed || pickupsUsed || secondsUsed || endsUsed || blastKills.Count > 0) { reloadStarting = true; continue; }
                     time = StartReload();
                     Fill(time);
                     if (time < options.Duration) { Record(DummyEventKind.ReloadCompleted); }
@@ -4816,6 +5119,16 @@ public static class DummyWeaponSimulator
                     triggerSeconds[key] = new((prior?.Seconds ?? 0) + seconds, (prior?.StackSeconds ?? 0) + stacked);
                 }
             }
+            // ADR 0060: the swap cycles' time in each value, as a cycle's, and their time with any value on.
+            if (swapCycle is not null)
+            {
+                foreach (var (key, values) in swapCycle.Measure(player?.DownAt ?? options.Duration))
+                {
+                    AccumulatePhases(cycleSeconds, ImmutableDictionary<string, ImmutableDictionary<string, double>>.Empty.Add(key, values));
+                    var prior = triggerSeconds.GetValueOrDefault(key);
+                    triggerSeconds[key] = new((prior?.Seconds ?? 0) + values.Values.Sum(), null);
+                }
+            }
             // ADR 0057: the cover timers' time on, worked out from the cover and the player's downs, to the fight's end or the player's death.
             // Rows sharing a key share their linger, so the longest is the key's.
             if (down is not null) { timerDowns.Add((down.Since, double.PositiveInfinity)); }
@@ -4867,6 +5180,12 @@ public static class DummyWeaponSimulator
                     var prior = triggerSeconds.GetValueOrDefault(key);
                     triggerSeconds[key] = new((prior?.Seconds ?? 0) + seconds, null);
                 }
+            }
+            if (bite is not null)
+            {
+                var (markOn, critsOn) = bite.Seconds(player?.DownAt ?? options.Duration);
+                triggerSeconds[roamingRow!.Key] = new((triggerSeconds.GetValueOrDefault(roamingRow.Key)?.Seconds ?? 0) + markOn, null);
+                triggerSeconds[roamingRow.CritKey] = new((triggerSeconds.GetValueOrDefault(roamingRow.CritKey)?.Seconds ?? 0) + critsOn, null);
             }
             if (cards is not null)
             {
@@ -4970,6 +5289,12 @@ public static class DummyWeaponSimulator
                  $"{RuleOwnerName(pack.Pack, row.Talent)}'s {row.Key} starts at {row.Start} and gains 1 every {row.Every:0.##} s from the fight's start, up to {row.Max}; ") +
                  "each hit taken with it in hand while it's above 0 spends 1 and is given back after its own events, what it took from armor and health to each (not bonus armor's). " +
                  "A hit that downs the player spends one but isn't undone, and nothing gains while the player is down"),
+             .. skillRepairRows.Select(row => string.Create(CultureInfo.InvariantCulture,
+                 $"{RuleOwnerName(pack.Pack, row.Talent)} repairs armor every {row.Every:0.##} s from the fight's start, from the damage skills dealt as they hit since the last: ") +
+                 "impacts, on every enemy they reach, and continuous damage, each cut to what the enemy has left; burns, bleeds and poison don't count" +
+                 (row.Except.IsEmpty ? "" : $", nor does {string.Join(" or ", row.Except.Select(skill => SkillName(pack.Pack, skill)))}") +
+                 (row.BonusArmorCap.Length == 0 || initialRecovery is not { SkillDamage: var read } || read[skillRepairRows.IndexOf(row)].Cap <= 0 ? "" : ". With armor full after it, the whole repair becomes bonus armor too, up to the talent's cap on all bonus armor") +
+                 ". Repairs to allies are left out"),
              .. swapStacks.Select(row => string.Create(CultureInfo.InvariantCulture,
                  $"{RuleOwnerName(pack.Pack, row.Talent)} counts the enemies its weapon hits, each once until the count clears, up to {row.Max}; a swap away from it cashes them in: ") +
                  string.Create(CultureInfo.InvariantCulture, $"{row.Key} holds the count for {row.Duration:0.##} s, and nothing counts or cashes in meanwhile. ") +
@@ -4977,10 +5302,21 @@ public static class DummyWeaponSimulator
              .. (swapStacks.IsEmpty ? swapStackRows : []).Select(row => options.DriveSimpleBuffs && options.Rotation is not null
                  ? $"{RuleOwnerName(pack.Pack, row.Talent)}'s {row.Key} counts enemies only in fights against targets; against the dummy the user's settings stand"
                  : $"{RuleOwnerName(pack.Pack, row.Talent)}'s {row.Key} follows the weapon's hits and swaps only in driven fights with a weapon rotation; here the user's settings stand"),
+             .. swapCycles.Select(row => string.Create(CultureInfo.InvariantCulture,
+                 $"{RuleOwnerName(pack.Pack, row.Talent)}'s {row.Key} steps through {string.Join(", ", row.Values)} in turn at each swap to {string.Join(" or ", row.Slots.Select(slot => pack.Pack.Slots.FirstOrDefault(entry => entry.ID == slot)?.Name ?? slot))}, ") +
+                 string.Create(CultureInfo.InvariantCulture, $"each held {row.Duration:0.##} s or until the next step; none before the fight's first such swap, and a step running out keeps the order") +
+                 (row.Refill.Length > 0 ? $"; entering {row.Refill} refills the weapon drawn" : "")),
+             .. (swapCycles.IsEmpty ? swapCycleRows : []).Select(row => $"{RuleOwnerName(pack.Pack, row.Talent)}'s {row.Key} follows the swaps only in driven fights with a weapon rotation; here the user's settings stand"),
              .. (repairStacks.IsEmpty ? repairStackRows : []).Select(row => $"{RuleOwnerName(pack.Pack, row.Talent)}'s {row.Key} follows hits taken only in driven fights under enemy fire; here the user's settings stand"),
              .. (armorStacks.IsEmpty ? armorStackRows : []).Select(row => $"{RuleOwnerName(pack.Pack, row.Talent)}'s {row.Key} follows bonus armor only in driven fights under enemy fire; here the user's settings stand"),
              .. passRows.Select(row => string.Create(CultureInfo.InvariantCulture,
                  $"{RuleOwnerName(pack.Pack, row.Talent)}'s {row.Key} comes on at a pass every {row.Every:0.##} s from the fight's start that finds armor full, and goes at once on any damage to the player (bonus armor's and status ticks' too, not a hit a raised shield takes whole)")),
+             .. (roamingRow is null ? Array.Empty<string>() : [string.Create(CultureInfo.InvariantCulture,
+                 $"{RuleOwnerName(pack.Pack, roamingRow.Talent)} marks an enemy from the fight's start: a random one of two or more living within {roamingRow.Near:0.##} m, " +
+                 $"else the closest within {roamingRow.Far:0.##} m, never the last marked twice running while another is in reach; the last marked alone again after {roamingRow.SameDelay:0.##} s. " +
+                 $"The next bullet hit on it, with either weapon, is a forced critical hit x{roamingFactor:0.###}, and every bullet hit for {roamingRow.CritSeconds:0.##} s after is a forced " +
+                 $"critical hit past the cap; then it marks again. A reload starting, the mark's death to anything else or a down takes it off, and it marks again " +
+                 $"{roamingRow.RemoveDelay:0.##} s later (after a down, once up). Enemies don't move here, so the mark never falls off at range")]),
              .. (poolRow is null ? Array.Empty<string>() : [string.Create(CultureInfo.InvariantCulture,
                  $"{RuleOwnerName(pack.Pack, poolRow.Talent)} keeps a pool of empowered hits: each landed hit with weapons tagged {string.Join(" or ", poolRow.WeaponTags)} counts one, a headshot two; at {poolRow.Count} a hand is rolled ({string.Join(", ", poolHands.Select(hand => $"{hand.Weight:0.##} for {hand.Shots}"))}) into the pool, up to {poolRow.Max}, restarting one {poolRow.Duration:0.#} s timer that empties it") +
                  (poolRow.SkipAfterGrant ? ", and the next count after a hand clears the count without counting" : "") + string.Create(CultureInfo.InvariantCulture, $"; while it holds, {poolRow.Key} is on and each landed hit with those weapons spends one. Turrets' bullets, blasts and others' hits neither count nor spend")]),
@@ -5105,6 +5441,11 @@ public static class DummyWeaponSimulator
                      (drawDecoyOut ? ". Otherwise every enemy targets you, those that can't fire too" : "; with no Decoy in the fight, never: every enemy targets you, those that can't fire too")
                  : $"Without talent triggers, {string.Join(", ", drawRows.Select(row => RuleOwnerName(pack.Pack, row.Talent)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))} {DrawVerb("reads", "read")} every enemy as targeting you for the whole fight" +
                      (drawDecoyOut ? "; a Decoy drawing the fire isn't followed" : "")]),
+             // ADR 0063: the tier keys replace the settings.
+             .. tierRows.Select(row => $"{RuleOwnerName(pack.Pack, row.Talent)} follows the enemies' tiers in place of its setting: " +
+                 (options.EnemiesAtOnce is null ? "with one enemy at a time, each holds it while it's there"
+                     : $"the {(row.Pick == SimTierKey.Highest ? "highest" : "lowest")}-ranking enemies present hold it, ranked again at each arrival and death") +
+                 (pack.Pack.Simulation.TakenFactors.Any(factor => factor.Key == row.Key) ? ", and it multiplies all your damage to them, skills, ticks and blasts included" : "")),
              .. timerRows.Select(row => string.Create(CultureInfo.InvariantCulture, $"{RuleOwnerName(pack.Pack, row.Talent)} is on after {row.After:0.##} s in cover and off {row.Linger:0.##} s after leaving it: ") +
                  (cycle is { Open: true } && !(cycle.Peek < row.Linger)
                      ? string.Create(CultureInfo.InvariantCulture, $"each stay behind cover starts it from 0") + (cycle.Cover < row.After ? ", and the stays are too short for it" : "")
@@ -5131,6 +5472,7 @@ public static class DummyWeaponSimulator
                  ? $"{string.Join(", ", idleRows.Select(row => RuleOwnerName(pack.Pack, row.Talent)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))} is on only while no skill is out or cooling and no shield is up, turned on and off at once, where the game checks every 0.5 s"
                  : $"Without skills in the fight, {string.Join(", ", idleRows.Select(row => RuleOwnerName(pack.Pack, row.Talent)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))} keeps its setting"]),
              .. (uncountedKeys.IsEmpty ? Array.Empty<string>() : [$"With one enemy at a time these stay as set: {string.Join(", ", uncountedKeys)}. Fights count enemies with several at once"]),
+             .. (aloneKeys.IsEmpty || !options.DriveSimpleBuffs ? Array.Empty<string>() : [$"With one enemy at a time these count that one enemy: {string.Join(", ", aloneKeys)}, so what waits on more never comes"]),
              .. (options.FocusSeconds is { } focusSeconds ? [string.Create(CultureInfo.InvariantCulture,
                  $"Assumed shooting pattern: {focusSeconds:0.##} s on an enemy, then on to the next in turn, taking {retargetDelay:0.##} s each move. Enemies keep what's on them, and burns, bleeds and poisons keep ticking; time to kill runs from first reaching an enemy, time away included")] : Array.Empty<string>()),
              .. (options.EnemiesAtOnce is { } enemyGroupSize ? [string.Create(CultureInfo.InvariantCulture,
@@ -5170,6 +5512,8 @@ public static class DummyWeaponSimulator
                     string.Join(", ", armorStackKeys.Select(key => pack.Pack.NumericContextInputs.First(input => input.ID == key).Name)) + ".") +
                 (swapStacks.IsEmpty ? "" : " Set from a weapon's hits and swaps, not chosen: " +
                     string.Join(", ", swapStacks.Select(row => pack.Pack.NumericContextInputs.First(input => input.ID == row.Key).Name)) + ".") +
+                (swapCycles.IsEmpty ? "" : " Set from the swaps, not chosen: " +
+                    string.Join(", ", swapCycles.Select(row => pack.Pack.Selectors.First(selector => selector.ID == row.Key).Name)) + ".") +
                 (repairStacks.IsEmpty ? "" : " Set from hits taken, not chosen: " +
                     string.Join(", ", repairStacks.Select(row => pack.Pack.NumericContextInputs.First(input => input.ID == row.Key).Name)) + ".") +
                 (agentKeys.IsEmpty ? "" : " Set from the skills' agents, not chosen: " +
@@ -5277,6 +5621,8 @@ public static class DummyWeaponSimulator
         public double ShieldDamageShare { get; init; }
         /// <summary>The share of a raised shield's maximum health lost each whole second (ADR 0026: Symbiosis).</summary>
         public double ShieldDrainShare { get; init; }
+        /// <summary>For each of the fight's repairs from skill damage (ADR 0066), its share and its cap on bonus armor, as a share of max armor.</summary>
+        public ImmutableArray<(double Share, double Cap)> SkillDamage { get; init; } = [];
     }
 
     /// <summary>A talent's shield drain: a share of the shield's maximum health, lost once a second (ADR 0026, R140).</summary>

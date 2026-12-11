@@ -391,7 +391,10 @@ public sealed class GearTalentTests
 
         var (ostracize, _) = NamedHostBuild("Blacklisters", "gear_talent_ostracize");
         Close("Ostracize inactive", Stats(ostracize).Of("weapon_damage_multiplier"), 1);
-        Close("Ostracize unmarked target", Stats(ostracize, Context(("ostracize_target_unmarked", "true"))).Of("weapon_damage_multiplier"), 1.3); // Y8S3.2
+        // r226 (ADR 0061): the 30% while a mark exists, and x1/1.3 on top toward the marked enemy; the old unmarked-target setting is gone.
+        Close("Ostracize a mark exists", Stats(ostracize, Context(("ostracize_mark_active", "true"))).Of("weapon_damage_multiplier"), 1.3);
+        Close("Ostracize marked target", Stats(ostracize, Context(("ostracize_mark_active", "true"), ("ostracize_marked", "true"))).Of("weapon_damage_multiplier"), 1);
+        Close("Ostracize marked target's fire", Stats(ostracize, Context(("ostracize_marked", "true"))).Of("ostracize_marked_enemy_damage_factor"), 7);
 
         var (challenger, _) = NamedHostBuild("Provocator", "gear_talent_challenger");
         Close("Challenger inactive", Stats(challenger).Of("damage_resistance"), 0);

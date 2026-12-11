@@ -2,901 +2,412 @@
   "ok": true,
   "format": "shade-tech.planner-talent-rule-candidate",
   "version": 1,
-  "implementation_sha256": "079dd16410796ff73840fc35ac6dd0130eb76a2f03b1e23b6c391d8cdb753668",
-  "base_manifest_sha256": "ad933713072feb04e0e651796383bf744e80a768a5a7ff31402f1d575eabd685",
-  "overlay_plan_sha256": "3d6f8591b31415d4328c792eb951e69edb25e73e3cf58d91d185a4eace51924b",
-  "evidence_packet_sha256": "d79a9fc5d610d81f20fd862768d3d0d590c5de19537e31d35763522a5ccff92d",
-  "pack_manifest_sha256": "fdc2774f9cab11826174c83ead94412b978709cdf43f84aaa5613e63cdeaff92",
-  "candidate_version": "y8s4-pve.2026-12-07.r221.candidate.1",
+  "implementation_sha256": "cd0d1e3251697a865c5a860f272186a2c8a87c59d134401d855514e5c604fdb8",
+  "base_manifest_sha256": "cb3fe155f52c6790b7cc0e517396853f804dc478312ebb4c30fdd51dfce9e07b",
+  "overlay_plan_sha256": "6eb9c7391fbdbee8f91393c4f41088c139e23ce04cfbfd46e5226f290e0dc5f3",
+  "evidence_packet_sha256": "55a529ae3f145bc7bceeaa0842a90cc770d287b358db23d345a04c0df7b3290b",
+  "pack_manifest_sha256": "225d0764baa610ade241c78fe7f9c4e1f5fde26885c70ce3e2ac24f2141ec964",
+  "candidate_version": "y8s4-pve.2026-12-10.r238.candidate.1",
   "changes": [
     {
-      "document": "rules.json",
-      "collection": "selectors",
-      "op": "append",
-      "match": {
-        "id": "precision_strike_target_within_20m"
-      },
-      "before": null,
-      "after": {
-        "id": "precision_strike_target_within_20m",
-        "name": "Precision Strike target within 20 m",
-        "values": [
-          "true"
-        ],
-        "section": "Enemy target",
-        "description": "Assume the enemy is within 20 m (20 m included) for Precision Strike's bonus, which reaches only enemies that close. Fights with talent triggers and a distance read it from the enemy's distance at each hit; without a distance it's your setting (R219). Fights without talent triggers, and static and preview results, keep your setting."
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 item 1: Precision Strike's reach as a key of its own, required by the bonus's modifiers, as Hunter's Fury's 15 m (R219 section 2: the modifier's maximum target distance is the 20 m threshold, read at each hit, inference).",
-      "position": 157
-    },
-    {
-      "document": "rules.json",
-      "collection": "numericInputs",
-      "op": "append",
-      "match": {
-        "id": "perfect_precision_strike_stacks"
-      },
-      "before": null,
-      "after": {
-        "id": "perfect_precision_strike_stacks",
-        "name": "Perfect Precision Strike Stacks",
-        "description": "Perfect Precision Strike's stacks (0 to 2), each 35% amplified damage while the bonus runs. Driven fights with talent triggers and a distance count them: one for each kill with this weapon of an enemy more than 20 m away, not while the bonus runs, spent at the bonus's end (R219). Without a distance it's your setting. Fights without talent triggers, and static and preview results, keep your setting.",
-        "min": 0,
-        "max": 2,
-        "default": 0
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 item 1: Perfect Precision Strike's stacks as a key of their own: a spendsStacks buff spends one stacks rule's key, which no other rule spends, so the Perfect can't share the ordinary's.",
-      "position": 106
-    },
-    {
-      "document": "rules.json",
-      "collection": "selectors",
-      "op": "append",
-      "match": {
-        "id": "perfect_precision_strike_active"
-      },
-      "before": null,
-      "after": {
-        "id": "perfect_precision_strike_active",
-        "name": "Perfect Precision Strike close-range bonus",
-        "values": [
-          "true"
-        ],
-        "section": "Talents and gear",
-        "description": "Assume Perfect Precision Strike's bonus is running: its stacks spent by a hit within 20 m, for 5 s. Driven fights with talent triggers and a distance set it: on for 5 s from this weapon's first hit within 20 m (20 m included) while it holds stacks, which kills beyond 20 m with it give (R219). The bonus reaches enemies within 20 m only (Precision Strike target within 20 m). Without a distance it's your setting. Fights without talent triggers, and static and preview results, keep your setting."
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 item 1: Perfect Precision Strike's bonus as a key of its own: a spendsStacks buff's key is its own rule's.",
-      "position": 158
-    },
-    {
       "document": "simulation.json",
-      "collection": "triggers",
+      "collection": "skillDamageRepairs",
       "op": "append",
       "match": {
-        "talent": "weapon_talent_precision_strike",
-        "key": "precision_strike_stacks"
+        "talent": "gear_talent_return_to_sender"
       },
       "before": null,
       "after": {
-        "talent": "weapon_talent_precision_strike",
-        "key": "precision_strike_stacks",
-        "on": "kill",
-        "kind": "stacks",
-        "beyond": 20,
-        "max": 3,
-        "assumeWithoutDistance": true
+        "talent": "gear_talent_return_to_sender",
+        "share": "return_to_sender_self_share",
+        "every": 0.5,
+        "bonusArmorCap": "return_to_sender_bonus_armor_cap",
+        "except": [
+          "skill_oxidizer_chem_launcher"
+        ]
       },
       "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
+        "docs/R237_SOURCE_REVIEW.md",
+        "sources/r237-src/refactor_graph.dump.txt"
       ],
-      "rationale": "R221 item 1: R219 section 2: a kill with this weapon of an enemy strictly beyond the 20 m threshold adds a stack, up to 3, not while the bonus runs; a stacks rule on kill (a weapon talent's kill is its own weapon's) with beyond 20, stepping aside without a distance (ADR 0059).",
-      "position": 262
-    },
-    {
-      "document": "simulation.json",
-      "collection": "triggers",
-      "op": "append",
-      "match": {
-        "talent": "weapon_talent_precision_strike",
-        "key": "precision_strike_active"
-      },
-      "before": null,
-      "after": {
-        "talent": "weapon_talent_precision_strike",
-        "key": "precision_strike_active",
-        "on": "hit",
-        "kind": "buff",
-        "within": 20,
-        "duration": 5,
-        "spendsStacks": "precision_strike_stacks",
-        "assumeWithoutDistance": true
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 item 1: R219 section 2: the first hit with this weapon within 20 m (20 m included) with stacks starts the 5 s bonus at the stacks then held, and the stacks clear at its end; a spendsStacks buff with within 20 (ADR 0059).",
-      "position": 263
-    },
-    {
-      "document": "simulation.json",
-      "collection": "triggers",
-      "op": "append",
-      "match": {
-        "talent": "weapon_talent_precision_strike",
-        "key": "precision_strike_target_within_20m"
-      },
-      "before": null,
-      "after": {
-        "talent": "weapon_talent_precision_strike",
-        "key": "precision_strike_target_within_20m",
-        "kind": "distance",
-        "within": 20,
-        "assumeWithoutDistance": true
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 item 1: R219 section 2: the bonus reaches only targets within 20 m, checked at each hit (inference); a distance rule within 20 on the key the modifiers require.",
-      "position": 264
-    },
-    {
-      "document": "simulation.json",
-      "collection": "triggers",
-      "op": "append",
-      "match": {
-        "talent": "weapon_talent_perfect_precision_strike",
-        "key": "perfect_precision_strike_stacks"
-      },
-      "before": null,
-      "after": {
-        "talent": "weapon_talent_perfect_precision_strike",
-        "key": "perfect_precision_strike_stacks",
-        "on": "kill",
-        "kind": "stacks",
-        "beyond": 20,
-        "max": 2,
-        "assumeWithoutDistance": true
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 item 1: R219 section 2: a kill with this weapon of an enemy strictly beyond the 20 m threshold adds a stack, up to 2, not while the bonus runs; a stacks rule on kill (a weapon talent's kill is its own weapon's) with beyond 20, stepping aside without a distance (ADR 0059).",
-      "position": 265
-    },
-    {
-      "document": "simulation.json",
-      "collection": "triggers",
-      "op": "append",
-      "match": {
-        "talent": "weapon_talent_perfect_precision_strike",
-        "key": "perfect_precision_strike_active"
-      },
-      "before": null,
-      "after": {
-        "talent": "weapon_talent_perfect_precision_strike",
-        "key": "perfect_precision_strike_active",
-        "on": "hit",
-        "kind": "buff",
-        "within": 20,
-        "duration": 5,
-        "spendsStacks": "perfect_precision_strike_stacks",
-        "assumeWithoutDistance": true
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 item 1: R219 section 2: the first hit with this weapon within 20 m (20 m included) with stacks starts the 5 s bonus at the stacks then held, and the stacks clear at its end; a spendsStacks buff with within 20 (ADR 0059).",
-      "position": 266
-    },
-    {
-      "document": "simulation.json",
-      "collection": "triggers",
-      "op": "append",
-      "match": {
-        "talent": "weapon_talent_perfect_precision_strike",
-        "key": "precision_strike_target_within_20m"
-      },
-      "before": null,
-      "after": {
-        "talent": "weapon_talent_perfect_precision_strike",
-        "key": "precision_strike_target_within_20m",
-        "kind": "distance",
-        "within": 20,
-        "assumeWithoutDistance": true
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 item 1: R219 section 2: the bonus reaches only targets within 20 m, checked at each hit (inference); a distance rule within 20 on the key the modifiers require.",
-      "position": 267
-    },
-    {
-      "document": "simulation.json",
-      "collection": "bonusArmorStacks",
-      "op": "append",
-      "match": {
-        "talent": "gear_talent_intimidate"
-      },
-      "before": null,
-      "after": {
-        "talent": "gear_talent_intimidate",
-        "key": "intimidate_stacks",
-        "every": 0.3,
-        "max": 9
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 item 1: R219 section 3: a 0.3 s rule clock adds an instance while bonus armor is above 0, up to 9, and all go within 0.3 s of bonus armor reaching 0 (ADR 0059).",
-      "position": 0
-    },
-    {
-      "document": "simulation.json",
-      "collection": "triggers",
-      "op": "append",
-      "match": {
-        "talent": "gear_talent_intimidate",
-        "key": "intimidate_active"
-      },
-      "before": null,
-      "after": {
-        "talent": "gear_talent_intimidate",
-        "key": "intimidate_active",
-        "kind": "distance",
-        "within": 10,
-        "assumeWithoutDistance": true
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 item 1: R219 section 3: each instance's myMaxTargetDistance 10, read at each hit (inference); intimidate_active now stands only for the 10 m reach, a distance rule within 10.",
-      "position": 268
-    },
-    {
-      "document": "simulation.json",
-      "collection": "bonusArmorStacks",
-      "op": "append",
-      "match": {
-        "talent": "gear_talent_perfect_intimidate"
-      },
-      "before": null,
-      "after": {
-        "talent": "gear_talent_perfect_intimidate",
-        "key": "intimidate_stacks",
-        "every": 0.3,
-        "max": 10
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 item 1: R219 section 3: a 0.3 s rule clock adds an instance while bonus armor is above 0, up to 10, and all go within 0.3 s of bonus armor reaching 0 (ADR 0059).",
-      "position": 1
-    },
-    {
-      "document": "simulation.json",
-      "collection": "triggers",
-      "op": "append",
-      "match": {
-        "talent": "gear_talent_perfect_intimidate",
-        "key": "intimidate_active"
-      },
-      "before": null,
-      "after": {
-        "talent": "gear_talent_perfect_intimidate",
-        "key": "intimidate_active",
-        "kind": "distance",
-        "within": 10,
-        "assumeWithoutDistance": true
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 item 1: R219 section 3: each instance's myMaxTargetDistance 10, read at each hit (inference); intimidate_active now stands only for the 10 m reach, a distance rule within 10.",
-      "position": 269
-    },
-    {
-      "document": "simulation.json",
-      "collection": "repairStacks",
-      "op": "append",
-      "match": {
-        "talent": "weapon_talent_you_can_look_but_you_can_t_touch"
-      },
-      "before": null,
-      "after": {
-        "talent": "weapon_talent_you_can_look_but_you_can_t_touch",
-        "key": "prima_donna_stacks",
-        "start": 5,
-        "every": 5,
-        "max": 5
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 item 1: R219 section 4: 5 stacks out of combat; each damage event taken with the weapon in hand spends one and is given back by a ChangeHealth of its amount (inference: a full repair after the hit lands); one back every 5 s on a clock from entering combat, up to 5 (ADR 0059).",
-      "position": 0
-    },
-    {
-      "document": "simulation.json",
-      "collection": "swapStacks",
-      "op": "append",
-      "match": {
-        "talent": "weapon_talent_busy_little_bee"
-      },
-      "before": null,
-      "after": {
-        "talent": "weapon_talent_busy_little_bee",
-        "key": "busy_little_bee_stacks",
-        "max": 10,
-        "duration": 10
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 item 1: R219 section 1: each enemy the Bee hits that isn't on the list since the last clear adds a stack, up to 10, while the bonus is off; a swap away with stacks starts the 10 s bonus at that count and clears the count (ADR 0059).",
+      "rationale": "R238 item 1: the script gathers skill damage and repairs armor every 0.5 s; at full armor Over-engineered makes the whole repair bonus armor, up to its share of max armor (R237 sections 1, 4 and 5). The Oxidizer's cloud is a talent rule's damage, so its continuous damage is left out (R237 section 2, inference; the owner's call 1). The Assault Turret's shots and the Stinger's stings, the only other continuous damage, are hits.",
       "position": 0
     },
     {
       "document": "rules.json",
-      "collection": "selectors",
-      "op": "replace",
-      "match": {
-        "id": "precision_strike_active"
-      },
-      "before": {
-        "id": "precision_strike_active",
-        "name": "Precision Strike close-range bonus",
-        "values": [
-          "true"
-        ],
-        "section": "Talents and gear",
-        "description": "Assume the stacks have been used to activate the close-range damage bonus. Set the applicable stack count separately."
-      },
-      "after": {
-        "id": "precision_strike_active",
-        "name": "Precision Strike close-range bonus",
-        "values": [
-          "true"
-        ],
-        "section": "Talents and gear",
-        "description": "Assume Precision Strike's bonus is running: its stacks spent by a hit within 20 m, for 5 s. Driven fights with talent triggers and a distance set it: on for 5 s from this weapon's first hit within 20 m (20 m included) while it holds stacks, which kills beyond 20 m with it give (R219). The bonus reaches enemies within 20 m only (Precision Strike target within 20 m). Without a distance it's your setting. Fights without talent triggers, and static and preview results, keep your setting."
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 item 2: what driven fights do with the key, and where the setting stands (ADR 0059).",
-      "position": 67
-    },
-    {
-      "document": "rules.json",
-      "collection": "selectors",
-      "op": "replace",
-      "match": {
-        "id": "intimidate_active"
-      },
-      "before": {
-        "id": "intimidate_active",
-        "name": "Intimidate eligible close target",
-        "values": [
-          "true"
-        ],
-        "section": "Talents and gear",
-        "description": "Assume bonus armor and a target within 10 meters make Intimidate eligible. Set the current stack count separately."
-      },
-      "after": {
-        "id": "intimidate_active",
-        "name": "Intimidate target within 10 m",
-        "values": [
-          "true"
-        ],
-        "section": "Enemy target",
-        "description": "Assume the enemy is within 10 m for Intimidate. Fights with talent triggers and a distance read it from the enemy's distance at each hit, 10 m included; without one it's your setting. Set the stacks separately (R219). Fights without talent triggers, and static and preview results, keep your setting."
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 item 2: what driven fights do with the key, and where the setting stands (ADR 0059).",
-      "position": 44
-    },
-    {
-      "document": "rules.json",
       "collection": "numericInputs",
       "op": "replace",
       "match": {
-        "id": "precision_strike_stacks"
+        "id": "return_to_sender_skill_damage"
       },
       "before": {
-        "id": "precision_strike_stacks",
-        "name": "Precision Strike Stacks",
-        "description": "Assumed current Precision Strike stacks (0\u20133); ordinary Precision Strike caps at 3 and Perfect Precision Strike caps at 2. precision_strike_active asserts the qualifying close-target hit and 5-second bonus window. Kill distance, target distance, stack generation, consumption, and timing are not simulated.",
+        "id": "return_to_sender_skill_damage",
+        "name": "Return to Sender Eligible Skill Damage",
+        "description": "Explicit eligible damage actually dealt by your skills for one unadjusted PvE repair budget. Base self/ally shares are 10%/20%, or pinned catalog 25%/35% with selected Increased Interest. Zero asserts no event. The 0\u201310,000,000 bound is a planner limit. Does not infer hits from skill previews, mitigation, recipients, missing armor, repair scaling, overlaps or bonus-armor conversion.",
         "min": 0,
-        "max": 3,
+        "max": 10000000,
         "default": 0
       },
       "after": {
-        "id": "precision_strike_stacks",
-        "name": "Precision Strike Stacks",
-        "description": "Precision Strike's stacks (0 to 3), each 20% amplified damage while the bonus runs. Driven fights with talent triggers and a distance count them: one for each kill with this weapon of an enemy more than 20 m away, not while the bonus runs, spent at the bonus's end (R219). Without a distance it's your setting. Fights without talent triggers, and static and preview results, keep your setting.",
+        "id": "return_to_sender_skill_damage",
+        "name": "Return to Sender Eligible Skill Damage",
+        "description": "For static and preview results: explicit eligible damage actually dealt by your skills for one unadjusted PvE repair budget. Base self/ally shares are 10%/20%, or pinned catalog 25%/35% with selected Increased Interest. Zero asserts no event. The 0\u201310,000,000 bound is a planner limit. Does not infer hits from skill previews, mitigation, recipients, missing armor, repair scaling, overlaps or bonus-armor conversion. Fights don't read it. With skills and enemy fire, they repair your armor from what your skills' hits deal, every 0.5 s; other fights don't repair.",
         "min": 0,
-        "max": 3,
+        "max": 10000000,
         "default": 0
       },
       "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
+        "docs/R237_SOURCE_REVIEW.md"
       ],
-      "rationale": "R221 item 2: what driven fights do with the key, and where the setting stands (ADR 0059).",
-      "position": 58
+      "rationale": "R238 item 3: the setting stays for static and preview results; fights replace it (ADR 0066).",
+      "position": 10
     },
     {
       "document": "rules.json",
-      "collection": "numericInputs",
+      "collection": "stats",
       "op": "replace",
       "match": {
-        "id": "intimidate_stacks"
+        "id": "return_to_sender_self_share"
       },
       "before": {
-        "id": "intimidate_stacks",
-        "name": "Intimidate Stacks",
-        "description": "Assumed current Intimidate stacks (0\u201310); ordinary Intimidate caps at 9 and Perfect Intimidate at 10. intimidate_active asserts valid bonus armor and a target within 10m. Bonus-armor generation, stack timing, loss, and target distance are not inferred.",
-        "min": 0,
-        "max": 10,
-        "default": 0
+        "id": "return_to_sender_self_share",
+        "name": "Return to Sender Self Repair Share (%)",
+        "description": "Available passive four-piece set property: PvE self repair share of skill damage: 10%, or 25% with equipped selected Increased Interest. Actual damage events, repair scaling and missing armor are not inferred; PvP is excluded. Zero below four pieces means unavailable. No events, stack progression, buff activation or elapsed time are simulated. Pinned catalog value, pending in-game verification.",
+        "format": "percent",
+        "formula": "0"
       },
       "after": {
-        "id": "intimidate_stacks",
-        "name": "Intimidate Stacks",
-        "description": "Intimidate's stacks (0 to 10; ordinary Intimidate caps at 9 and Perfect Intimidate at 10), each 4% amplified weapon damage. Driven fights under enemy fire count them: one every 0.3 s from the fight's start while you have bonus armor, all lost at a tick without it or while you're down (R219). A driven fight without enemy fire keeps your setting. Fights without talent triggers, and static and preview results, keep your setting.",
-        "min": 0,
-        "max": 10,
-        "default": 0
+        "id": "return_to_sender_self_share",
+        "name": "Return to Sender Self Repair Share (%)",
+        "description": "Available passive four-piece set property: PvE self repair share of skill damage: 10%, or 25% with equipped selected Increased Interest. Fights with skills under enemy fire read it for the armor repair from your skills' hits; elsewhere damage events and missing armor are not inferred. Repair scaling is not inferred; PvP is excluded. Zero below four pieces means unavailable. Static results simulate no events, stack progression, buff activation or elapsed time. Pinned catalog value, pending in-game verification.",
+        "format": "percent",
+        "formula": "0"
       },
       "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
+        "docs/R237_SOURCE_REVIEW.md"
       ],
-      "rationale": "R221 item 2: what driven fights do with the key, and where the setting stands (ADR 0059).",
-      "position": 57
+      "rationale": "R238 item 1: fights read the share now, so its text says so.",
+      "position": 216
     },
     {
       "document": "rules.json",
-      "collection": "numericInputs",
+      "collection": "stats",
       "op": "replace",
       "match": {
-        "id": "prima_donna_stacks"
+        "id": "return_to_sender_bonus_armor_cap"
       },
       "before": {
-        "id": "prima_donna_stacks",
-        "name": "Prima Donna Stacks",
-        "description": "Assumed current You can look...but you can't touch stacks (0\u20135); each adds 22% amplified weapon damage. Out-of-combat eligibility, damage-triggered stack consumption, replenishment timing, and repairs are not simulated.",
-        "min": 0,
-        "max": 5,
-        "default": 0
+        "id": "return_to_sender_bonus_armor_cap",
+        "name": "Return to Sender Bonus Armor Cap (%)",
+        "description": "Available passive four-piece set property: Self-only 80% Total Armor capacity when Over-engineered is equipped and selected, zero without it. Repairs received at full armor can supply bonus armor under the source rule; the capacity does not grant bonus armor, assert full armor or infer conversion events. Zero below four pieces means unavailable. No events, stack progression, buff activation or elapsed time are simulated. Pinned catalog value, pending in-game verification.",
+        "format": "percent",
+        "formula": "0"
       },
       "after": {
-        "id": "prima_donna_stacks",
-        "name": "Prima Donna Stacks",
-        "description": "You can look...but you can't touch's stacks (0 to 5), each 22% amplified weapon damage. Driven fights under enemy fire count them: 5 at the fight's start, one more every 5 s from it, up to 5; each hit taken with the weapon in hand spends one and is repaired, armor and health, bonus armor and a downing hit excepted (R219). A driven fight without enemy fire keeps your setting. Fights without talent triggers, and static and preview results, keep your setting.",
-        "min": 0,
-        "max": 5,
-        "default": 0
+        "id": "return_to_sender_bonus_armor_cap",
+        "name": "Return to Sender Bonus Armor Cap (%)",
+        "description": "Available passive four-piece set property: Self-only 80% Total Armor capacity when Over-engineered is equipped and selected, zero without it. Repairs received at full armor can supply bonus armor under the source rule; static results do not grant bonus armor, assert full armor or infer conversion events. Fights with skills under enemy fire read it as the cap on all your bonus armor for that conversion. Zero below four pieces means unavailable. Static results simulate no events, stack progression, buff activation or elapsed time. Pinned catalog value, pending in-game verification.",
+        "format": "percent",
+        "formula": "0"
       },
       "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
+        "docs/R237_SOURCE_REVIEW.md"
       ],
-      "rationale": "R221 item 2: what driven fights do with the key, and where the setting stands (ADR 0059).",
-      "position": 59
-    },
-    {
-      "document": "rules.json",
-      "collection": "numericInputs",
-      "op": "replace",
-      "match": {
-        "id": "busy_little_bee_stacks"
-      },
-      "before": {
-        "id": "busy_little_bee_stacks",
-        "name": "Busy Little Bee Stacks",
-        "description": "Assumed Busy Little Bee stacks carried into the swap (0\u201310), each amplifying weapon damage by 20% for 10 seconds after swapping away from the weapon (G401). Applies while another weapon is active. Stack generation from shots at different targets and the duration are not simulated.",
-        "min": 0,
-        "max": 10,
-        "default": 0
-      },
-      "after": {
-        "id": "busy_little_bee_stacks",
-        "name": "Busy Little Bee Stacks",
-        "description": "Busy Little Bee's bonus (0 to 10 stacks), each 20% amplified weapon damage, on both weapons, for 10 s after swapping away from the Bee. Driven fights with a weapon rotation against targets count it: one stack for each enemy the Bee hits not hit since the stacks last cleared, then held for 10 s from a swap away and 0 otherwise (R219). Fights without a rotation, and against the dummy, keep your setting. Fights without talent triggers, and static and preview results, keep your setting.",
-        "min": 0,
-        "max": 10,
-        "default": 0
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 item 2: what driven fights do with the key, and where the setting stands (ADR 0059).",
-      "position": 21
+      "rationale": "R238 item 1: fights read the cap now, so its text says so.",
+      "position": 218
     },
     {
       "document": "rules.json",
       "collection": "talents",
       "op": "replace",
       "match": {
-        "id": "weapon_talent_precision_strike"
+        "id": "gear_talent_return_to_sender"
       },
       "before": {
-        "id": "weapon_talent_precision_strike",
-        "name": "Precision Strike",
-        "description": "Killing enemies farther than 20m builds up stacks. Max stack is 3. Hitting an enemy within 20m will use stacks to provide 20% amplified damage per stack to enemies within 20m for 5s.",
-        "modifiers": [
-          {
-            "stat": "weapon_damage_multiplier",
-            "op": "mult",
-            "value": "0.20 * min(context_value('precision_strike_stacks'), 3)",
-            "requires": {
-              "precision_strike_active": "true"
-            }
-          }
+        "id": "gear_talent_return_to_sender",
+        "name": "Return to Sender",
+        "description": "For PvE: Receive repairs of 10% of the damage dealt by your Skills. Your allies will receive repairs of 20% of the damage dealt by your Skills. For PvP: Receive repairs of 5% of the damage dealt by your Skills. Your allies will receive repairs of 10% of the damage dealt by your Skills.",
+        "modeledBySets": [
+          "gear_set_refactor"
         ],
         "coverage": {
           "status": "complete",
-          "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
+          "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta)"
         }
       },
       "after": {
-        "id": "weapon_talent_precision_strike",
-        "name": "Precision Strike",
-        "description": "Killing enemies farther than 20m builds up stacks. Max stack is 3. Hitting an enemy within 20m will use stacks to provide 20% amplified damage per stack to enemies within 20m for 5s.",
-        "modifiers": [
+        "id": "gear_talent_return_to_sender",
+        "name": "Return to Sender",
+        "description": "For PvE: Receive repairs of 10% of the damage dealt by your Skills. Your allies will receive repairs of 20% of the damage dealt by your Skills. For PvP: Receive repairs of 10% of the damage dealt by your Skills. Your allies will receive repairs of 15% of the damage dealt by your Skills.",
+        "modeledBySets": [
+          "gear_set_refactor"
+        ],
+        "coverage": {
+          "status": "partial",
+          "omits": [
+            "allies' repairs (20%, or 35% with Increased Interest, within 45 m): fights have no allies",
+            "status ticks and the Oxidizer's cloud repair nothing (the owner's call, ADR 0066, on an inference; R237 section 2, item 2)",
+            "the Incinerator Turret's flame hits, which probably repair (inference): fights deal only its burn (R237 section 2, item 1)",
+            "a killing hit repairs from what the enemy had left (the owner's call, ADR 0066; R237 section 3, item 4)",
+            "whether a hit counts before or after the enemy's mitigation isn't in the data, and the source reads turrets' shots another way; fights count what they deal (R237 section 3, item 3)",
+            "whether the game scales the repair by repair bonuses isn't in the data: fights don't (R237 section 4, item 5)",
+            "whether a downed player's armor takes a repair isn't in the data: in fights it's lost (R237 section 4, item 12)",
+            "the PvP values (10%, allies 15% within 30 m)"
+          ],
+          "evidence": "R237_SOURCE_REVIEW.md sections 1 to 4 and 6: the script gathers the damage of the player's skills and repairs armor with its share every 0.5 s; fights with skills under enemy fire with simulation.skillDamageRepairs (ADR 0066)"
+        }
+      },
+      "evidence_paths": [
+        "docs/R237_SOURCE_REVIEW.md",
+        "sources/r237-src/talent_damage_from_skills_repairs_armor.mtalent"
+      ],
+      "rationale": "R238 items 3 and 4: PvP is 10% and 15% (R237 section 6); coverage partial with what fights leave out.",
+      "position": 194
+    },
+    {
+      "document": "rules.json",
+      "collection": "talents",
+      "op": "replace",
+      "match": {
+        "id": "gear_talent_increased_interest"
+      },
+      "before": {
+        "id": "gear_talent_increased_interest",
+        "name": "Increased Interest",
+        "description": "For PvE: Increase the repairs received from Return to Sender from 10% to 25%, and from 20% to 35%. For PvP: Increase the repairs received from Return to Sender from 5% to 15%, and from 10% to 20%.",
+        "modeledBySets": [
+          "gear_set_refactor"
+        ],
+        "coverage": {
+          "status": "complete",
+          "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta)"
+        }
+      },
+      "after": {
+        "id": "gear_talent_increased_interest",
+        "name": "Increased Interest",
+        "description": "For PvE: Increase the repairs received from Return to Sender from 10% to 25%, and from 20% to 35%. For PvP: Increase the repairs received from Return to Sender from 10% to 20%, and from 15% to 25%.",
+        "modeledBySets": [
+          "gear_set_refactor"
+        ],
+        "coverage": {
+          "status": "partial",
+          "omits": [
+            "allies' repairs (35%): fights have no allies",
+            "what fights leave out of Return to Sender's repair (its coverage)",
+            "the PvP values (20%, allies 25%)"
+          ],
+          "evidence": "R237_SOURCE_REVIEW.md sections 1 and 6: the chest adds 15% to both of Return to Sender's shares, as return_to_sender_self_share has it; fights with skills under enemy fire read that share (ADR 0066)"
+        }
+      },
+      "evidence_paths": [
+        "docs/R237_SOURCE_REVIEW.md",
+        "sources/r237-src/talent_gearset_chest_increased_interest.mtalent"
+      ],
+      "rationale": "R238 items 3 and 4: PvP is 10% to 20% and 15% to 25% (R237 section 6); coverage partial.",
+      "position": 111
+    },
+    {
+      "document": "rules.json",
+      "collection": "talents",
+      "op": "replace",
+      "match": {
+        "id": "gear_talent_over_engineered"
+      },
+      "before": {
+        "id": "gear_talent_over_engineered",
+        "name": "Over-engineered",
+        "description": "While at full Armor, repairs received from Return to Sender will provide Bonus Armor, up to 80% of your Total Armor. Does not apply to allies.",
+        "modeledBySets": [
+          "gear_set_refactor"
+        ],
+        "coverage": {
+          "status": "complete",
+          "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta)"
+        }
+      },
+      "after": {
+        "id": "gear_talent_over_engineered",
+        "name": "Over-engineered",
+        "description": "While at full Armor, repairs received from Return to Sender will provide Bonus Armor, up to 80% of your Total Armor. Does not apply to allies. For PvP: up to 50%.",
+        "modeledBySets": [
+          "gear_set_refactor"
+        ],
+        "coverage": {
+          "status": "partial",
+          "omits": [
+            "the repair that fills armor: the whole of it becomes bonus armor (the owner's call, ADR 0066); the source tests for full armor after the repair, and whether the repair has landed by then isn't in the data (R237 section 5, item 8)",
+            "another talent's bonus armor beside it: in fights all of it shares the 80% cap; whether the two pass it together isn't in the data (R237 section 5, item 9)",
+            "the bonus armor lasts until used up (inference; R237 section 5, item 10)",
+            "what fights leave out of Return to Sender's repair (its coverage)",
+            "the PvP value (50%)"
+          ],
+          "evidence": "R237_SOURCE_REVIEW.md sections 1, 5 and 6: at full armor, after the tick's repair, the script sets bonus armor to what's left plus the whole repair, up to 80% of max armor; fights with skills under enemy fire with simulation.skillDamageRepairs (ADR 0066)"
+        }
+      },
+      "evidence_paths": [
+        "docs/R237_SOURCE_REVIEW.md",
+        "sources/r237-src/talent_gearset_backpack_over_engineered.mtalent",
+        "sources/r237-src/refactor_graph.dump.txt"
+      ],
+      "rationale": "R238 items 3 and 4: PvP's cap is 50% (R237 section 6); coverage partial.",
+      "position": 120
+    },
+    {
+      "document": "rules.json",
+      "collection": "sets",
+      "op": "replace",
+      "match": {
+        "id": "gear_set_refactor"
+      },
+      "before": {
+        "id": "gear_set_refactor",
+        "name": "Refactor",
+        "description": "Default core: Armor. 4pc: Return to Sender. For PvE: Receive repairs of 10% of the damage dealt by your Skills. Your allies will receive repairs of 20% of the damage dealt by your Skills. For PvP: Receive repairs of 5% of the damage dealt by your Skills. Your allies will receive repairs of 10% of the damage dealt by your Skills. Modeled 4pc preview: PvE self/ally repair shares are 10%/20% of skill damage, or 25%/35% with equipped selected Increased Interest. Equipped selected Over-engineered exposes the self-only 80% Total Armor bonus-armor capacity for repairs received while at full armor; capacity itself needs no full-armor flag and does not grant bonus armor. The explicit return_to_sender_skill_damage input estimates unadjusted PvE self and per-ally budgets. PvP shares, actual skill damage events, recipient eligibility, missing armor, repair scaling, conversion and actual ally healing are not simulated.",
+        "items": [
+          "mask_refactor_mask",
+          "chest_refactor_chest",
+          "backpack_refactor_backpack",
+          "gloves_refactor_gloves",
+          "holster_refactor_holster",
+          "knees_refactor_kneepads"
+        ],
+        "bonuses": [
           {
-            "stat": "weapon_damage_multiplier",
-            "op": "mult",
-            "value": "0.20 * min(context_value('precision_strike_stacks'), 3)",
-            "requires": {
-              "precision_strike_active": "true",
-              "precision_strike_target_within_20m": "true"
-            }
+            "pieces": 2,
+            "modifiers": [
+              {
+                "stat": "status_effects",
+                "op": "flat",
+                "value": 0.15
+              }
+            ]
           },
           {
-            "stat": "skill_damage_multiplier",
-            "op": "mult",
-            "value": "0.20 * min(context_value('precision_strike_stacks'), 3)",
-            "requires": {
-              "precision_strike_active": "true",
-              "precision_strike_target_within_20m": "true"
-            }
-          }
-        ],
-        "coverage": {
-          "status": "partial",
-          "omits": [
-            "whether stacks survive holstering (R219 section 2); fights keep them",
-            "the bonus's reach to skills: fights give it to skill damage through Skill Damage Multiplier while the weapon is in hand, and not to statuses or the other weapon after a swap (a holstered effect can't read a key copied per weapon)",
-            "the kill's and hit's distance: fights read each enemy's own, where the source measures killer to victim (inference)",
-            "the outside trigger that sets the stacks to the max (R219 section 2, inference: a mode's pre-buff)",
-            "the PvP values (PvP: up to 3 stacks, 25 m, 18% a stack, 8 s)"
-          ],
-          "evidence": "R219_SOURCE_REVIEW.md sections 0 and 2: kills with this weapon beyond 20 m build stacks up to 3; the first hit within 20 m spends them for 0.20 each, for 5 s, on all damage to targets within 20 m; a stacks rule beyond 20, a spendsStacks buff within 20 and a distance rule within 20 (ADR 0059)"
-        }
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 items 1 and 3: the bonus on weapon and skill damage alike (R219 section 2: any source, as Glass Cannon's and Spotter's are given), within 20 m (the new reach key); coverage partial.",
-      "position": 273
-    },
-    {
-      "document": "rules.json",
-      "collection": "talents",
-      "op": "replace",
-      "match": {
-        "id": "weapon_talent_perfect_precision_strike"
-      },
-      "before": {
-        "id": "weapon_talent_perfect_precision_strike",
-        "name": "Perfect Precision Strike",
-        "description": "Killing enemies farther than 20m builds up stacks. Max stack is 2. Hitting an enemy within 20m will use stacks to provide 35% amplified damage per stack to enemies within 20m for 5s.",
-        "modifiers": [
-          {
-            "stat": "weapon_damage_multiplier",
-            "op": "mult",
-            "value": "0.35 * min(context_value('precision_strike_stacks'), 2)",
-            "requires": {
-              "precision_strike_active": "true"
-            }
-          }
-        ],
-        "coverage": {
-          "status": "complete",
-          "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
-        }
-      },
-      "after": {
-        "id": "weapon_talent_perfect_precision_strike",
-        "name": "Perfect Precision Strike",
-        "description": "Killing enemies farther than 20m builds up stacks. Max stack is 2. Hitting an enemy within 20m will use stacks to provide 35% amplified damage per stack to enemies within 20m for 5s.",
-        "modifiers": [
-          {
-            "stat": "weapon_damage_multiplier",
-            "op": "mult",
-            "value": "0.35 * min(context_value('perfect_precision_strike_stacks'), 2)",
-            "requires": {
-              "perfect_precision_strike_active": "true",
-              "precision_strike_target_within_20m": "true"
-            }
+            "pieces": 3,
+            "modifiers": [
+              {
+                "stat": "skill_damage",
+                "op": "flat",
+                "value": 0.25
+              }
+            ]
           },
           {
-            "stat": "skill_damage_multiplier",
-            "op": "mult",
-            "value": "0.35 * min(context_value('perfect_precision_strike_stacks'), 2)",
-            "requires": {
-              "perfect_precision_strike_active": "true",
-              "precision_strike_target_within_20m": "true"
-            }
+            "pieces": 4,
+            "modifiers": [
+              {
+                "stat": "return_to_sender_self_share",
+                "op": "flat",
+                "value": "0.10 + 0.15 * has_talent('gear_talent_increased_interest')"
+              },
+              {
+                "stat": "return_to_sender_ally_share",
+                "op": "flat",
+                "value": "0.20 + 0.15 * has_talent('gear_talent_increased_interest')"
+              },
+              {
+                "stat": "return_to_sender_bonus_armor_cap",
+                "op": "flat",
+                "value": "0.80 * has_talent('gear_talent_over_engineered')"
+              },
+              {
+                "stat": "return_to_sender_self_budget",
+                "op": "flat",
+                "value": "context_value('return_to_sender_skill_damage') * return_to_sender_self_share"
+              },
+              {
+                "stat": "return_to_sender_ally_budget",
+                "op": "flat",
+                "value": "context_value('return_to_sender_skill_damage') * return_to_sender_ally_share"
+              }
+            ]
           }
-        ],
-        "coverage": {
-          "status": "partial",
-          "omits": [
-            "whether stacks survive holstering (R219 section 2); fights keep them",
-            "the bonus's reach to skills: fights give it to skill damage through Skill Damage Multiplier while the weapon is in hand, and not to statuses or the other weapon after a swap (a holstered effect can't read a key copied per weapon)",
-            "the kill's and hit's distance: fights read each enemy's own, where the source measures killer to victim (inference)",
-            "the outside trigger that sets the stacks to the max (R219 section 2, inference: a mode's pre-buff)",
-            "the PvP values (PvP: up to 3 stacks, 25 m, 24% a stack, 5 s)"
-          ],
-          "evidence": "R219_SOURCE_REVIEW.md sections 0 and 2: kills with this weapon beyond 20 m build stacks up to 2; the first hit within 20 m spends them for 0.35 each, for 5 s, on all damage to targets within 20 m; a stacks rule beyond 20, a spendsStacks buff within 20 and a distance rule within 20 (ADR 0059)"
-        }
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 items 1 and 3: the bonus on weapon and skill damage alike (R219 section 2: any source, as Glass Cannon's and Spotter's are given), within 20 m (the new reach key), on the Perfect's own keys; coverage partial.",
-      "position": 274
-    },
-    {
-      "document": "rules.json",
-      "collection": "talents",
-      "op": "replace",
-      "match": {
-        "id": "gear_talent_intimidate"
-      },
-      "before": {
-        "id": "gear_talent_intimidate",
-        "name": "Intimidate",
-        "description": "While you have bonus armour, gain 3 stacks each second up to a max of 9. Each stack amplifies weapon damage by 4% to enemies within 10m. All stacks are lost when you have no bonus armour.",
-        "modifiers": [
-          {
-            "stat": "projectile_weapon_damage_multiplier",
-            "op": "mult",
-            "value": "0.04 * min(context_value('intimidate_stacks'), 9)",
-            "requires": {
-              "intimidate_active": "true"
-            }
-          }
-        ],
-        "coverage": {
-          "status": "complete",
-          "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
-        }
+        ]
       },
       "after": {
-        "id": "gear_talent_intimidate",
-        "name": "Intimidate",
-        "description": "While you have bonus armour, gain 3 stacks each second up to a max of 9. Each stack amplifies weapon damage by 4% to enemies within 10m. All stacks are lost when you have no bonus armour.",
-        "modifiers": [
-          {
-            "stat": "projectile_weapon_damage_multiplier",
-            "op": "mult",
-            "value": "0.04 * min(context_value('intimidate_stacks'), 9)",
-            "requires": {
-              "intimidate_active": "true"
-            }
-          }
+        "id": "gear_set_refactor",
+        "name": "Refactor",
+        "description": "Default core: Armor. 4pc: Return to Sender. For PvE: Receive repairs of 10% of the damage dealt by your Skills. Your allies will receive repairs of 20% of the damage dealt by your Skills. For PvP: Receive repairs of 10% of the damage dealt by your Skills. Your allies will receive repairs of 15% of the damage dealt by your Skills; the two and three pieces give 8% Status Effects and 16% Skill Damage. Modeled 4pc preview: PvE self/ally repair shares are 10%/20% of skill damage, or 25%/35% with equipped selected Increased Interest. Equipped selected Over-engineered exposes the self-only 80% Total Armor bonus-armor capacity for repairs received while at full armor; capacity itself needs no full-armor flag and does not grant bonus armor. In static and preview results, the explicit return_to_sender_skill_damage input estimates unadjusted PvE self and per-ally budgets. Fights with skills under enemy fire don't read it: every 0.5 s they repair your armor with the self share of what your skills' hits dealt, up to full armor. With Over-engineered, if armor is full after that, the whole repair becomes lasting bonus armor too, until all your bonus armor reaches 80% of max armor. Status ticks and the Oxidizer's cloud repair nothing. PvP shares, allies and repair scaling are not simulated.",
+        "items": [
+          "mask_refactor_mask",
+          "chest_refactor_chest",
+          "backpack_refactor_backpack",
+          "gloves_refactor_gloves",
+          "holster_refactor_holster",
+          "knees_refactor_kneepads"
         ],
-        "coverage": {
-          "status": "partial",
-          "omits": [
-            "the 0.3 s clock's phase against bonus armor's arrival: fights tick from the fight's start (inference; R219 item 6)",
-            "how the stacks combine: fights add them, +36% (+40%) at the cap, where separate 1.04 modifiers might multiply to +42.3% (+48%) (the owner's call, ADR 0059; R219 item 7)",
-            "the 10 m reach read at each hit (inference)",
-            "the PvP values (PvP: 2% a stack, up to 9)"
-          ],
-          "evidence": "R219_SOURCE_REVIEW.md sections 0 and 3: an instance of 1.04 every 0.3 s while bonus armor is above 0, up to 9, all lost at 0, on bullets to enemies within 10 m; simulation.bonusArmorStacks and a distance rule within 10 (ADR 0059)"
-        }
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 item 3: coverage partial, with what fights do and leave out.",
-      "position": 12
-    },
-    {
-      "document": "rules.json",
-      "collection": "talents",
-      "op": "replace",
-      "match": {
-        "id": "gear_talent_perfect_intimidate"
-      },
-      "before": {
-        "id": "gear_talent_perfect_intimidate",
-        "name": "Perfect Intimidate",
-        "description": "While you have bonus armour, gain 3 stacks each second up to a max of 10. Each stack amplifies weapon damage by 4% to enemies within 10m. All stacks are lost when you have no bonus armour.",
-        "modifiers": [
+        "bonuses": [
           {
-            "stat": "projectile_weapon_damage_multiplier",
-            "op": "mult",
-            "value": "0.04 * min(context_value('intimidate_stacks'), 10)",
-            "requires": {
-              "intimidate_active": "true"
-            }
-          }
-        ],
-        "coverage": {
-          "status": "complete",
-          "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
-        }
-      },
-      "after": {
-        "id": "gear_talent_perfect_intimidate",
-        "name": "Perfect Intimidate",
-        "description": "While you have bonus armour, gain 3 stacks each second up to a max of 10. Each stack amplifies weapon damage by 4% to enemies within 10m. All stacks are lost when you have no bonus armour.",
-        "modifiers": [
-          {
-            "stat": "projectile_weapon_damage_multiplier",
-            "op": "mult",
-            "value": "0.04 * min(context_value('intimidate_stacks'), 10)",
-            "requires": {
-              "intimidate_active": "true"
-            }
-          }
-        ],
-        "coverage": {
-          "status": "partial",
-          "omits": [
-            "the 0.3 s clock's phase against bonus armor's arrival: fights tick from the fight's start (inference; R219 item 6)",
-            "how the stacks combine: fights add them, +36% (+40%) at the cap, where separate 1.04 modifiers might multiply to +42.3% (+48%) (the owner's call, ADR 0059; R219 item 7)",
-            "the 10 m reach read at each hit (inference)",
-            "the PvP values (PvP: 2% a stack, up to 12)"
-          ],
-          "evidence": "R219_SOURCE_REVIEW.md sections 0 and 3: an instance of 1.04 every 0.3 s while bonus armor is above 0, up to 10, all lost at 0, on bullets to enemies within 10 m; simulation.bonusArmorStacks and a distance rule within 10 (ADR 0059)"
-        }
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 item 3: coverage partial, with what fights do and leave out.",
-      "position": 13
-    },
-    {
-      "document": "rules.json",
-      "collection": "talents",
-      "op": "replace",
-      "match": {
-        "id": "weapon_talent_you_can_look_but_you_can_t_touch"
-      },
-      "before": {
-        "id": "weapon_talent_you_can_look_but_you_can_t_touch",
-        "name": "You can look...but you can't touch",
-        "description": "When out of combat, receive 5 stacks. This weapon deals +22% Amplified Damage per stack. 1 stack is automatically consumed to fully repair one instance of damage you receive. 1 stack replenishes every 5s.",
-        "modifiers": [
-          {
-            "stat": "weapon_damage_multiplier",
-            "op": "mult",
-            "value": "0.22 * context_value('prima_donna_stacks')"
-          }
-        ],
-        "coverage": {
-          "status": "complete",
-          "evidence": "R35_PRIORITY3_REVIEW.md, Explicit source mapping (talent-parameter comparison against the mapped declarations); every source parameter appears in the pack; build 6644249 (UPDATE_6644249_SOURCE_REVIEW.md): 5 stacks of 22%, one every 5 s"
-        }
-      },
-      "after": {
-        "id": "weapon_talent_you_can_look_but_you_can_t_touch",
-        "name": "You can look...but you can't touch",
-        "description": "When out of combat, receive 5 stacks. This weapon deals +22% Amplified Damage per stack. 1 stack is automatically consumed to fully repair one instance of damage you receive. 1 stack replenishes every 5s.",
-        "modifiers": [
-          {
-            "stat": "weapon_damage_multiplier",
-            "op": "mult",
-            "value": "0.22 * context_value('prima_donna_stacks')"
-          }
-        ],
-        "coverage": {
-          "status": "partial",
-          "omits": [
-            "status ticks and blasts spending a stack (inference; R219 item 8)",
-            "the repair's pool order: fights give each pool back its own share (inference)",
-            "bonus armor's share, which fights don't give back",
-            "the downing hit, which spends a stack and isn't undone",
-            "the start: 5 at the fight's start, as out of combat before it, and the clock from the fight's start (R219 item 9)",
-            "the game's text for ...but you can't touch, which still shows 3 s where the script recharges every 5 s (R219 section 0, inference); the pack's text has 5 s",
-            "the PvP values (PvP: 6% a stack, a repair costs 5 stacks, one back every 8 s)"
-          ],
-          "evidence": "R219_SOURCE_REVIEW.md sections 0 and 4: 5 stacks out of combat, 22% each on the weapon; each hit taken with it in hand spends one and is repaired; one back every 5 s in combat; simulation.repairStacks (ADR 0059); build 6644249 (UPDATE_6644249_SOURCE_REVIEW.md): 5 stacks of 22%, one every 5 s"
-        }
-      },
-      "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
-      ],
-      "rationale": "R221 item 3: coverage partial, with what fights do and leave out.",
-      "position": 366
-    },
-    {
-      "document": "rules.json",
-      "collection": "talents",
-      "op": "replace",
-      "match": {
-        "id": "weapon_talent_busy_little_bee"
-      },
-      "before": {
-        "id": "weapon_talent_busy_little_bee",
-        "name": "Busy Little Bee",
-        "description": "Each shot to a different target will give 1 stack, up to 10, each stack will give 20% amplified weapon damage increase. Stacks will activate once the agent switches weapon and will last for 10 seconds.",
-        "modifiers": [
-          {
-            "stat": "weapon_damage_multiplier",
-            "op": "mult",
-            "value": "0.2 * min(context_value('busy_little_bee_stacks'), 10)",
-            "whileHolstered": true
-          }
-        ],
-        "coverage": {
-          "status": "complete",
-          "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle)"
-        }
-      },
-      "after": {
-        "id": "weapon_talent_busy_little_bee",
-        "name": "Busy Little Bee",
-        "description": "Each hit on an enemy not yet hit since the stacks last cleared gives 1 stack, up to 10, each stack giving 20% amplified weapon damage. Stacks will activate once the agent switches weapon and will last for 10 seconds.",
-        "modifiers": [
-          {
-            "stat": "weapon_damage_multiplier",
-            "op": "mult",
-            "value": "0.2 * min(context_value('busy_little_bee_stacks'), 10)"
+            "pieces": 2,
+            "modifiers": [
+              {
+                "stat": "status_effects",
+                "op": "flat",
+                "value": 0.15
+              }
+            ]
           },
           {
-            "stat": "weapon_damage_multiplier",
-            "op": "mult",
-            "value": "0.2 * min(context_value('busy_little_bee_stacks'), 10)",
-            "whileHolstered": true
+            "pieces": 3,
+            "modifiers": [
+              {
+                "stat": "skill_damage",
+                "op": "flat",
+                "value": 0.25
+              }
+            ]
+          },
+          {
+            "pieces": 4,
+            "modifiers": [
+              {
+                "stat": "return_to_sender_self_share",
+                "op": "flat",
+                "value": "0.10 + 0.15 * has_talent('gear_talent_increased_interest')"
+              },
+              {
+                "stat": "return_to_sender_ally_share",
+                "op": "flat",
+                "value": "0.20 + 0.15 * has_talent('gear_talent_increased_interest')"
+              },
+              {
+                "stat": "return_to_sender_bonus_armor_cap",
+                "op": "flat",
+                "value": "0.80 * has_talent('gear_talent_over_engineered')"
+              },
+              {
+                "stat": "return_to_sender_self_budget",
+                "op": "flat",
+                "value": "context_value('return_to_sender_skill_damage') * return_to_sender_self_share"
+              },
+              {
+                "stat": "return_to_sender_ally_budget",
+                "op": "flat",
+                "value": "context_value('return_to_sender_skill_damage') * return_to_sender_ally_share"
+              }
+            ]
           }
-        ],
-        "coverage": {
-          "status": "partial",
-          "omits": [
-            "the re-pointing at a swap with no stacks and at the bonus's end with the other weapon in hand: fights count only the Bee (R219 item 3)",
-            "drones and turrets as targets (inference)",
-            "pellets: each enemy counts once (inference)",
-            "the bonus on the Bee after swapping back within the 10 s (inference; R219 item 2)",
-            "the PvP values (PvP: 4% a stack, up to 6, 8 s)"
-          ],
-          "evidence": "R219_SOURCE_REVIEW.md sections 0 and 1: each enemy the Bee hits that isn't on the list since the last clear adds a stack, up to 10; a swap away gives 20% a stack for 10 s on the player's bullets, both weapons; simulation.swapStacks (ADR 0059)"
-        }
+        ]
       },
       "evidence_paths": [
-        "docs/R219_SOURCE_REVIEW.md"
+        "docs/R237_SOURCE_REVIEW.md",
+        "sources/r237-src/gear_set_v.mgearset"
       ],
-      "rationale": "R221 items 1 to 3: the bonus on both weapons, one modifier in hand and one holstered on the one key (R219 section 1: no weapon filter, inference); the text's different target as R219 reads it; coverage partial.",
-      "position": 329
+      "rationale": "R238 item 3: PvP's figures (R237 section 6), and what fights simulate now.",
+      "position": 55
     }
   ],
   "exclusions": [
-    "Focus, Big Game Hunter, Overwhelm and Startling stay settings (ADR 0059).",
-    "Intimidate's stacks still add (the owner's call, ADR 0059).",
-    "The talents' values are unchanged.",
+    "The Incinerator Turret's flame isn't added to fights: R238 asks for a reading (R238_HANDOFF.md).",
+    "The ally share and both budgets are unchanged.",
     "The manifest's game version is r182's."
   ],
-  "evidence_files_verified": 49,
+  "evidence_files_verified": 6,
   "assets_sha256_unchanged": true,
   "presentation_and_share_bytes_unchanged": true,
   "talent_modifiers_unchanged": false,
-  "stats_unchanged": true,
+  "stats_unchanged": false,
   "consumer_accepted": false,
   "runtime_verified": false,
   "evidence_is_runtime_proof": false

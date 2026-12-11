@@ -35,16 +35,16 @@ public sealed class ProducerDeliveryTests
     [Fact]
     public void AdoptedDeliveryMatchesItsPinnedManifestAndEveryOutput()
     {
-        Assert.Equal("fdc2774f9cab11826174c83ead94412b978709cdf43f84aaa5613e63cdeaff92", Hash(Path.Combine(Pack, "manifest.json")));
-        Assert.Equal("735e561b26522386fcfc742effb88da4683edd3ff5c9baa087cd79332701ab5b", Hash(Path.Combine(Delivery, "assembly.json")));
+        Assert.Equal("225d0764baa610ade241c78fe7f9c4e1f5fde26885c70ce3e2ac24f2141ec964", Hash(Path.Combine(Pack, "manifest.json")));
+        Assert.Equal("0aff0b1c0666dbd08ddb851fe4fccd54f808891122621829d07ca0d98093b013", Hash(Path.Combine(Delivery, "assembly.json")));
         using var assembly = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Delivery, "assembly.json")));
         Assert.True(assembly.RootElement.GetProperty("complete_pack_assembled").GetBoolean());
         Assert.False(assembly.RootElement.GetProperty("complete_native_source_derivation").GetBoolean());
         var outputs = assembly.RootElement.GetProperty("outputs").EnumerateObject().ToArray();
-        Assert.Equal(75, outputs.Length);
+        Assert.Equal(32, outputs.Length);
         var evidence = outputs.Where(output => output.Name.StartsWith(Evidence, StringComparison.Ordinal)).ToArray();
-        Assert.Equal(50, evidence.Length);
-        Assert.Equal("d79a9fc5d610d81f20fd862768d3d0d590c5de19537e31d35763522a5ccff92d",
+        Assert.Equal(7, evidence.Length);
+        Assert.Equal("55a529ae3f145bc7bceeaa0842a90cc770d287b358db23d345a04c0df7b3290b",
             evidence.Single(output => output.Name == Evidence + "packet.json").Value.GetProperty("sha256").GetString());
         var adopted = outputs.Except(evidence).ToArray();
         foreach (var output in adopted)
@@ -69,19 +69,19 @@ public sealed class ProducerDeliveryTests
         using var report = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Delivery, "reports", "talent-overlay.json")));
         var root = report.RootElement;
         Assert.True(root.GetProperty("ok").GetBoolean());
-        Assert.Equal("fdc2774f9cab11826174c83ead94412b978709cdf43f84aaa5613e63cdeaff92", root.GetProperty("pack_manifest_sha256").GetString());
-        // This sits on r220.candidate.1, adopted in #550.
-        Assert.Equal("ad933713072feb04e0e651796383bf744e80a768a5a7ff31402f1d575eabd685", root.GetProperty("base_manifest_sha256").GetString());
+        Assert.Equal("225d0764baa610ade241c78fe7f9c4e1f5fde26885c70ce3e2ac24f2141ec964", root.GetProperty("pack_manifest_sha256").GetString());
+        // This sits on r236.candidate.1, adopted in #597.
+        Assert.Equal("cb3fe155f52c6790b7cc0e517396853f804dc478312ebb4c30fdd51dfce9e07b", root.GetProperty("base_manifest_sha256").GetString());
         Assert.Equal(Hash(Path.Combine(Delivery, "overlay-plan.json")), root.GetProperty("overlay_plan_sha256").GetString());
-        // R221: Precision Strike's and Intimidate's trigger rows, the bonusArmorStacks, repairStacks and swapStacks rows (ADR 0059), the
-        // Perfect Precision Strike's own keys and the shared reach key, the settings' text, and the talents' modifiers and coverage, in 27 rows.
-        Assert.Equal(27, root.GetProperty("changes").GetArrayLength());
+        // R238 (ADR 0066): Return to Sender's repair from skill damage, the texts of its setting, two stats and the set, and its three talents' text
+        // and coverage, in 8 rows.
+        Assert.Equal(8, root.GetProperty("changes").GetArrayLength());
         Assert.True(root.GetProperty("assets_sha256_unchanged").GetBoolean());
         Assert.True(root.GetProperty("presentation_and_share_bytes_unchanged").GetBoolean());
         // Every row of these collections that differs from the base or is new is one the plan names, and every one it names does; none is removed, and the base's
         // keep their order. That nothing else in either document moved is ADocumentChangesOnlyByItsOverlayRows's to say.
         var plan = JsonNode.Parse(File.ReadAllBytes(Path.Combine(Delivery, "overlay-plan.json")))!["changes"]!.AsArray();
-        // The report says stats, and talents, are unchanged exactly when the plan names no row of theirs (R221 names talents, no stat).
+        // The report says stats, and talents, are unchanged exactly when the plan names no row of theirs (R238 names both).
         bool Names(string collection) => plan.Any(change => change!["document"]!.GetValue<string>() == "rules.json" && change["collection"]!.GetValue<string>() == collection);
         Assert.Equal(!Names("stats"), root.GetProperty("stats_unchanged").GetBoolean());
         Assert.Equal(!Names("talents"), root.GetProperty("talent_modifiers_unchanged").GetBoolean());
@@ -159,8 +159,10 @@ public sealed class ProducerDeliveryTests
         // Fortified's, R157 the Precision's, and R159 the Trophy's; R176 put Virtuoso's three keys in place of one; R180 added True Patriot's clock and White;
         // R183 Hostile Negotiations' mark, R186 Rules of Engagement's, R202 Ground Control's full-armor pass, R207 Camaraderie's mark and
         // R208 In Plain Sight's Decoy reset; R220 Combat Medic's +1 skill tier and Overcharge;
-        // R221 the Perfect Precision Strike's bonus and Precision Strike's 20 m reach.
-        Assert.Equal(159, selectors.Count);
+        // R221 the Perfect Precision Strike's bonus and Precision Strike's 20 m reach; R226 Ostracize's three keys
+        // (its count, mark and either-mark) in place of one setting, and R227 Agonizing Bite's crit run. R229 and R234 added none: their
+        // counts are numeric inputs. R235 added Boomerang's bonus shot.
+        Assert.Equal(163, selectors.Count);
         using var presentation = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Pack, "presentation.json")));
         var sections = presentation.RootElement.GetProperty("layout").GetProperty("assumptionSections")
             .EnumerateArray().Select(section => section.GetProperty("name").GetString()).ToArray();

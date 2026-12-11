@@ -1,15 +1,15 @@
 {
   "format": "shade-tech.planner-v2-assembly",
   "version": 1,
-  "plan_sha256": "1008c659bff3683c788ae39dc9067b0e602edfc6b3bec9a60e6d190084444393",
-  "pack_manifest_sha256": "fdc2774f9cab11826174c83ead94412b978709cdf43f84aaa5613e63cdeaff92",
+  "plan_sha256": "abfaba446f533dcf706c47741582f4c20d955605be341ca22ea612e0bdf1eedf",
+  "pack_manifest_sha256": "225d0764baa610ade241c78fe7f9c4e1f5fde26885c70ce3e2ac24f2141ec964",
   "complete_pack_assembled": true,
   "complete_native_source_derivation": false,
   "consumer_accepted": false,
   "runtime_verified": false,
   "outputs": {
     "support/base-pack/manifest.json": {
-      "sha256": "ad933713072feb04e0e651796383bf744e80a768a5a7ff31402f1d575eabd685",
+      "sha256": "cb3fe155f52c6790b7cc0e517396853f804dc478312ebb4c30fdd51dfce9e07b",
       "bytes": 1817
     },
     "support/base-pack/presentation.json": {
@@ -17,243 +17,71 @@
       "bytes": 20220
     },
     "support/base-pack/provenance.md": {
-      "sha256": "8ff03f6a991913011cc01a3836767135a1b021059d5b87564bb5b7a804820a25",
-      "bytes": 304774
+      "sha256": "f6b2c512ea3f2db24c9f0ff8bb82729e2f1c268c48fd9b5a55c3b16906921389",
+      "bytes": 315039
     },
     "support/base-pack/share-codes.json": {
       "sha256": "7ad28718e2f57edbee9512fcbe778df324b3a931ccccf976efaeeb7fa02c4087",
       "bytes": 209
     },
     "support/base-pack/simulation.json": {
-      "sha256": "ac2e05877877d8be8ea2a4db4b5a824e1256dcd6225cf64136214be7da243e46",
-      "bytes": 86463
+      "sha256": "1b381fded08a5a7e63803e268e65f889224aa19f47388580f2ea8589123ffce6",
+      "bytes": 97514
     },
     "support/base-pack/rules.json": {
-      "sha256": "82bdfdb8789b213143ebe43a27c81e2fa4bc3d60e60576088e28bb99562e56e9",
-      "bytes": 2734661
+      "sha256": "595b029ca2870f439edb39437e28e8fc5947fb1a28ff66c7c7c9c97e33a3307c",
+      "bytes": 2773976
     },
     "support/evidence/packet.json": {
-      "sha256": "d79a9fc5d610d81f20fd862768d3d0d590c5de19537e31d35763522a5ccff92d",
-      "bytes": 9646
+      "sha256": "55a529ae3f145bc7bceeaa0842a90cc770d287b358db23d345a04c0df7b3290b",
+      "bytes": 1183
     },
-    "support/evidence/docs/R219_SOURCE_REVIEW.md": {
-      "sha256": "e514aa8dc4a26c545685599c268e7b8985961b55beabb4ade8a181205ce58d26",
-      "bytes": 53152
+    "support/evidence/docs/R237_SOURCE_REVIEW.md": {
+      "sha256": "22d28df7c0af8bd45c46afdea314b4d3ad061181c62dee98f9164995856cdf72",
+      "bytes": 20995
     },
-    "support/evidence/sources/r215-src/hunter_talentactions.fruit": {
-      "sha256": "8972303217e6ad73b330b9589009d763c0db0f2ab20efabc3b502dccc08e764d",
-      "bytes": 25139
+    "support/evidence/sources/r237-src/gear_set_v.mgearset": {
+      "sha256": "fa4589d90d74e4154f1acb69de24b378cd1e8c589d3a17395696c12340dca62a",
+      "bytes": 3649
     },
-    "support/evidence/sources/r215-src/hunter_talentactions.fruit.json": {
-      "sha256": "78823538d9698da06d87d7664b259ddffeac1507a7b47dcb26cec81f41574881",
-      "bytes": 838
+    "support/evidence/sources/r237-src/refactor_graph.dump.txt": {
+      "sha256": "70af4f07e668adbfe5bb51ffd976b84644e7b103e4fda1aafd6584fd06278fc0",
+      "bytes": 22226
     },
-    "support/evidence/sources/r215-src/hunter_talentrule.fruit": {
-      "sha256": "cb78cd7185cfc13e08c9102db088aa94c64c93c9fed80e1121dc369366a2c5d2",
-      "bytes": 9325
+    "support/evidence/sources/r237-src/talent_damage_from_skills_repairs_armor.mtalent": {
+      "sha256": "3e2c0ea6ae70e44c5ec3361452109e4276cc56222748cc3b84dadb9d8406f04a",
+      "bytes": 2238
     },
-    "support/evidence/sources/r215-src/hunter_talentrule.fruit.json": {
-      "sha256": "849e789134d8e8c260a2865214e628375e642ea2e754f9bd973b23868d7b3efa",
-      "bytes": 835
+    "support/evidence/sources/r237-src/talent_gearset_backpack_over_engineered.mtalent": {
+      "sha256": "550d7a5a76b0871497b4bb8a648dd2f18297c8bbf222f81a69a3a60c9d866541",
+      "bytes": 1870
     },
-    "support/evidence/sources/r219-src/exotic_weapon_busy_little_bee_graph.decoded.json": {
-      "sha256": "25e1ad30b71a6f735454d06bfd58bb62f4893f6ecd7563eefc9ad4eaec75f551",
-      "bytes": 127127
-    },
-    "support/evidence/sources/r219-src/exotic_weapon_busy_little_bee_graph.dump.txt": {
-      "sha256": "b9e3a329738e35f3343e051d6a279feaa04c98a3303c3d373f258569dfbf7517",
-      "bytes": 31581
-    },
-    "support/evidence/sources/r219-src/exotic_weapon_busy_little_bee_start_graph.decoded.json": {
-      "sha256": "cd56be70ba77cad940594e7c4759ba554ae5c462718fb2c4cc2753957a2cc814",
-      "bytes": 4413
-    },
-    "support/evidence/sources/r219-src/exotic_weapon_busy_little_bee_start_graph.dump.txt": {
-      "sha256": "4066da9a57c8b40fdd4873ed42c44b47274e90e5c580f5122f08dffcb7cfba09",
-      "bytes": 1120
-    },
-    "support/evidence/sources/r219-src/hunter_prototype_layout_talent_ar_precision_strike.mitem": {
-      "sha256": "fc53597602de077daf8a24bc1c603c001033e17b53f83c36c7d5c94821232f45",
-      "bytes": 1840
-    },
-    "support/evidence/sources/r219-src/hunter_prototype_layout_talent_ar_precision_strike.mitem.json": {
-      "sha256": "8a703fcb8276cff4a9d7e4a4ae9505ef9624897a0a542e8eb34303d4706d28a7",
-      "bytes": 866
-    },
-    "support/evidence/sources/r219-src/hunter_skillscript_exotic_weapon_busy_little_bee.mskillscriptgraph": {
-      "sha256": "23c4a10835ce7c512d958ebff243c7fc2f1a5d9809958ee4096b2b4141a7d23e",
-      "bytes": 9221
-    },
-    "support/evidence/sources/r219-src/hunter_skillscript_exotic_weapon_busy_little_bee.mskillscriptgraph.json": {
-      "sha256": "397b9ea5c8fd72368cba07d863cde446faef28eaa1d816cdf95013a8b3b3761e",
-      "bytes": 859
-    },
-    "support/evidence/sources/r219-src/hunter_skillscript_exotic_weapon_busy_little_bee.mskillscriptjuice": {
-      "sha256": "1113b156efc995715a18298e6f8d02b7bad1e55e7522e35852887c39a6a4430b",
-      "bytes": 632
-    },
-    "support/evidence/sources/r219-src/hunter_skillscript_exotic_weapon_busy_little_bee.mskillscriptjuice.json": {
-      "sha256": "22ecb7cd09e56b720686daf55c972afcc7d7d22e9e709f8938c349724b022fe8",
-      "bytes": 858
-    },
-    "support/evidence/sources/r219-src/hunter_skillscript_exotic_weapon_busy_little_bee_start.mskillscriptgraph": {
-      "sha256": "ee987ecba36d44f2db421b4bbae9e71d15f127070a18296cc6e7e51f4413485c",
-      "bytes": 787
-    },
-    "support/evidence/sources/r219-src/hunter_skillscript_exotic_weapon_busy_little_bee_start.mskillscriptgraph.json": {
-      "sha256": "c385b0716c4000aed33257844eb0ebe348d3f851c4e6a5707679309392c67708",
-      "bytes": 864
-    },
-    "support/evidence/sources/r219-src/hunter_skillscript_exotic_weapon_busy_little_bee_start.mskillscriptjuice": {
-      "sha256": "0ca1d299a9e73dbee6f4e760a16e7c8fe41612a937e3a84536e006e9098d8793",
-      "bytes": 660
-    },
-    "support/evidence/sources/r219-src/hunter_skillscript_exotic_weapon_busy_little_bee_start.mskillscriptjuice.json": {
-      "sha256": "2e96eceaf83da0840c7d2764c512809f3815bef85fdc0ffcc832f99c2557654d",
-      "bytes": 864
-    },
-    "support/evidence/sources/r219-src/hunter_skillscript_talent_exotic_prima_donna.mskillscriptgraph": {
-      "sha256": "0f8f768cf6672dd3f92777adeaa28b673b22bbcb353d3b25debdf8570f6d278f",
-      "bytes": 7461
-    },
-    "support/evidence/sources/r219-src/hunter_skillscript_talent_exotic_prima_donna.mskillscriptgraph.json": {
-      "sha256": "1bdf423fda56c7391717fd23c29c0b17525400d26df432043001253a03197a9d",
-      "bytes": 855
-    },
-    "support/evidence/sources/r219-src/hunter_skillscript_talent_exotic_prima_donna.mskillscriptjuice": {
-      "sha256": "1e551e39ce1937efdd85651c2d9515aa6977a665ee7067f3b5dac9b1f23dcfd9",
-      "bytes": 374
-    },
-    "support/evidence/sources/r219-src/hunter_skillscript_talent_exotic_prima_donna.mskillscriptjuice.json": {
-      "sha256": "c94da58acddd2174059e799c1e9cd484dee52e3e1c96257939e99379dad9e044",
-      "bytes": 854
-    },
-    "support/evidence/sources/r219-src/hunter_skillscript_weapon_precision_strike.mskillscriptgraph": {
-      "sha256": "c4f80623e7f31157f819918059267578d0ce1e89b62e01d2a4d148a450cdc985",
-      "bytes": 6692
-    },
-    "support/evidence/sources/r219-src/hunter_skillscript_weapon_precision_strike.mskillscriptgraph.json": {
-      "sha256": "de27e44af4b88f204aa8bca39ee739ad7f0ddd7e6f92ad13ba73ea788b858968",
-      "bytes": 854
-    },
-    "support/evidence/sources/r219-src/hunter_skillscript_weapon_precision_strike.mskillscriptjuice": {
-      "sha256": "9e9b76a9ae7ddac573e4c4267cf1a08e4930585afd005faee95db95c30ead991",
-      "bytes": 515
-    },
-    "support/evidence/sources/r219-src/hunter_skillscript_weapon_precision_strike.mskillscriptjuice.json": {
-      "sha256": "4bbb21c04d3dd5de08ff4593c96aff9011a627733a7e15cf290100a21bec8eb9",
-      "bytes": 850
-    },
-    "support/evidence/sources/r219-src/hunter_talent_exotic_weapon_busy_little_bee.mtalent": {
-      "sha256": "7e20012a051774f43935eda6d6a45bf8220f6942b944bee144e124d1942a7528",
-      "bytes": 4182
-    },
-    "support/evidence/sources/r219-src/hunter_talent_exotic_weapon_busy_little_bee.mtalent.json": {
-      "sha256": "999911dd850ecc8b1373eb6278ad4967e3b5a39f3a2d8ef509998996fa69fe00",
-      "bytes": 862
-    },
-    "support/evidence/sources/r219-src/hunter_talent_exotic_weapon_prima_donna.mtalent": {
-      "sha256": "c2e1d7bc85063ca019989f025bfef7b0cd6bacb9f54d44002f1c3dc5cd794827",
-      "bytes": 2818
-    },
-    "support/evidence/sources/r219-src/hunter_talent_exotic_weapon_prima_donna.mtalent.json": {
-      "sha256": "d4b3d5b958f15203b0650bff25fbae7b47cf58ad202c82970abef5081b22f150",
-      "bytes": 858
-    },
-    "support/evidence/sources/r219-src/hunter_talent_exotic_weapon_prima_donna_02.mtalent": {
-      "sha256": "993edc818c9bf70626e8e2db9c0f02e132f6f37e99cf1be3cf3c0400307d0981",
-      "bytes": 1815
-    },
-    "support/evidence/sources/r219-src/hunter_talent_exotic_weapon_prima_donna_02.mtalent.json": {
-      "sha256": "d61a2b69106bf5bf61b46af3d2677c15322cadcf5807f25154566c3bc5fa5c4e",
-      "bytes": 861
-    },
-    "support/evidence/sources/r219-src/hunter_talent_weapon_precision_strike.mtalent": {
-      "sha256": "6e5cec9321dd20389af072482aa9db02053f370499c10353a56a3fe43b4d2476",
-      "bytes": 2937
-    },
-    "support/evidence/sources/r219-src/hunter_talent_weapon_precision_strike.mtalent.json": {
-      "sha256": "d211c86699c249ec73ad9733c509bad4fdad32ff002eda67575d68db0684e1ba",
-      "bytes": 854
-    },
-    "support/evidence/sources/r219-src/hunter_talent_weapon_precision_strike_perfect.mtalent": {
-      "sha256": "67d367bb86bdfe3939caf882d652e1cf0613088a2395fb50871056f50f08b6ac",
-      "bytes": 3232
-    },
-    "support/evidence/sources/r219-src/hunter_talent_weapon_precision_strike_perfect.mtalent.json": {
-      "sha256": "3d65028ae8203f3b1a299c7944f28c924a8e2657600907e513632ecabcd96fd2",
-      "bytes": 865
-    },
-    "support/evidence/sources/r219-src/hunter_talentrule_exotic_weapon_busy_little_bee.mtalentrules": {
-      "sha256": "a9fa708f2bb9d48730efd960634a5f6ab83cd1f890887fce69ba64a4e3f03c51",
-      "bytes": 742
-    },
-    "support/evidence/sources/r219-src/hunter_talentrule_exotic_weapon_busy_little_bee.mtalentrules.json": {
-      "sha256": "40fab565fcca8a178847f9ebc84a19f4c13b2a66d5cfd2e16f061d8da2bbeda5",
-      "bytes": 874
-    },
-    "support/evidence/sources/r219-src/hunter_warlock_talent_bonus_armor_grants_damage.mtalent": {
-      "sha256": "f41bf8bdeb66f15a9c3af62bfcdee69c2dc12903b3375331468e5e6ec06d59ed",
-      "bytes": 3737
-    },
-    "support/evidence/sources/r219-src/hunter_warlock_talent_bonus_armor_grants_damage.mtalent.json": {
-      "sha256": "d15e788f88a4fd7d9b9ef4516b49a691da3dad06b33922095643888fc95fe5d6",
-      "bytes": 867
-    },
-    "support/evidence/sources/r219-src/hunter_warlock_talent_bonus_armor_grants_damage_perfect.mtalent": {
-      "sha256": "dd683892ac310b839fa081f709fbb8691771d8aa31f5e050fb3739f7b8262444",
-      "bytes": 2831
-    },
-    "support/evidence/sources/r219-src/hunter_warlock_talent_bonus_armor_grants_damage_perfect.mtalent.json": {
-      "sha256": "6fb50a986a059833cd920f74ee35cff7a1f3f055310a9e27016a9ca36741091b",
-      "bytes": 875
-    },
-    "support/evidence/sources/r219-src/hunter_warlock_talentrule_bonus_armor_grants_damage.mtalentrules": {
-      "sha256": "945e656ddbc7f350de4aeafb4649b7426d46f0e421687558971c34eaf3472b75",
-      "bytes": 1966
-    },
-    "support/evidence/sources/r219-src/hunter_warlock_talentrule_bonus_armor_grants_damage.mtalentrules.json": {
-      "sha256": "7dd4bd990d08a2e6dea6a24aae626a894ccf7f3935cfce7e1226aa3e502939b5",
-      "bytes": 879
-    },
-    "support/evidence/sources/r219-src/talent_exotic_prima_donna_graph.decoded.json": {
-      "sha256": "4cdcbfb4ca17fe38c169aa5363795400f5a252c63039b9f4fb8eb5bc7d7a1ef5",
-      "bytes": 86897
-    },
-    "support/evidence/sources/r219-src/talent_exotic_prima_donna_graph.dump.txt": {
-      "sha256": "c695d5e052a1bd1c6a277c626163fc452b92ac05e66fed37b80afe526a0680b3",
-      "bytes": 21622
-    },
-    "support/evidence/sources/r219-src/weapon_precision_strike_graph.decoded.json": {
-      "sha256": "e14815c82eadf1614e2cb8200a16a2767c3daa39d77f4ef0832f1c97a24727f8",
-      "bytes": 77416
-    },
-    "support/evidence/sources/r219-src/weapon_precision_strike_graph.dump.txt": {
-      "sha256": "eaefc734599894e8e2ac701f3eb5ca4f77998c349c0f0c52862f8cc79ac0555d",
-      "bytes": 19298
+    "support/evidence/sources/r237-src/talent_gearset_chest_increased_interest.mtalent": {
+      "sha256": "a795c0a5739d89792cdeae1691ce92741386493b17d009e24e4994b0fbb27691",
+      "bytes": 3387
     },
     "pack/presentation.json": {
       "sha256": "9098eff537e35d3bf8f4817af08c9ad7ddd111741753452938299bd23da65009",
       "bytes": 20220
     },
     "pack/provenance.md": {
-      "sha256": "8af855f5f58a333b6ce33a4b07ef947c91afadfea1c14dea053ec0bfc2a1e1d1",
-      "bytes": 305839
+      "sha256": "af0f4c8d1ef4ea07e6032f65e56af04817680624e08f7ebd2d3195887715df7a",
+      "bytes": 316059
     },
     "pack/share-codes.json": {
       "sha256": "7ad28718e2f57edbee9512fcbe778df324b3a931ccccf976efaeeb7fa02c4087",
       "bytes": 209
     },
     "pack/simulation.json": {
-      "sha256": "fb4005db81e1b0a66f0cbca8c2bce63b883e98ce13d07447bf2df919a8436b10",
-      "bytes": 88866
+      "sha256": "22b9ea5261a33eb69fb16d7371fe503dd55a4497a0d0cf9d70b6e104833c0a28",
+      "bytes": 97795
     },
     "pack/rules.json": {
-      "sha256": "da178031a83206d50e38d2d67a844d6c373b179be521bfdc3cab971f783adde9",
-      "bytes": 2742693
+      "sha256": "c6f71f3d3f458ada1a801fa3b672e244e27eeb17edd2bd39a4f44158dd6381c5",
+      "bytes": 2776859
     },
     "pack/manifest.json": {
-      "sha256": "fdc2774f9cab11826174c83ead94412b978709cdf43f84aaa5613e63cdeaff92",
+      "sha256": "225d0764baa610ade241c78fe7f9c4e1f5fde26885c70ce3e2ac24f2141ec964",
       "bytes": 1817
     },
     "pack/assets/original-slots/slot_backpack.png": {
@@ -289,24 +117,24 @@
       "bytes": 1712
     },
     "overlay-plan.json": {
-      "sha256": "3d6f8591b31415d4328c792eb951e69edb25e73e3cf58d91d185a4eace51924b",
-      "bytes": 39379
+      "sha256": "6eb9c7391fbdbee8f91393c4f41088c139e23ce04cfbfd46e5226f290e0dc5f3",
+      "bytes": 20893
     },
     "support/intermediate-manifest.json": {
-      "sha256": "1ec7f73192865393566f838de827f7a8beaacfd162ac6a02893c268401d9a720",
+      "sha256": "747c7af29d4679028c1a5563c35ac15ef32b53eafa814e53281c7be0cd9aa01b",
       "bytes": 1821
     },
     "reports/artwork.json": {
-      "sha256": "53255e415c0b02b9b42d3b4fb84c0feaa75b1ccbae488c86aab51eaa415d6e78",
+      "sha256": "3269caffb08964aa19b76e3e785b28cd14ff9b1aae2bfbdcb6db4190b6f3d00c",
       "bytes": 11813
     },
     "composition-plan.json": {
-      "sha256": "1008c659bff3683c788ae39dc9067b0e602edfc6b3bec9a60e6d190084444393",
+      "sha256": "abfaba446f533dcf706c47741582f4c20d955605be341ca22ea612e0bdf1eedf",
       "bytes": 504
     },
     "reports/talent-overlay.json": {
-      "sha256": "0c60258f77cddac3e0d99881a36485c52209631bac164856410abbf1a11b2e95",
-      "bytes": 40460
+      "sha256": "72cadfc89d0d818c89329e5cbcf9df6927d76579d47a6fca07c06a7e96940af7",
+      "bytes": 21594
     }
   }
 }

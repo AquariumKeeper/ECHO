@@ -1,8 +1,9 @@
 # ADR 0060: Counter in fights
 
-Status: Proposed, 2026-12-07, as a plan: R222's readings come first. With ADR 0059 waiting on R221's rows, the owner chose Counter
-next (2026-12-07). It is the last of the survey's "cover, stance, reloads and swaps" group: it reacts to weapon swaps, which fights with
-a weapon rotation already make.
+Status: Accepted, 2026-12-07, on R222's readings (ShadeTech, `docs/reviews/R222_SOURCE_REVIEW.md`) and the owner's calls,
+and done (R223's rows adopted 2026-12-07). Proposed the same day as a plan: with ADR 0059 waiting on R221's rows, the owner chose
+Counter next (2026-12-07). It is the last of the survey's "cover, stance, reloads and swaps" group: it reacts to weapon swaps, which
+fights with a weapon rotation already make.
 
 ## Context
 
@@ -62,25 +63,71 @@ What fights have:
    - Engine fields they'd need.
    - In-game checks where the source can't say.
 
+## R222's readings
+
+Answered in ShadeTech. Counter is `talent_exotic_holster_equalizer_counterpoise`; its script has one listener,
+`WeaponChanged`, and counts a swap only when the weapon now in hand is in the primary or secondary slot.
+- **Values:** as the pack has them (PvE +20% rate of fire and weapon damage, then +50% magazine size and reload speed, 12 s).
+- **The order:** the groups alternate strictly, offense first. A group running out keeps the order, so the next counted swap gives
+  the other group. Nothing in a fight resets it: downs, combat and respawns keep it (only a new start of the talent's script
+  would, inferred).
+- **The sidearm** is the slot, whatever weapon is in it. A swap to it does nothing: the running group carries on, on the sidearm too
+  (inferred). The swap back gives the next group.
+- **Timing:** the group starts at `WeaponChanged`; whether that is the swap's start or the draw's end is engine (in-game item 7). The
+  bonuses are on the player.
+- **The handling group** also refills the weapon just drawn at once, after its magazine bonus, so to the raised size (inferred). The
+  pack and the tooltip don't say so. Whether rounds above the base survive the group's end is engine.
+- **Conditions:** none besides the counted swap.
+- **Proposed shape:** a cycle on `counter_buff_group`, stepping at swaps to the primary or secondary, each step held 12 s or until
+  the next step, its place kept when a step runs out; handling's step refills the drawn weapon.
+
 ## Decision
 
-To come after R222: the owner's calls, then this ADR accepted.
+The owner's calls, 2026-12-07, on what R222 leaves open:
+1. **Before a fight's first counted swap, no group.** The first counted swap gives offense. The carry-over from swaps before the
+   fight, which the source implies, is left out.
+2. **Handling's refill is modelled:** entering handling fills the drawn weapon at once to its raised magazine size.
+3. **Rounds above the base are kept until fired** when handling ends: the smaller size applies from the weapon's next fill, as every
+   triggered magazine change does now. No new field.
+4. **The setting stands where fights don't drive it:** fights with talent triggers and a weapon rotation drive the key; fights
+   without a rotation, fights without talent triggers, and static and preview results keep the setting (as ADR 0019's swap talents).
+
+So, in driven fights with a weapon rotation:
+- each swap to the primary or secondary steps the cycle (offense, handling, offense, ...) at the swap's start, after the swap's own
+  events (as Busy Little Bee's count is cashed in), so a `swap` or `swapped` rule reads the group before the step. The swap's start
+  is the fights' moment for every swap event; whether the game's event comes then or as the draw ends is in-game item 7. The step
+  holds 12 s or until the next step; a step running out leaves the key unset and keeps the cycle's place, as do downs and revives;
+- a swap to the sidearm is not a step and ends nothing;
+- entering handling refills the drawn weapon at the raised size. The fight holds the drawn weapon from the swap's start, so this is
+  the triggered refill fights already make for the weapon in hand: it fills it to the magazine then, which reads the new group,
+  and takes back a reload booked for its arrival. It fires no reload event (R222 leaves that open; ADR 0033's swap refill fires
+  none either);
+- a build with a `maxMagazine` stack cap still refuses the driven magazine change (`buff-timing-unsupported`), as now.
 
 ## Plan
 
 1. **Readings** (R222, readings only): sent as ShadeTech, with an addendum
    (`8f4123f`) correcting what the review found.
-2. **The owner's calls** on what R222 leaves open, likely:
-   - the group before a fight's first swap (none, as the source has it, or the setting);
-   - the sidearm, if the source leaves it open;
-   - where the setting stands: fights without a rotation, and static results.
+2. **The owner's calls** (2026-12-07, above). This ADR is accepted.
+3. **The engine:**
+   - 3a. A swap cycle: a key stepped through named values, one at each swap whose drawn weapon's slot (the rotation's own two
+     slots, never weapon tags) is listed, after the swap's events; each step held for a duration or until the next step, its place
+     kept when a step runs out and through downs; stepping aside without a rotation or talent triggers, so the setting stands.
+   - 3b. A refill of the drawn weapon on entering a value, after the step, as the fights' triggered refill (above).
 
-   Then this ADR accepted.
-3. **The engine:** the field the readings call for, a step-aside among them if the owner keeps the setting there.
-4. **Rows:** the rows, the text and coverage of the talent and its setting, and figures. Then their adoption, recorded in the ledger.
+   Both BUILT 2026-12-07 together as `simulation.swapCycles` (`{ talent, key, values, slots, duration, refill }`, PACK_SCHEMA_V2.md);
+   the committed pack had no rows until R223's were adopted.
+4. **Rows:** asked of ShadeTech as R223: Counter's rows, the setting's text and the talent's coverage, with figures. Then their
+   adoption, recorded in the ledger. R223 went as ShadeTech. Answered in ShadeTech: `r223.candidate.1`,
+   adopted 2026-12-07, with the row as asked, the setting's text and the talent's coverage `partial`; the modifiers and the game's text
+   stay. ShadeTech's figures reproduce. The handoff leaves to the owner whether the refill should also show in the talent's text,
+   against the game's own wording; it shows in the setting's text and the coverage. The owner's call (2026-12-09): it should show in
+  the talent's text too. R231 asks ShadeTech for it, as ShadeTech. Answered in ShadeTech:
+  `r231.candidate.1`, adopted 2026-12-09, adds the sentence to the talent's description, marked as inferred; nothing calculated
+  moves.
 
 ## Consequences
 
-Until the rows are adopted, fights read Counter's setting as today: the group set, the whole fight, or neither when unset. Once they
+Before the rows were adopted, fights read Counter's setting: the group set, the whole fight, or neither when unset. Since they
 are, driven fights with a weapon rotation step through the groups at the rotation's swaps, and the result says where the setting still
 stands.

@@ -106,6 +106,10 @@ public sealed class GearSetTalentTests
         var stats = Stats(build, Context(("veer_override_mark_active", "true"), ("apex_engine_bonus_stacks", "3")));
         CloseTo(stats.Of("weapon_damage_multiplier"), expected, 1e-12);
         CloseTo(stats.Of("skill_damage_multiplier"), expected, 1e-12);
+        // R225: the mark holds its 10 s after the stacks clear, so the static bonus no longer reads them.
+        var cleared = Stats(build, Context(("veer_override_mark_active", "true"), ("apex_engine_bonus_stacks", "0")));
+        CloseTo(cleared.Of("weapon_damage_multiplier"), expected, 1e-12);
+        CloseTo(cleared.Of("veer_override_damage_taken_factor"), expected, 1e-12);
     }
 
     [Theory]

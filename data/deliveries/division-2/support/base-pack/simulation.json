@@ -2547,6 +2547,235 @@
         "stat": "overcharged_skill_tier",
         "value": 6
       }
+    },
+    {
+      "talent": "weapon_talent_precision_strike",
+      "key": "precision_strike_stacks",
+      "on": "kill",
+      "kind": "stacks",
+      "beyond": 20,
+      "max": 3,
+      "assumeWithoutDistance": true
+    },
+    {
+      "talent": "weapon_talent_precision_strike",
+      "key": "precision_strike_active",
+      "on": "hit",
+      "kind": "buff",
+      "within": 20,
+      "duration": 5,
+      "spendsStacks": "precision_strike_stacks",
+      "assumeWithoutDistance": true
+    },
+    {
+      "talent": "weapon_talent_precision_strike",
+      "key": "precision_strike_target_within_20m",
+      "kind": "distance",
+      "within": 20,
+      "assumeWithoutDistance": true
+    },
+    {
+      "talent": "weapon_talent_perfect_precision_strike",
+      "key": "perfect_precision_strike_stacks",
+      "on": "kill",
+      "kind": "stacks",
+      "beyond": 20,
+      "max": 2,
+      "assumeWithoutDistance": true
+    },
+    {
+      "talent": "weapon_talent_perfect_precision_strike",
+      "key": "perfect_precision_strike_active",
+      "on": "hit",
+      "kind": "buff",
+      "within": 20,
+      "duration": 5,
+      "spendsStacks": "perfect_precision_strike_stacks",
+      "assumeWithoutDistance": true
+    },
+    {
+      "talent": "weapon_talent_perfect_precision_strike",
+      "key": "precision_strike_target_within_20m",
+      "kind": "distance",
+      "within": 20,
+      "assumeWithoutDistance": true
+    },
+    {
+      "talent": "gear_talent_intimidate",
+      "key": "intimidate_active",
+      "kind": "distance",
+      "within": 10,
+      "assumeWithoutDistance": true
+    },
+    {
+      "talent": "gear_talent_perfect_intimidate",
+      "key": "intimidate_active",
+      "kind": "distance",
+      "within": 10,
+      "assumeWithoutDistance": true
+    },
+    {
+      "talent": "gear_talent_opportunistic",
+      "key": "opportunistic_target_active",
+      "on": "hit_pellet",
+      "kind": "buff",
+      "duration": 5,
+      "resetOn": "target_death",
+      "weaponTags": [
+        "weapon_type_shotgun",
+        "weapon_type_marksman_rifle"
+      ]
+    },
+    {
+      "talent": "gear_talent_perfect_opportunistic",
+      "key": "opportunistic_target_active",
+      "on": "hit_pellet",
+      "kind": "buff",
+      "duration": 5,
+      "resetOn": "target_death",
+      "weaponTags": [
+        "weapon_type_shotgun",
+        "weapon_type_marksman_rifle"
+      ]
+    },
+    {
+      "talent": "gear_talent_veer_override",
+      "key": "veer_override_mark_active",
+      "on": "skill_hit",
+      "kind": "buff",
+      "duration": 10,
+      "resetOn": "target_death",
+      "noRenew": true,
+      "whileKey": "apex_engine_bonus_stacks",
+      "whileFull": true
+    },
+    {
+      "talent": "gear_talent_ostracize",
+      "key": "ostracize_enemies_present",
+      "kind": "count",
+      "atLeast": 2
+    },
+    {
+      "talent": "gear_talent_ostracize",
+      "key": "ostracize_marked",
+      "on": "hit",
+      "kind": "buff",
+      "duration": 15,
+      "noRenew": true,
+      "resetOn": "target_death",
+      "limitStat": "ostracize_mark_limit",
+      "limitBlocks": true,
+      "whileKey": "ostracize_enemies_present",
+      "endsWithGate": true,
+      "anyKey": "ostracize_mark_active"
+    },
+    {
+      "talent": "weapon_talent_adaptive_instincts",
+      "key": "chameleon_headshot_count",
+      "on": "headshot",
+      "kind": "stacks",
+      "max": 30
+    },
+    {
+      "talent": "weapon_talent_adaptive_instincts",
+      "key": "chameleon_headshot_buff_active",
+      "on": "headshot",
+      "kind": "buff",
+      "duration": 45,
+      "spendsStacks": "chameleon_headshot_count",
+      "spendsFull": true
+    },
+    {
+      "talent": "weapon_talent_adaptive_instincts",
+      "key": "chameleon_bodyshot_count",
+      "on": "body_hit",
+      "kind": "stacks",
+      "max": 65
+    },
+    {
+      "talent": "weapon_talent_adaptive_instincts",
+      "key": "chameleon_bodyshot_buff_active",
+      "on": "body_hit",
+      "kind": "buff",
+      "duration": 45,
+      "spendsStacks": "chameleon_bodyshot_count",
+      "spendsFull": true
+    },
+    {
+      "talent": "weapon_talent_binary_trigger",
+      "key": "binary_trigger_pairs",
+      "on": "pair_hit",
+      "kind": "stacks",
+      "max": 7
+    },
+    {
+      "talent": "weapon_talent_binary_trigger",
+      "key": "binary_trigger_empowered_shot",
+      "on": "hit",
+      "kind": "buff",
+      "whileKey": "binary_trigger_pairs",
+      "whileFull": true,
+      "consumeOn": "hit",
+      "every": 2,
+      "cooldownFromEnd": true,
+      "clearsOnConsume": "binary_trigger_pairs",
+      "clearPause": 0.5
+    },
+    {
+      "talent": "weapon_talent_first_blood",
+      "key": "first_blood_armed_shots",
+      "on": "reload_empty_end",
+      "kind": "stacks",
+      "max": 1,
+      "gain": 1,
+      "startFull": true,
+      "forceHeadshot": true,
+      "consumeOn": "shot",
+      "consumeOne": true,
+      "resetOn": "swap",
+      "requires": {
+        "first_blood_scoped": "true"
+      }
+    },
+    {
+      "talent": "weapon_talent_perfect_first_blood",
+      "key": "perfect_first_blood_armed_shots",
+      "on": "reload_empty_end",
+      "kind": "stacks",
+      "max": 2,
+      "gain": 2,
+      "startFull": true,
+      "forceHeadshot": true,
+      "consumeOn": "shot",
+      "consumeOne": true,
+      "resetOn": "swap",
+      "requires": {
+        "first_blood_scoped": "true"
+      }
+    },
+    {
+      "talent": "weapon_talent_boomerang",
+      "key": "boomerang_bonus_shot",
+      "on": "crit",
+      "kind": "buff",
+      "chance": 0.5,
+      "consumeOn": "shot",
+      "resetOn": "reload",
+      "alsoResetOn": "swap",
+      "grant": "magazine_round",
+      "grantAmount": 1
+    },
+    {
+      "talent": "weapon_talent_perfect_boomerang",
+      "key": "boomerang_bonus_shot",
+      "on": "crit",
+      "kind": "buff",
+      "chance": 0.75,
+      "consumeOn": "shot",
+      "resetOn": "reload",
+      "alsoResetOn": "swap",
+      "grant": "magazine_round",
+      "grantAmount": 1
     }
   ],
   "skills": [
@@ -3101,6 +3330,16 @@
       "amountFromVictim": true,
       "victimArmorShare": "true_patriot_full_flag_armor_share",
       "receiverFactor": "true_patriot_full_flag_receiver_factor"
+    },
+    {
+      "talent": "weapon_talent_binary_trigger",
+      "on": "hit",
+      "amount": "binary_trigger_explosion_damage",
+      "within": 7,
+      "whileKeys": [
+        "binary_trigger_empowered_shot"
+      ],
+      "onTarget": true
     }
   ],
   "spreads": [
@@ -3606,6 +3845,303 @@
           "seconds": 80
         }
       ]
+    }
+  ],
+  "bonusArmorStacks": [
+    {
+      "talent": "gear_talent_intimidate",
+      "key": "intimidate_stacks",
+      "every": 0.3,
+      "max": 9
+    },
+    {
+      "talent": "gear_talent_perfect_intimidate",
+      "key": "intimidate_stacks",
+      "every": 0.3,
+      "max": 10
+    }
+  ],
+  "repairStacks": [
+    {
+      "talent": "weapon_talent_you_can_look_but_you_can_t_touch",
+      "key": "prima_donna_stacks",
+      "start": 5,
+      "every": 5,
+      "max": 5
+    }
+  ],
+  "swapStacks": [
+    {
+      "talent": "weapon_talent_busy_little_bee",
+      "key": "busy_little_bee_stacks",
+      "max": 10,
+      "duration": 10
+    }
+  ],
+  "swapCycles": [
+    {
+      "talent": "gear_talent_counter",
+      "key": "counter_buff_group",
+      "values": [
+        "offense",
+        "handling"
+      ],
+      "slots": [
+        "primary_weapon",
+        "secondary_weapon"
+      ],
+      "duration": 12,
+      "refill": "handling"
+    }
+  ],
+  "takenFactors": [
+    {
+      "key": "opportunistic_target_active",
+      "stat": "opportunistic_damage_taken_factor"
+    },
+    {
+      "key": "veer_override_mark_active",
+      "stat": "veer_override_damage_taken_factor"
+    },
+    {
+      "key": "ostracize_marked",
+      "stat": "ostracize_marked_damage_factor"
+    },
+    {
+      "key": "weakest_link_target_active",
+      "stat": "weakest_link_damage_taken_factor"
+    }
+  ],
+  "roamingMarks": [
+    {
+      "talent": "weapon_talent_agonizing_bite",
+      "key": "agonizing_bite_marked_shot",
+      "factor": "agonizing_bite_mark_factor",
+      "critKey": "agonizing_bite_crits",
+      "near": 20,
+      "far": 40,
+      "critSeconds": 5,
+      "sameDelay": 3,
+      "removeDelay": 0.2,
+      "retry": 0.5
+    }
+  ],
+  "targetTiers": [
+    {
+      "profile": 1,
+      "tiers": [
+        {
+          "tier": 3,
+          "share": 1
+        }
+      ]
+    },
+    {
+      "profile": 2,
+      "tiers": [
+        {
+          "tier": 3,
+          "share": 1
+        }
+      ]
+    },
+    {
+      "profile": 3,
+      "tiers": [
+        {
+          "tier": 1,
+          "share": 0.2065
+        },
+        {
+          "tier": 2,
+          "share": 0.1196
+        },
+        {
+          "tier": 3,
+          "share": 0.6739
+        }
+      ]
+    },
+    {
+      "profile": 4,
+      "tiers": [
+        {
+          "tier": 1,
+          "share": 0.4583
+        },
+        {
+          "tier": 2,
+          "share": 0.4583
+        },
+        {
+          "tier": 3,
+          "share": 0.0833
+        }
+      ]
+    },
+    {
+      "profile": 5,
+      "tiers": [
+        {
+          "tier": 1,
+          "share": 1
+        }
+      ]
+    },
+    {
+      "profile": 6,
+      "tiers": [
+        {
+          "tier": 1,
+          "share": 1
+        }
+      ]
+    },
+    {
+      "profile": 7,
+      "tiers": [
+        {
+          "tier": 3,
+          "share": 1
+        }
+      ]
+    },
+    {
+      "profile": 8,
+      "tiers": [
+        {
+          "tier": 3,
+          "share": 1
+        }
+      ]
+    },
+    {
+      "profile": 9,
+      "tiers": [
+        {
+          "tier": 1,
+          "share": 0.3323
+        },
+        {
+          "tier": 2,
+          "share": 0.1553
+        },
+        {
+          "tier": 3,
+          "share": 0.5124
+        }
+      ]
+    },
+    {
+      "profile": 10,
+      "tiers": [
+        {
+          "tier": 1,
+          "share": 1
+        }
+      ]
+    },
+    {
+      "profile": 11,
+      "tiers": [
+        {
+          "tier": 1,
+          "share": 1
+        }
+      ]
+    },
+    {
+      "profile": 12,
+      "tiers": [
+        {
+          "tier": 1,
+          "share": 1
+        }
+      ]
+    },
+    {
+      "profile": 13,
+      "tiers": [
+        {
+          "tier": 1,
+          "share": 1
+        }
+      ]
+    },
+    {
+      "profile": 14,
+      "tiers": [
+        {
+          "tier": 1,
+          "share": 1
+        }
+      ]
+    },
+    {
+      "profile": 15,
+      "tiers": [
+        {
+          "tier": 1,
+          "share": 1
+        }
+      ]
+    },
+    {
+      "profile": 16,
+      "tiers": [
+        {
+          "tier": 3,
+          "share": 1
+        }
+      ]
+    },
+    {
+      "profile": 17,
+      "tiers": [
+        {
+          "tier": 1,
+          "share": 1
+        }
+      ]
+    },
+    {
+      "profile": 18,
+      "tiers": [
+        {
+          "tier": 1,
+          "share": 1
+        }
+      ]
+    },
+    {
+      "profile": 19,
+      "tiers": [
+        {
+          "tier": 3,
+          "share": 1
+        }
+      ]
+    },
+    {
+      "profile": 20,
+      "tiers": [
+        {
+          "tier": 1,
+          "share": 1
+        }
+      ]
+    }
+  ],
+  "tierKeys": [
+    {
+      "talent": "weapon_talent_high_priority_target",
+      "key": "high_priority_target_active",
+      "pick": "highest"
+    },
+    {
+      "talent": "gear_talent_weakest_link",
+      "key": "weakest_link_target_active",
+      "pick": "lowest"
     }
   ]
 }

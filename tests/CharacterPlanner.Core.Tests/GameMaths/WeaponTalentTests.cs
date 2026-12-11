@@ -138,7 +138,7 @@ public sealed partial class WeaponTalentTests
             var active = Resolve(b, On(slot, context));
             Near(Delta(active, baseline, stat), expected, 1e-12, $"{what}: {stat} delta");
             HasContribution(active, stat, talentId, expected, what);
-            if (multiplierPreview && stat == "weapon_damage_multiplier")
+            if (multiplierPreview && stat is "weapon_damage_multiplier" or "projectile_weapon_damage_multiplier")
             {
                 var baseMultiplier = baseline.Calculation.Stats.Of(stat);
                 Near(active.Calculation.Stats.Of("equipped_weapon_damage"), baseline.Calculation.Stats.Of("equipped_weapon_damage") * (baseMultiplier + expected) / baseMultiplier, 1e-8, $"{what}: weapon damage preview");
@@ -242,16 +242,16 @@ public sealed partial class WeaponTalentTests
         }
     }
 
-    /// <summary>G48: High Priority Target adds 125% weapon damage while asserted.</summary>
+    /// <summary>G48: High Priority Target adds 125% weapon damage while asserted, on bullets alone (R236; on all weapon damage before).</summary>
     [Fact]
     public void G48HighPriorityTargetAssertedBuff()
     {
-        G48ExpectSelectedWeaponEffect("High Priority Target", "weapon_damage_multiplier", [("high_priority_target_active", "true")], 1.25);
+        G48ExpectSelectedWeaponEffect("High Priority Target", "projectile_weapon_damage_multiplier", [("high_priority_target_active", "true")], 1.25);
         var talentId = TalentId("High Priority Target");
         foreach (var slot in LegalSlots(talentId))
         {
             var b = WeaponBuild(talentId, slot);
-            ExpectInactiveFlag(b, slot, "high_priority_target_active", "weapon_damage_multiplier", Resolve(b, On(slot)), $"High Priority Target on {slot}");
+            ExpectInactiveFlag(b, slot, "high_priority_target_active", "projectile_weapon_damage_multiplier", Resolve(b, On(slot)), $"High Priority Target on {slot}");
         }
     }
 
@@ -339,7 +339,7 @@ public sealed partial class WeaponTalentTests
                 [("perfect_precision_strike_active", "true"), ("perfect_precision_strike_stacks", "2"), ("precision_strike_target_within_20m", "true")], .70),
             ("Swift", "weapon_damage", [("swift_active", "true")], .20),
             ("Foam at the Mouth", "weapon_damage_multiplier", [("target_ensnared", "true")], .25),
-            ("High Priority Target", "weapon_damage_multiplier", [("high_priority_target_active", "true")], 1.25),
+            ("High Priority Target", "projectile_weapon_damage_multiplier", [("high_priority_target_active", "true")], 1.25),
             ("You can look...but you can't touch", "weapon_damage_multiplier", [("prima_donna_stacks", "5")], 1.1),
             ("Agonizing Bite", "weapon_damage_multiplier", [("agonizing_bite_marked_shot", "true")], .20),
             ("Unnerve", "weapon_damage_multiplier", [("unnerve_marks", "5")], 1.25),

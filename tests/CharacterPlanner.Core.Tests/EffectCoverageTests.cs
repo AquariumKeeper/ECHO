@@ -10,10 +10,11 @@ public sealed class EffectCoverageTests
     [Fact]
     public void AKeyASetTalentDrivesIsntReportedAsAnAssumption()
     {
-        // Veer Override reads Apex Engine's stacks, which fights build; only its mark is assumed.
-        var channels = Committed("gear_talent_veer_override").Channels;
-        Assert.Contains("apex_engine_bonus_stacks", channels.Single(channel => channel.Kind == EffectCoverage.DrivenConditions).Sources);
-        Assert.DoesNotContain("apex_engine_bonus_stacks", channels.Single(channel => channel.Kind == EffectCoverage.AssumptionConditions).Sources);
+        // Spotter reads target_pulsed, which fights drive from Heartstopper's headshots (a set's rule), so it isn't reported as assumed.
+        // (Veer Override was the example until r225, when its static modifiers stopped reading Apex Engine's stacks.)
+        var channels = Committed("gear_talent_spotter").Channels;
+        Assert.Contains("target_pulsed", channels.Single(channel => channel.Kind == EffectCoverage.DrivenConditions).Sources);
+        Assert.DoesNotContain("target_pulsed", channels.SingleOrDefault(channel => channel.Kind == EffectCoverage.AssumptionConditions)?.Sources ?? []);
     }
 
     [Fact]

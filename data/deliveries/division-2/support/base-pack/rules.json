@@ -601,7 +601,7 @@
     {
       "id": "weapon_damage_multiplier",
       "name": "Weapon Damage Multiplier",
-      "description": "Raw multiplier for modeled weapon damage effects such as Glass Cannon (1.0 means unchanged; 1.25 means 25% more weapon damage). This affects the equipped weapon damage preview, and Afterburn's, Regicide's and Plague of the Outcasts' damage sized from it; it does not model skill damage. Apex Predator's, Heartstopper's, Striker's Gamble's and Hollow-Point Ammo's bonuses, and (R174's first batch) Intimidate's, Versatile's, Sadist's, Eyeless's, Ignited's, Ranger's, Flatline's, Thunder Strike's, Immobilize's, Head Scratcher's, Pressure Point's, Behind You's, Brazen's (and their Perfect versions'), Aces & Eights', Signature Moves' and Ortiz: Exuro's Heatstroke's have a multiplier of their own (Bullet Damage Multiplier), which Afterburn's and Regicide's damage leave out. The exotic weapons' and gear's bullets-only modifiers are still here (R174 section 2).",
+      "description": "Raw multiplier for modeled weapon damage effects such as Glass Cannon (1.0 means unchanged; 1.25 means 25% more weapon damage). This affects the equipped weapon damage preview, and Afterburn's, Regicide's and Plague of the Outcasts' damage sized from it; it does not model skill damage. Apex Predator's, Heartstopper's, Striker's Gamble's and Hollow-Point Ammo's bonuses, and (R174's first batch) Intimidate's, Versatile's, Sadist's, Eyeless's, Ignited's, Ranger's, Flatline's, Thunder Strike's, Immobilize's, Head Scratcher's, Pressure Point's, Behind You's, Brazen's (and their Perfect versions'), Aces & Eights', Signature Moves', Ortiz: Exuro's Heatstroke's and High Priority Target's have a multiplier of their own (Bullet Damage Multiplier), which Afterburn's and Regicide's damage leave out. The other exotic weapons' and gear's bullets-only modifiers are still here (R174 section 2).",
       "format": "decimal",
       "formula": "1"
     },
@@ -907,9 +907,9 @@
     {
       "id": "enemy_damage_taken_factor",
       "name": "Your Damage Taken vs Target",
-      "description": "Share of the target's damage you take: the damage taken multiplier, and Protection from Elites against elite and named enemies. Then the Defender Drone's cut while it's out, True Patriot's Blue on the target and Aegis's Stoic, each multiplied after both and outside the damage taken cap (R153, R179, R203).",
+      "description": "Share of the target's damage you take: the damage taken multiplier, and Protection from Elites against elite and named enemies. Then the Defender Drone's cut while it's out, True Patriot's Blue on the target, Aegis's Stoic and Ostracize's x7 from the marked target, each multiplied after both and outside the damage taken cap (R153, R179, R203, R224).",
       "format": "percent",
-      "formula": "(effective_damage_taken * (enemy_target_role_index >= 3 ? max(0.2, 1 - max(0, protection_from_elites)) : 1)) * (1 - min(1, max(0, defender_drone_cut))) * true_patriot_blue_enemy_damage_factor * stoic_damage_taken_factor",
+      "formula": "(effective_damage_taken * (enemy_target_role_index >= 3 ? max(0.2, 1 - max(0, protection_from_elites)) : 1)) * (1 - min(1, max(0, defender_drone_cut))) * true_patriot_blue_enemy_damage_factor * stoic_damage_taken_factor * ostracize_marked_enemy_damage_factor",
       "min": 0
     },
     {
@@ -2348,7 +2348,7 @@
     {
       "id": "projectile_weapon_damage_multiplier",
       "name": "Bullet Damage Multiplier",
-      "description": "Raw multiplier for Apex Predator's, Heartstopper's, Striker's Gamble's and Hollow-Point Ammo's bonuses, and (R174's first batch) Intimidate's, Versatile's, Sadist's, Eyeless's, Ignited's, Ranger's, Flatline's, Thunder Strike's, Immobilize's, Head Scratcher's, Pressure Point's, Behind You's, Brazen's (and their Perfect versions'), Aces & Eights', Signature Moves' and Ortiz: Exuro's Heatstroke's, whose source modifiers are for projectiles only (R173, R184, R194). It raises shots, and not Afterburn's or Regicide's damage (inferred; the owner's call, planner ADR 0039). The exotics' bullets-only modifiers are still in Weapon Damage Multiplier (R174 section 2).",
+      "description": "Raw multiplier for Apex Predator's, Heartstopper's, Striker's Gamble's and Hollow-Point Ammo's bonuses, and (R174's first batch) Intimidate's, Versatile's, Sadist's, Eyeless's, Ignited's, Ranger's, Flatline's, Thunder Strike's, Immobilize's, Head Scratcher's, Pressure Point's, Behind You's, Brazen's (and their Perfect versions'), Aces & Eights', Signature Moves', Ortiz: Exuro's Heatstroke's and High Priority Target's, whose source modifiers are for projectiles only (R173, R184, R194, R230). It raises shots, and not Afterburn's or Regicide's damage (inferred; the owner's call, planner ADR 0039). The other exotics' bullets-only modifiers are still in Weapon Damage Multiplier (R174 section 2).",
       "format": "decimal",
       "formula": "1"
     },
@@ -2391,6 +2391,63 @@
       "min": 0,
       "max": 1,
       "description": "Share of damage you take that Stoic leaves: 1 minus Estimated Stoic Resistance, held to 0 to 1, as the four-piece's combat modifier, a multiplicative damage-taken modifier on normal damage outside the damage taken cap (R203). Your Damage Taken vs Target and Effective HP multiply by it. Status ticks on you don't take it (the owner's call; the source most likely applies it, R203). A raised shield's hits aren't cut. 1 without four pieces."
+    },
+    {
+      "id": "opportunistic_damage_taken_factor",
+      "name": "Opportunistic Damage Taken Factor",
+      "format": "decimal",
+      "formula": "1",
+      "description": "Opportunistic's debuff as a factor: 1, or 1.1 (Perfect Opportunistic 1.15) with opportunistic_target_active set. The source's debuff is a multiplicative damage-taken modifier on the enemy hit, from any source type and any source agent (R224 section 2). Fights that drive talent triggers read it once with the key on, and multiply all your damage to an enemy holding the debuff by it (simulation.takenFactors); elsewhere the talents' weapon and skill damage multipliers read the setting."
+    },
+    {
+      "id": "veer_override_damage_taken_factor",
+      "name": "Veer Override Damage Taken Factor",
+      "format": "decimal",
+      "formula": "1",
+      "description": "Veer Override's mark as a factor: 1, or 1.2 at four Apex Protocol pieces with veer_override_mark_active set. The source's mark is a multiplicative damage-taken modifier on the enemy, any source type, limited to your damage (R224 section 5, inference on the source-agent pin). It doesn't read Apex Engine's stacks: they gate the mark's gain. Fights that drive talent triggers read it once with the key on, and multiply all your damage to an enemy holding the mark by it (simulation.takenFactors); elsewhere the talent's weapon and skill damage multipliers read the setting."
+    },
+    {
+      "id": "ostracize_mark_limit",
+      "name": "Ostracize Mark Limit",
+      "format": "integer",
+      "formula": "1",
+      "description": "Most enemies Ostracize's mark can be on at once: 1. Driven fights hold the mark to it: while one enemy holds it, hits on others don't mark (R224 section 3). Not current marks."
+    },
+    {
+      "id": "ostracize_marked_damage_factor",
+      "name": "Ostracize Marked Target Damage Factor",
+      "format": "decimal",
+      "formula": "1",
+      "description": "Ostracize's x1/1.3 toward the marked enemy as a factor: 1, or 1/1.3 with ostracize_marked set. It multiplies with the x1.3, so the marked enemy takes x1.0 (R224 section 3; in-game item 5 for a sum instead). Fights that drive talent triggers read it once with the key on, and multiply all your damage to the marked enemy by it (simulation.takenFactors); elsewhere the talent's weapon and skill damage multipliers read the setting."
+    },
+    {
+      "id": "ostracize_marked_enemy_damage_factor",
+      "name": "Ostracize Marked Enemy Damage Factor",
+      "format": "decimal",
+      "formula": "1",
+      "description": "Ostracize's 600% from the marked enemy as a factor: 1, or 7 with ostracize_marked set. A multiplicative combat modifier on all damage from the marked enemy to you, any source type (R224 section 3). Your Damage Taken vs Target multiplies by it outside the damage taken cap, as True Patriot's Blue (the owner's call, ADR 0061; whether the game applies it inside the cap is in-game item 7). Fights read it for the marked enemy's own fire."
+    },
+    {
+      "id": "agonizing_bite_mark_factor",
+      "name": "Agonizing Bite Mark Factor",
+      "format": "decimal",
+      "formula": "1",
+      "description": "Agonizing Bite's mark as a factor: 1, or 1.2 with agonizing_bite_marked_shot set. The source's mark is a multiplicative projectile damage-taken modifier from the player, ended by the first bullet hit (R224 section 4). Driven fights with a distance read it once with the key on and the Diamondback in hand, and multiply the consuming hit by it (simulation.roamingMarks); elsewhere the talent's weapon damage multiplier reads the setting."
+    },
+    {
+      "id": "binary_trigger_explosion_damage",
+      "name": "Binary Trigger Explosion Damage",
+      "description": "Damage of Binary Trigger's explosion to the enemy hit and each enemy within 7 m of it: 500% (revamped_talent_exotic_rifle_mk1_P2_damage 5.0) of PhysicalDamageMaxFinal, the weapon's damage per bullet with its weapon-damage bonuses and no headshot, critical, amplified or distance term. Both the explosion's minimum and maximum damage take it, so there's no falloff (R228, Regicide's shape, R88). Fights read it after the empowered shot spends its key, so the x6 doesn't reach it; the amplified terms are in this total as for Regicide, the exotic weapons' and gear's bullets-only modifiers too (R174).",
+      "format": "integer",
+      "formula": "5 * (weapon_damage_unamplified * weapon_damage_multiplier) / equipped_weapon_pellets",
+      "min": 0
+    },
+    {
+      "id": "weakest_link_damage_taken_factor",
+      "name": "Weakest Link Damage Taken Factor",
+      "description": "Weakest Link's mark as a factor: 1, or 1.3 with weakest_link_target_active set. The source's modifier is a multiplicative damage-taken one on the enemy, from any of the player's damage (R230 section 6, inference on the source-agent pin and the source type). Fights that drive talent triggers read it once with the key on, and multiply all your damage to each lowest-tier enemy by it (simulation.takenFactors); elsewhere the talent's weapon damage multiplier reads the setting.",
+      "format": "decimal",
+      "formula": "1"
     }
   ],
   "curves": {
@@ -9942,7 +9999,7 @@
         "true"
       ],
       "section": "Talents and gear",
-      "description": "Assume this shot hits the enemy marked by Diamondback. This does not choose or consume a mark."
+      "description": "Assume this shot hits the enemy Diamondback marked: x1.2 on that one shot; static results leave out its forced crit. Driven fights with talent triggers and a distance place the mark: a random enemy within 20 m when two or more are, else the closest within 40 m, never the last one marked while another is in reach (alone, 3 s later). Your next bullet hit on it, with either weapon, consumes it as a forced crit at x1.2, and starts 5 s of forced crits on every bullet; a reload, its death or a down takes the mark off, with a new search 0.2 s later. Your setting doesn't stand there. Fights without a distance or talent triggers, and static and preview results, keep your setting."
     },
     {
       "id": "back_and_forth_swap_to_active",
@@ -9960,7 +10017,7 @@
         "true"
       ],
       "section": "Talents and gear",
-      "description": "Assume the shot qualifies for Binary Trigger's empowered damage. This does not build stacks or calculate the explosion."
+      "description": "Assume this shot is Binary Trigger's empowered one: x6 on its damage. Static results leave out the explosion. Driven fights with talent triggers drive it: at 7 stacks the next hit arms it, and the hit after takes the x6 and sets off the 7 m explosion, spending the stacks; for 2 s after, nothing arms. Your setting doesn't stand there. Fights without talent triggers, and static and preview results, keep your setting."
     },
     {
       "id": "boiling_point_phase",
@@ -10007,7 +10064,7 @@
         "true"
       ],
       "section": "Talents and gear",
-      "description": "Assume Adaptive Instincts' weapon damage bonus from body shots is active."
+      "description": "Assume Adaptive Instincts' body-shot bonus is on: +90% weapon damage. Driven fights with talent triggers start with it off and the count at 0; the 65th body hit starts it for 45 s, and while it runs body hits don't count. Your setting doesn't stand there. Fights without talent triggers, and static and preview results, keep your setting."
     },
     {
       "id": "chameleon_headshot_buff_active",
@@ -10016,7 +10073,7 @@
         "true"
       ],
       "section": "Talents and gear",
-      "description": "Assume Adaptive Instincts' critical hit bonuses from headshots are active."
+      "description": "Assume Adaptive Instincts' headshot bonus is on: +20% critical hit chance and +50% critical hit damage. Driven fights with talent triggers start with it off and the count at 0; the 30th headshot starts it for 45 s, and while it runs headshots don't count. Your setting doesn't stand there. Fights without talent triggers, and static and preview results, keep your setting."
     },
     {
       "id": "chameleon_legshot_buff_active",
@@ -10025,7 +10082,7 @@
         "true"
       ],
       "section": "Talents and gear",
-      "description": "Assume Adaptive Instincts' reload-speed bonus from leg shots is active."
+      "description": "Assume Adaptive Instincts' leg-shot bonus is on: +150% reload speed for 45 s after 20 leg hits. Fights have no leg hits and don't drive it, so your setting stands everywhere (the owner's call, ADR 0062)."
     },
     {
       "id": "close_personal_active",
@@ -10108,7 +10165,7 @@
         "offense"
       ],
       "section": "Weapon",
-      "description": "Choose handling for magazine size and reload speed, or offense for weapon damage and rate of fire. Assume that group is currently active after a weapon swap."
+      "description": "Counter's group: offense for +20% weapon damage and rate of fire, handling for +50% magazine size and reload speed. Driven fights with a weapon rotation set it: no group until the first swap to the primary or secondary weapon, then offense and handling in turn at each such swap, each for 12 s or until the next; a group running out keeps the order, and swaps to the sidearm neither step nor end it. Entering handling fills the drawn weapon at once to its raised magazine (R222, inference). Fights without a rotation or talent triggers, and static and preview results, keep your setting."
     },
     {
       "id": "empathic_resolve_self_repair",
@@ -10180,7 +10237,7 @@
         "true"
       ],
       "section": "Talents and gear",
-      "description": "Assume an eligible opening shot while scoped with the required magnification. This does not track reloads or remaining eligible shots."
+      "description": "Assume First Blood's scope condition holds: one of its named scopes fitted (CQBSS, VX1, MK5 or the Digital Scope; the pack has no MK5) and every counted shot aimed. Static and preview results add one headshot's worth a magazine (two for the Perfect) and don't track reloads. Driven fights with talent triggers drive the shots: armed at the start and after each completed reload from empty, spent by each shot fired, lost at a swap away. Fights don't model aiming, so a hip-fired shot can't be shown."
     },
     {
       "id": "frenzy_active",
@@ -10243,7 +10300,7 @@
         "true"
       ],
       "section": "Enemy target",
-      "description": "Assume this enemy qualifies as the highest-ranking enemy currently in combat under the talent's hierarchy."
+      "description": "Assume the enemy you're shooting ranks highest among the enemies in combat, for High Priority Target: x2.25 on your bullets. Static and preview results, and fights without talent triggers, take it as set, on every shot. Driven fights with talent triggers follow the enemies instead, and your setting doesn't stand there: each enemy has a tier by its profile (profiles 3, 4 and 9 draw one as they arrive), and every living enemy of the highest tier has it, moving at each arrival and death. One enemy at a time, or the dummy, always has it."
     },
     {
       "id": "hollow_point_ammo_active",
@@ -10292,12 +10349,12 @@
     },
     {
       "id": "intimidate_active",
-      "name": "Intimidate eligible close target",
+      "name": "Intimidate target within 10 m",
       "values": [
         "true"
       ],
-      "section": "Talents and gear",
-      "description": "Assume bonus armor and a target within 10 meters make Intimidate eligible. Set the current stack count separately."
+      "section": "Enemy target",
+      "description": "Assume the enemy is within 10 m for Intimidate. Fights with talent triggers and a distance read it from the enemy's distance at each hit, 10 m included; without one it's your setting. Set the stacks separately (R219). Fights without talent triggers, and static and preview results, keep your setting."
     },
     {
       "id": "killer_active",
@@ -10407,7 +10464,7 @@
         "true"
       ],
       "section": "Enemy target",
-      "description": "Assume this target has the damage amplification from a qualifying Shotgun or Marksman Rifle hit."
+      "description": "Assume this target holds Opportunistic's debuff: x1.1 (Perfect Opportunistic x1.15) on all damage it takes from you, weapon and skill, statuses and blasts. Driven fights with talent triggers set it on each enemy hit by your shotgun or marksman rifle bullets (each pellet), for 5 s renewed by each new hit, each enemy its own, until its death; the shot that applies it isn't raised, and the debuff outlives a swap. Your setting doesn't stand there. Fights without talent triggers, and static and preview results, keep your setting."
     },
     {
       "id": "ortiz_highlighted_hit",
@@ -10417,15 +10474,6 @@
       ],
       "section": "Enemy target",
       "description": "Assume the shot hits the body section highlighted by Ortiz Assault Interface while scoped."
-    },
-    {
-      "id": "ostracize_target_unmarked",
-      "name": "Ostracize unmarked target",
-      "values": [
-        "true"
-      ],
-      "section": "Enemy target",
-      "description": "Assume this target is unmarked and eligible for Ostracize's damage bonus. This does not assign the mark to another enemy."
     },
     {
       "id": "outsider_active",
@@ -10508,7 +10556,7 @@
         "true"
       ],
       "section": "Talents and gear",
-      "description": "Assume the stacks have been used to activate the close-range damage bonus. Set the applicable stack count separately."
+      "description": "Assume Precision Strike's bonus is running: its stacks spent by a hit within 20 m, for 5 s. Driven fights with talent triggers and a distance set it: on for 5 s from this weapon's first hit within 20 m (20 m included) while it holds stacks, which kills beyond 20 m with it give (R219). The bonus reaches enemies within 20 m only (Precision Strike target within 20 m). Without a distance it's your setting. Fights without talent triggers, and static and preview results, keep your setting."
     },
     {
       "id": "preservation_kill_type",
@@ -10879,7 +10927,7 @@
         "true"
       ],
       "section": "Enemy target",
-      "description": "Assume this enemy qualifies as the lowest-ranking enemy currently in combat under the talent's hierarchy."
+      "description": "Assume the enemy you're shooting ranks lowest among the enemies in combat, for Weakest Link. Static and preview results, and fights without talent triggers, take it as set: x1.3 on your weapon damage. Driven fights with talent triggers follow the enemies instead, and your setting doesn't stand there: each enemy has a tier by its profile (profiles 3, 4 and 9 draw one as they arrive), and every living enemy of the lowest tier takes x1.3 from all your damage, skills, status ticks and blasts included (inferred), moving at each arrival and death. One enemy at a time, or the dummy, always has it."
     },
     {
       "id": "wicked_active",
@@ -10996,7 +11044,7 @@
         "true"
       ],
       "section": "Enemy target",
-      "description": "Assume the target carries the Veer Override mark: at maximum Apex Engine bonus stacks, your skill damage marks it for 10s."
+      "description": "Assume this target carries Veer Override's mark: x1.2 on all damage it takes from you, weapon and skill, at four Apex Protocol pieces. A skill's hit marks an enemy for 10 s while Apex Engine's bonus stacks are full; the mark holds its 10 s if they clear, and a later skill hit doesn't renew it. Driven fights with skills and talent triggers mark the enemy being shot when a skill hits it with the stacks full, until its 10 s end or its death; your setting doesn't stand there. Fights without skills or talent triggers, and static and preview results, keep your setting."
     },
     {
       "id": "hardened_armor_kits_active",
@@ -11319,6 +11367,69 @@
       ],
       "section": "Talents and gear",
       "description": "Assume Combat Medic's Overcharge after a revive at Skill Tier 6 is active. Driven fights with the Reviver Hive under enemy fire set it: on for 15 s from the hive's revive of you, when your effective skill tier (Overcharge included) was 6 or more before it, and off otherwise (R218). A driven fight without a reviving skill or enemy fire holds it off. Fights without talent triggers, and static and preview results, keep your setting."
+    },
+    {
+      "id": "precision_strike_target_within_20m",
+      "name": "Precision Strike target within 20 m",
+      "values": [
+        "true"
+      ],
+      "section": "Enemy target",
+      "description": "Assume the enemy is within 20 m (20 m included) for Precision Strike's bonus, which reaches only enemies that close. Fights with talent triggers and a distance read it from the enemy's distance at each hit; without a distance it's your setting (R219). Fights without talent triggers, and static and preview results, keep your setting."
+    },
+    {
+      "id": "perfect_precision_strike_active",
+      "name": "Perfect Precision Strike close-range bonus",
+      "values": [
+        "true"
+      ],
+      "section": "Talents and gear",
+      "description": "Assume Perfect Precision Strike's bonus is running: its stacks spent by a hit within 20 m, for 5 s. Driven fights with talent triggers and a distance set it: on for 5 s from this weapon's first hit within 20 m (20 m included) while it holds stacks, which kills beyond 20 m with it give (R219). The bonus reaches enemies within 20 m only (Precision Strike target within 20 m). Without a distance it's your setting. Fights without talent triggers, and static and preview results, keep your setting."
+    },
+    {
+      "id": "ostracize_enemies_present",
+      "name": "Ostracize: two or more enemies",
+      "values": [
+        "true"
+      ],
+      "section": "Talents and gear",
+      "description": "Two or more living enemies, which Ostracize's mark needs: with fewer, no mark can be placed and any mark ends. Driven fights with talent triggers count every living enemy of the fight's group as it changes, at deaths and arrivals; one enemy at a time counts that one, so it's never on there. Nothing else reads it: static and preview results read the two Ostracize mark settings."
+    },
+    {
+      "id": "ostracize_marked",
+      "name": "Ostracize mark on this target",
+      "values": [
+        "true"
+      ],
+      "section": "Enemy target",
+      "description": "This target is the one your Ostracize mark is on: x1/1.3 on your damage to it, cancelling the 30% (with Ostracize: a mark exists set too), and x7 on its damage to you (Your Damage Taken vs Target). Driven fights with talent triggers mark: your first weapon hit while no enemy holds the mark and two or more enemies are alive marks that enemy for 15 s, not renewed or moved; it ends at its death, at 15 s, or as soon as fewer than two enemies are alive. Your setting doesn't stand there. Fights without talent triggers, and static and preview results, keep your setting."
+    },
+    {
+      "id": "ostracize_mark_active",
+      "name": "Ostracize: a mark exists",
+      "values": [
+        "true"
+      ],
+      "section": "Talents and gear",
+      "description": "Some enemy holds your Ostracize mark: x1.3 on all your damage, weapon and skill, to every enemy (the marked one's cancelled: Ostracize mark on this target). Driven fights with talent triggers set it while any enemy holds the mark, so never with one enemy at a time; your setting doesn't stand there. Fights without talent triggers, and static and preview results, keep your setting."
+    },
+    {
+      "id": "agonizing_bite_crits",
+      "name": "Agonizing Bite's 5 s of crits",
+      "values": [
+        "true"
+      ],
+      "section": "Talents and gear",
+      "description": "Agonizing Bite's run: after a bullet hit consumes the mark, every bullet hit for 5 s is a forced critical hit, past the 60% cap, with either weapon (R224 section 4). Driven fights with talent triggers and a distance set it while the run lasts and force the crits themselves. Elsewhere it changes nothing: static results have no forced crit."
+    },
+    {
+      "id": "boomerang_bonus_shot",
+      "name": "Boomerang bonus shot",
+      "values": [
+        "true"
+      ],
+      "section": "Talents and gear",
+      "description": "Boomerang's bonus waiting for the next shot: x1.4 on its damage (Perfect Boomerang x1.5). Driven fights with talent triggers drive it: a critical hit that returns its round turns it on, the next shot fired spends it, hit or miss, and a reload's start or a swap away clears it. Your setting doesn't stand there. Static and preview results don't read it; they average the bonus and the returned rounds over your shots."
     }
   ],
   "numericInputs": [
@@ -11524,7 +11635,7 @@
     {
       "id": "busy_little_bee_stacks",
       "name": "Busy Little Bee Stacks",
-      "description": "Assumed Busy Little Bee stacks carried into the swap (0\u201310), each amplifying weapon damage by 20% for 10 seconds after swapping away from the weapon (G401). Applies while another weapon is active. Stack generation from shots at different targets and the duration are not simulated.",
+      "description": "Busy Little Bee's bonus (0 to 10 stacks), each 20% amplified weapon damage, on both weapons, for 10 s after swapping away from the Bee. Driven fights with a weapon rotation against targets count it: one stack for each enemy the Bee hits not hit since the stacks last cleared, then held for 10 s from a swap away and 0 otherwise (R219). Fights without a rotation, and against the dummy, keep your setting. Fights without talent triggers, and static and preview results, keep your setting.",
       "min": 0,
       "max": 10,
       "default": 0
@@ -11813,7 +11924,7 @@
     {
       "id": "intimidate_stacks",
       "name": "Intimidate Stacks",
-      "description": "Assumed current Intimidate stacks (0\u201310); ordinary Intimidate caps at 9 and Perfect Intimidate at 10. intimidate_active asserts valid bonus armor and a target within 10m. Bonus-armor generation, stack timing, loss, and target distance are not inferred.",
+      "description": "Intimidate's stacks (0 to 10; ordinary Intimidate caps at 9 and Perfect Intimidate at 10), each 4% amplified weapon damage. Driven fights under enemy fire count them: one every 0.3 s from the fight's start while you have bonus armor, all lost at a tick without it or while you're down (R219). A driven fight without enemy fire keeps your setting. Fights without talent triggers, and static and preview results, keep your setting.",
       "min": 0,
       "max": 10,
       "default": 0
@@ -11821,7 +11932,7 @@
     {
       "id": "precision_strike_stacks",
       "name": "Precision Strike Stacks",
-      "description": "Assumed current Precision Strike stacks (0\u20133); ordinary Precision Strike caps at 3 and Perfect Precision Strike caps at 2. precision_strike_active asserts the qualifying close-target hit and 5-second bonus window. Kill distance, target distance, stack generation, consumption, and timing are not simulated.",
+      "description": "Precision Strike's stacks (0 to 3), each 20% amplified damage while the bonus runs. Driven fights with talent triggers and a distance count them: one for each kill with this weapon of an enemy more than 20 m away, not while the bonus runs, spent at the bonus's end (R219). Without a distance it's your setting. Fights without talent triggers, and static and preview results, keep your setting.",
       "min": 0,
       "max": 3,
       "default": 0
@@ -11829,7 +11940,7 @@
     {
       "id": "prima_donna_stacks",
       "name": "Prima Donna Stacks",
-      "description": "Assumed current You can look...but you can't touch stacks (0\u20135); each adds 22% amplified weapon damage. Out-of-combat eligibility, damage-triggered stack consumption, replenishment timing, and repairs are not simulated.",
+      "description": "You can look...but you can't touch's stacks (0 to 5), each 22% amplified weapon damage. Driven fights under enemy fire count them: 5 at the fight's start, one more every 5 s from it, up to 5; each hit taken with the weapon in hand spends one and is repaired, armor and health, bonus armor and a downing hit excepted (R219). A driven fight without enemy fire keeps your setting. Fights without talent triggers, and static and preview results, keep your setting.",
       "min": 0,
       "max": 5,
       "default": 0
@@ -12397,6 +12508,54 @@
       "description": "Into the Light's stacks (0-100), the armor repair's count. Fights with the open cover cycle and driven talent triggers drive it from 0: it gains in the open, 10 a second (20 with Into the Light) up to 50 (100 with Into the Light), and behind cover spends up to 10 a second (20 with Into the Light), each stack repairing 0.8% of max armor (R199, ADR 0049). Nothing else reads it, so elsewhere it has no effect.",
       "min": 0,
       "max": 100,
+      "default": 0
+    },
+    {
+      "id": "perfect_precision_strike_stacks",
+      "name": "Perfect Precision Strike Stacks",
+      "description": "Perfect Precision Strike's stacks (0 to 2), each 35% amplified damage while the bonus runs. Driven fights with talent triggers and a distance count them: one for each kill with this weapon of an enemy more than 20 m away, not while the bonus runs, spent at the bonus's end (R219). Without a distance it's your setting. Fights without talent triggers, and static and preview results, keep your setting.",
+      "min": 0,
+      "max": 2,
+      "default": 0
+    },
+    {
+      "id": "chameleon_headshot_count",
+      "name": "Chameleon headshot count",
+      "description": "Adaptive Instincts' headshot count toward its 30 (0 to 30). Driven fights with talent triggers count each bullet's headshot from 0 at the start; at 30 the headshot bonus starts and the count holds, gaining none, until the bonus ends and it empties. Nothing else reads it.",
+      "min": 0,
+      "max": 30,
+      "default": 0
+    },
+    {
+      "id": "chameleon_bodyshot_count",
+      "name": "Chameleon body-shot count",
+      "description": "Adaptive Instincts' body-shot count toward its 65 (0 to 65). Driven fights with talent triggers count each bullet's body hit from 0 at the start; at 65 the body-shot bonus starts and the count holds, gaining none, until the bonus ends and it empties. Nothing else reads it.",
+      "min": 0,
+      "max": 65,
+      "default": 0
+    },
+    {
+      "id": "binary_trigger_pairs",
+      "name": "Binary Trigger stacks",
+      "description": "Binary Trigger's stacks (0 to 7): pulls and releases both landing on the same enemy. Driven fights with talent triggers count them from 0 at the start, the fight's odd shots being pulls and even ones releases; the shot after the one that arms at 7 takes the x6 and the explosion and empties them, and no pair counts for 0.5 s after. Nothing else reads it.",
+      "min": 0,
+      "max": 7,
+      "default": 0
+    },
+    {
+      "id": "first_blood_armed_shots",
+      "name": "First Blood armed shots",
+      "description": "First Blood's armed shots (0 to 1). Driven fights with talent triggers and the scoped setting set start with 1, refill to 1 as a reload begun from an empty magazine completes, spend one at each shot fired (hit or miss, a landed one a headshot for every rule) and lose them all at a swap away. Nothing else reads it.",
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    {
+      "id": "perfect_first_blood_armed_shots",
+      "name": "Perfect First Blood armed shots",
+      "description": "Perfect First Blood's armed shots (0 to 2). Driven fights with talent triggers and the scoped setting set start with 2, refill to 2 as a reload begun from an empty magazine completes, spend one at each shot fired (hit or miss, a landed one a headshot for every rule) and lose them all at a swap away. Nothing else reads it.",
+      "min": 0,
+      "max": 2,
       "default": 0
     }
   ],
@@ -51289,8 +51448,14 @@
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
+        "status": "partial",
+        "omits": [
+          "the 0.3 s clock's phase against bonus armor's arrival: fights tick from the fight's start (inference; R219 item 6)",
+          "how the stacks combine: fights add them, +36% (+40%) at the cap, where separate 1.04 modifiers might multiply to +42.3% (+48%) (the owner's call, ADR 0059; R219 item 7)",
+          "the 10 m reach read at each hit (inference)",
+          "the PvP values (PvP: 2% a stack, up to 9)"
+        ],
+        "evidence": "R219_SOURCE_REVIEW.md sections 0 and 3: an instance of 1.04 every 0.3 s while bonus armor is above 0, up to 9, all lost at 0, on bullets to enemies within 10 m; simulation.bonusArmorStacks and a distance rule within 10 (ADR 0059)"
       }
     },
     {
@@ -51308,8 +51473,14 @@
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
+        "status": "partial",
+        "omits": [
+          "the 0.3 s clock's phase against bonus armor's arrival: fights tick from the fight's start (inference; R219 item 6)",
+          "how the stacks combine: fights add them, +36% (+40%) at the cap, where separate 1.04 modifiers might multiply to +42.3% (+48%) (the owner's call, ADR 0059; R219 item 7)",
+          "the 10 m reach read at each hit (inference)",
+          "the PvP values (PvP: 2% a stack, up to 12)"
+        ],
+        "evidence": "R219_SOURCE_REVIEW.md sections 0 and 3: an instance of 1.04 every 0.3 s while bonus armor is above 0, up to 10, all lost at 0, on bullets to enemies within 10 m; simulation.bonusArmorStacks and a distance rule within 10 (ADR 0059)"
       }
     },
     {
@@ -52681,11 +52852,25 @@
           "requires": {
             "opportunistic_target_active": "true"
           }
+        },
+        {
+          "stat": "opportunistic_damage_taken_factor",
+          "op": "mult",
+          "value": 0.1,
+          "requires": {
+            "opportunistic_target_active": "true"
+          }
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
+        "status": "partial",
+        "omits": [
+          "allies' damage, which the debuff raises too (inference: no source-agent limit; R224 item 1)",
+          "whether the shot that applies it is raised: fights apply it after the shot's pellets land (inference; R224 item 3)",
+          "a shotgun in the sidearm slot: fights read the weapon's tags, the source its weapon group (inference; R224 item 3)",
+          "the PvP value (12%, 5 s)"
+        ],
+        "evidence": "R224_SOURCE_REVIEW.md sections 1, 2 and 7: talent_gloves_destroy_weakpoint_increases_damage_done_from_all_sources, a DamageDoneCondition on the player's projectiles from the Shotgun and SniperRifle groups adding a 5 s refreshed damage-taken modifier (1 + P0, any source) to each enemy hit; a buff trigger per enemy and simulation.takenFactors (ADR 0061)"
       }
     },
     {
@@ -52708,11 +52893,25 @@
           "requires": {
             "opportunistic_target_active": "true"
           }
+        },
+        {
+          "stat": "opportunistic_damage_taken_factor",
+          "op": "mult",
+          "value": 0.15,
+          "requires": {
+            "opportunistic_target_active": "true"
+          }
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY3_REVIEW.md, Explicit source mapping (talent-parameter comparison against the mapped declarations); every source parameter appears in the pack"
+        "status": "partial",
+        "omits": [
+          "allies' damage, which the debuff raises too (inference: no source-agent limit; R224 item 1)",
+          "whether the shot that applies it is raised: fights apply it after the shot's pellets land (inference; R224 item 3)",
+          "a shotgun in the sidearm slot: fights read the weapon's tags, the source its weapon group (inference; R224 item 3)",
+          "the PvP value (18%, 5 s)"
+        ],
+        "evidence": "R224_SOURCE_REVIEW.md sections 1, 2 and 7: talent_gloves_destroy_weakpoint_increases_damage_done_from_all_sources_perfect, a DamageDoneCondition on the player's projectiles from the Shotgun and SniperRifle groups adding a 5 s refreshed damage-taken modifier (1 + P0, any source) to each enemy hit; a buff trigger per enemy and simulation.takenFactors (ADR 0061)"
       }
     },
     {
@@ -54533,7 +54732,7 @@
     {
       "id": "gear_talent_counter",
       "name": "Counter",
-      "description": "Swapping weapons will give the following groups of bonuses one by one, in order: 1. +20% Rate of Fire, +20% Weapon Damage. 2. +50% Magazine Size, +50% Reload Speed. The bonuses remain active for 12s or until the next weapon swap. Swapping to your sidearm will not trigger the next group of bonuses.",
+      "description": "Swapping weapons will give the following groups of bonuses one by one, in order: 1. +20% Rate of Fire, +20% Weapon Damage. 2. +50% Magazine Size, +50% Reload Speed. The bonuses remain active for 12s or until the next weapon swap. Swapping to your sidearm will not trigger the next group of bonuses. Entering the second group also refills the weapon drawn to its raised magazine size (inferred from the source, R222).",
       "modifiers": [
         {
           "stat": "weapon_damage",
@@ -54569,8 +54768,17 @@
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
+        "status": "partial",
+        "omits": [
+          "the order through a fight's start: fights give no group before the first counted swap, where the game carries the order over from earlier swaps (inference; the owner's call, ADR 0060; R222 item 1)",
+          "the sidearm keeping the running group, which reaches the sidearm too (inference; R222 items 3 and 4)",
+          "handling's refill: fights fill the drawn weapon at once to its raised magazine; whether the rounds come from the reserve, and whether the game raises a reload event, aren't in the data (inference; R222 item 5)",
+          "the rounds above the base when handling ends: fights keep them until fired (the owner's call, ADR 0060; R222 item 6)",
+          "the swap's start against the draw's end: fights step at the swap's start (R222 item 7)",
+          "the magazine bonus summing with other magazine-size bonuses (inference)",
+          "the PvP values (10% rate of fire, 16% weapon damage, 30% magazine size, 30% reload speed, 5 s)"
+        ],
+        "evidence": "R222_SOURCE_REVIEW.md sections 1 to 7: talent_exotic_holster_equalizer_counterpoise, preset by the holster's generation config, one script on WeaponChanged counted for the primary and secondary slots; +0.2 WeaponRPMModBonus and WeaponDamageModBonus, then +0.5 WeaponClipSizeModBonus and WeaponReloadTimeMSModBonus with an instant reload, 12 s each, alternating; simulation.swapCycles (ADR 0060)"
       }
     },
     {
@@ -55059,13 +55267,64 @@
           "op": "mult",
           "value": 0.3,
           "requires": {
-            "ostracize_target_unmarked": "true"
+            "ostracize_mark_active": "true"
+          }
+        },
+        {
+          "stat": "skill_damage_multiplier",
+          "op": "mult",
+          "value": 0.3,
+          "requires": {
+            "ostracize_mark_active": "true"
+          }
+        },
+        {
+          "stat": "weapon_damage_multiplier",
+          "op": "mult",
+          "value": "-0.3 / 1.3",
+          "requires": {
+            "ostracize_marked": "true",
+            "ostracize_mark_active": "true"
+          }
+        },
+        {
+          "stat": "skill_damage_multiplier",
+          "op": "mult",
+          "value": "-0.3 / 1.3",
+          "requires": {
+            "ostracize_marked": "true",
+            "ostracize_mark_active": "true"
+          }
+        },
+        {
+          "stat": "ostracize_marked_damage_factor",
+          "op": "mult",
+          "value": "-0.3 / 1.3",
+          "requires": {
+            "ostracize_marked": "true"
+          }
+        },
+        {
+          "stat": "ostracize_marked_enemy_damage_factor",
+          "op": "mult",
+          "value": 6,
+          "requires": {
+            "ostracize_marked": "true"
           }
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
+        "status": "partial",
+        "omits": [
+          "the count's 100 m and in-combat test: fights count every living enemy of the group, which they place well inside it (ADR 0061)",
+          "the 1 s check: fights count at each death and arrival, so the mark ends at once, not at the next second (ADR 0061)",
+          "whether the marked enemy's x1/1.3 multiplies with the x1.3 (x1.0) or sums with it (x1.069): fights multiply (ADR 0061; R224 item 5)",
+          "whether the x7 sits inside the damage taken cap: fights put it outside, as True Patriot's Blue (the owner's call, ADR 0061; R224 item 7)",
+          "what places the mark: fights mark on a weapon hit, as the source's held-weapon test reads (inference: skills, turrets and grenades don't; R224 item 8)",
+          "allies: the 30% and the x1/1.3 are on your own damage, and the x7 on the marked enemy's damage to you",
+          "the PvP values (22%, 220%, 4 s)"
+        ],
+        "evidence": "R224_SOURCE_REVIEW.md sections 1, 3 and 7: talent_exotic_ostracize, skillscript_exotic_ostracize: a 1 s count of living hostiles (more than 1 to mark), the first held-weapon hit while unmarked marking for 15 s, x1.3 on all the player's damage while a mark exists, x1/1.3 toward and x7 from the marked enemy; a count rule, a limited buff with anyKey and endsWithGate, simulation.takenFactors and enemy_damage_taken_factor (ADR 0061)"
       }
     },
     {
@@ -55523,13 +55782,31 @@
           "op": "mult",
           "value": 0.3,
           "requires": {
+            "weakest_link_target_active": "true",
+            "fight_context": "static"
+          }
+        },
+        {
+          "stat": "weakest_link_damage_taken_factor",
+          "op": "mult",
+          "value": 0.3,
+          "requires": {
             "weakest_link_target_active": "true"
           }
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
+        "status": "partial",
+        "omits": [
+          "the source's 1 s timer: fights move the bonus at once at each arrival and death, up to 1 s early (the owner's call, ADR 0063; R230 section 5, item 13)",
+          "the 100 m range and the \"in combat\" test: every living enemy of the fight counts (the owner's call, ADR 0063; R230 section 3, item 6)",
+          "enemies the source never ranks (assault and suicide drones, looters, dogs) and small Warhounds, below Tier 3: no profile is one (R230 section 2, items 4 and 8)",
+          "mixed profiles 3, 4 and 9 draw a tier from their shares of declarations, which aren't spawn rates (the owner's call, ADR 0063); profile 10 is taken as Tier 1, though 1 of its 33 declarations is Tier 3",
+          "its reach: driven fights raise all the player's damage to the enemy, skills, status ticks and blasts included, wider than the text (inference; the owner's call, ADR 0063; R230 section 6, item 9); static and preview results raise weapon damage only",
+          "allies' damage to the enemy, if the source's limit to the player isn't one (inference; R230 item 9)",
+          "the PvP value (18%)"
+        ],
+        "evidence": "R230_SOURCE_REVIEW.md sections 1, 2, 4 and 6: talent_exotic_mask_weakest_link's script ranks each enemy by its archetype and puts a x1.3 damage-taken modifier on every enemy of the lowest tier; driven fights with simulation.targetTiers, tierKeys and takenFactors (ADR 0063)"
       }
     },
     {
@@ -56769,17 +57046,39 @@
         {
           "stat": "practical_rounds_returned_per_shot",
           "op": "flat",
-          "value": "0.5 * practical_hit_fraction * max(0, min(1, effective_critical_hit_chance))"
+          "value": "0.5 * practical_hit_fraction * max(0, min(1, effective_critical_hit_chance))",
+          "requires": {
+            "fight_context": "static"
+          }
         },
         {
           "stat": "practical_shot_damage_bonus",
           "op": "flat",
-          "value": "0.4 * 0.5 * practical_hit_fraction * max(0, min(1, effective_critical_hit_chance))"
+          "value": "0.4 * 0.5 * practical_hit_fraction * max(0, min(1, effective_critical_hit_chance))",
+          "requires": {
+            "fight_context": "static"
+          }
+        },
+        {
+          "stat": "projectile_weapon_damage_multiplier",
+          "op": "mult",
+          "value": 0.4,
+          "requires": {
+            "boomerang_bonus_shot": "true",
+            "fight_context": "fight"
+          }
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta)"
+        "status": "partial",
+        "omits": [
+          "how the return works: it's game code, so each critical hit rolling (kills, armor and weak points included), the round going back at once and a return on the last round stopping the reload are the owner's calls (ADR 0065; R233 items 1 to 3 and 10)",
+          "the bonus's bracket: a multiplier of its own on the shot, the owner's call (ADR 0065; R233 item 4)",
+          "when the bonus ends: spent by the next shot, hit or miss, renewed and never stacked, cleared at a reload's start or a swap, with no timer, the owner's calls (ADR 0065; R233 items 5 to 8)",
+          "turrets' and skills' crits, which return nothing here (R233 item 9)",
+          "the PvP values (40% and 45%)"
+        ],
+        "evidence": "R233_SOURCE_REVIEW.md sections 1 to 6: the PvE values 50% and 40%, hard-coded, with no rule, script or formula reading them; driven fights with a buff rule on crit (chance, magazine_round; ADR 0065); static and preview results keep the averages"
       }
     },
     {
@@ -56790,17 +57089,39 @@
         {
           "stat": "practical_rounds_returned_per_shot",
           "op": "flat",
-          "value": "0.75 * practical_hit_fraction * max(0, min(1, effective_critical_hit_chance))"
+          "value": "0.75 * practical_hit_fraction * max(0, min(1, effective_critical_hit_chance))",
+          "requires": {
+            "fight_context": "static"
+          }
         },
         {
           "stat": "practical_shot_damage_bonus",
           "op": "flat",
-          "value": "0.5 * 0.75 * practical_hit_fraction * max(0, min(1, effective_critical_hit_chance))"
+          "value": "0.5 * 0.75 * practical_hit_fraction * max(0, min(1, effective_critical_hit_chance))",
+          "requires": {
+            "fight_context": "static"
+          }
+        },
+        {
+          "stat": "projectile_weapon_damage_multiplier",
+          "op": "mult",
+          "value": 0.5,
+          "requires": {
+            "boomerang_bonus_shot": "true",
+            "fight_context": "fight"
+          }
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta)"
+        "status": "partial",
+        "omits": [
+          "how the return works: it's game code, so each critical hit rolling (kills, armor and weak points included), the round going back at once and a return on the last round stopping the reload are the owner's calls (ADR 0065; R233 items 1 to 3 and 10)",
+          "the bonus's bracket: a multiplier of its own on the shot, the owner's call (ADR 0065; R233 item 4)",
+          "when the bonus ends: spent by the next shot, hit or miss, renewed and never stacked, cleared at a reload's start or a swap, with no timer, the owner's calls (ADR 0065; R233 items 5 to 8)",
+          "turrets' and skills' crits, which return nothing here (R233 item 9)",
+          "the PvP values (50% and 50%)"
+        ],
+        "evidence": "R233_SOURCE_REVIEW.md sections 1 to 6: the PvE values 75% and 50%, hard-coded, with no rule, script or formula reading them; driven fights with a buff rule on crit (chance, magazine_round; ADR 0065); static and preview results keep the averages"
       }
     },
     {
@@ -56935,13 +57256,30 @@
           "op": "mult",
           "value": "0.20 * min(context_value('precision_strike_stacks'), 3)",
           "requires": {
-            "precision_strike_active": "true"
+            "precision_strike_active": "true",
+            "precision_strike_target_within_20m": "true"
+          }
+        },
+        {
+          "stat": "skill_damage_multiplier",
+          "op": "mult",
+          "value": "0.20 * min(context_value('precision_strike_stacks'), 3)",
+          "requires": {
+            "precision_strike_active": "true",
+            "precision_strike_target_within_20m": "true"
           }
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
+        "status": "partial",
+        "omits": [
+          "whether stacks survive holstering (R219 section 2); fights keep them",
+          "the bonus's reach to skills: fights give it to skill damage through Skill Damage Multiplier while the weapon is in hand, and not to statuses or the other weapon after a swap (a holstered effect can't read a key copied per weapon)",
+          "the kill's and hit's distance: fights read each enemy's own, where the source measures killer to victim (inference)",
+          "the outside trigger that sets the stacks to the max (R219 section 2, inference: a mode's pre-buff)",
+          "the PvP values (PvP: up to 3 stacks, 25 m, 18% a stack, 8 s)"
+        ],
+        "evidence": "R219_SOURCE_REVIEW.md sections 0 and 2: kills with this weapon beyond 20 m build stacks up to 3; the first hit within 20 m spends them for 0.20 each, for 5 s, on all damage to targets within 20 m; a stacks rule beyond 20, a spendsStacks buff within 20 and a distance rule within 20 (ADR 0059)"
       }
     },
     {
@@ -56952,15 +57290,32 @@
         {
           "stat": "weapon_damage_multiplier",
           "op": "mult",
-          "value": "0.35 * min(context_value('precision_strike_stacks'), 2)",
+          "value": "0.35 * min(context_value('perfect_precision_strike_stacks'), 2)",
           "requires": {
-            "precision_strike_active": "true"
+            "perfect_precision_strike_active": "true",
+            "precision_strike_target_within_20m": "true"
+          }
+        },
+        {
+          "stat": "skill_damage_multiplier",
+          "op": "mult",
+          "value": "0.35 * min(context_value('perfect_precision_strike_stacks'), 2)",
+          "requires": {
+            "perfect_precision_strike_active": "true",
+            "precision_strike_target_within_20m": "true"
           }
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
+        "status": "partial",
+        "omits": [
+          "whether stacks survive holstering (R219 section 2); fights keep them",
+          "the bonus's reach to skills: fights give it to skill damage through Skill Damage Multiplier while the weapon is in hand, and not to statuses or the other weapon after a swap (a holstered effect can't read a key copied per weapon)",
+          "the kill's and hit's distance: fights read each enemy's own, where the source measures killer to victim (inference)",
+          "the outside trigger that sets the stacks to the max (R219 section 2, inference: a mode's pre-buff)",
+          "the PvP values (PvP: up to 3 stacks, 25 m, 24% a stack, 5 s)"
+        ],
+        "evidence": "R219_SOURCE_REVIEW.md sections 0 and 2: kills with this weapon beyond 20 m build stacks up to 2; the first hit within 20 m spends them for 0.35 each, for 5 s, on all damage to targets within 20 m; a stacks rule beyond 20, a spendsStacks buff within 20 and a distance rule within 20 (ADR 0059)"
       }
     },
     {
@@ -57273,32 +57628,50 @@
           "op": "flat",
           "value": "practical_hit_fraction * (1 - practical_headshot_fraction) * max(0, (max(0, equipped_weapon_headshot_damage) * (1 - max(0, min(1, effective_critical_hit_chance))) + max(0, equipped_weapon_critical_headshot_damage) * max(0, min(1, effective_critical_hit_chance))) - max(0, equipped_weapon_average_bodyshot_damage))",
           "requires": {
-            "first_blood_scoped": "true"
+            "first_blood_scoped": "true",
+            "fight_context": "static"
           }
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
+        "status": "partial",
+        "omits": [
+          "the out-of-combat arming after the fight's start: fights arm at the start only (the owner's call, ADR 0064; R232 item 3 in game)",
+          "aiming: fights don't model it, so the setting stands for every counted shot aimed; a hip-fired shot spends it unforced (R232 section 5)",
+          "a reload ending short of full and the round-by-round loaders (the Model 700): fights reload whole, so a reload from empty always arms (inference; R232 section 4, items 7 and 12)",
+          "a swap losing the armed shot (inference; the owner's call, ADR 0064; R232 item 10)",
+          "whether other talents see a headshot: fights count it as one for every rule (the owner's call, ADR 0064; R232 item 8)",
+          "which scopes count: the setting stands for one of the four named scopes; the pack has no MK5 (R232 section 7)"
+        ],
+        "evidence": "R232_SOURCE_REVIEW.md sections 1 to 7: 1 forced headshot(s) armed out of combat or as a reload from empty completes, spent by each bullet fired; driven fights with stacks rules (startFull, reload_empty_end, consumeOne; ADR 0064); the static estimate stays for static and preview results"
       }
     },
     {
       "id": "weapon_talent_perfect_first_blood",
       "name": "Perfect First Blood",
-      "description": "If scoped, your first 2 shot fired from out of combat or after fully reloading from empty deals headshot damage to any part of the body hit. Requires a Scope with 8x magnification or higher.",
+      "description": "If scoped, your first 2 shots fired from out of combat or after fully reloading from empty deals headshot damage to any part of the body hit. Requires a Scope with 8x magnification or higher.",
       "modifiers": [
         {
           "stat": "practical_magazine_bonus_damage",
           "op": "flat",
           "value": "2 * practical_hit_fraction * (1 - practical_headshot_fraction) * max(0, (max(0, equipped_weapon_headshot_damage) * (1 - max(0, min(1, effective_critical_hit_chance))) + max(0, equipped_weapon_critical_headshot_damage) * max(0, min(1, effective_critical_hit_chance))) - max(0, equipped_weapon_average_bodyshot_damage))",
           "requires": {
-            "first_blood_scoped": "true"
+            "first_blood_scoped": "true",
+            "fight_context": "static"
           }
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
+        "status": "partial",
+        "omits": [
+          "the out-of-combat arming after the fight's start: fights arm at the start only (the owner's call, ADR 0064; R232 item 3 in game)",
+          "aiming: fights don't model it, so the setting stands for every counted shot aimed; a hip-fired shot spends it unforced (R232 section 5)",
+          "a reload ending short of full and the round-by-round loaders (the Model 700): fights reload whole, so a reload from empty always arms (inference; R232 section 4, items 7 and 12)",
+          "a swap losing the armed shot (inference; the owner's call, ADR 0064; R232 item 10)",
+          "whether other talents see a headshot: fights count it as one for every rule (the owner's call, ADR 0064; R232 item 8)",
+          "which scopes count: the setting stands for one of the four named scopes; the pack has no MK5 (R232 section 7)"
+        ],
+        "evidence": "R232_SOURCE_REVIEW.md sections 1 to 7: 2 forced headshot(s) armed out of combat or as a reload from empty completes, spent by each bullet fired; driven fights with stacks rules (startFull, reload_empty_end, consumeOne; ADR 0064); the static estimate stays for static and preview results"
       }
     },
     {
@@ -58032,8 +58405,15 @@
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
+        "status": "partial",
+        "omits": [
+          "leg hits: fights have none, so the leg-shot bonus stays your setting (the owner's call, ADR 0062)",
+          "weak points and shields, which count for none: fights' hits are heads or bodies (R228 section 2)",
+          "a buff carried into a fight: out of combat the source holds a running buff at its full 45 s (inference); fights start with the counts at 0 and no buff (the owner's call, ADR 0062; R228 item 3)",
+          "the count and buffs with the Chameleon holstered (inference; R228 items 1 and 6)",
+          "the PvP values (15% and 40%, 32%, 100%, 20 s)"
+        ],
+        "evidence": "R228_SOURCE_REVIEW.md sections 1, 2 and 4: talent_exotic_assault_rifle_vector_mk2 and its rules: three body-part counts of the player's bullets (30 head, 65 body, 20 legs), each spent into its 45 s buff, not counting while it runs; stacks rules and spendsFull buffs (ADR 0062)"
       }
     },
     {
@@ -58048,15 +58428,27 @@
           "requires": {
             "agonizing_bite_marked_shot": "true"
           }
+        },
+        {
+          "stat": "agonizing_bite_mark_factor",
+          "op": "mult",
+          "value": 0.2,
+          "requires": {
+            "agonizing_bite_marked_shot": "true"
+          }
         }
       ],
       "coverage": {
         "status": "partial",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle)",
         "omits": [
-          "mark acquisition range: source 40 m in PvE, pack text 20 m",
-          "guaranteed crits for 5 s after hitting a mark"
-        ]
+          "the drop of a mark 50 m away, checked from 5 s after marking: fights' enemies don't move (R224 section 4)",
+          "the 30 m and 40 m heights of the source's search cylinders (inference: pin 2)",
+          "the ranges outside PvE: the PvP world's 20 m in combat and 15 m out, its 25 m drop, and the 4 s run; the text's 20 m is the random pick's, the 40 m the closest enemy's (R224 section 1)",
+          "the mark and the run across swaps: fights let either weapon consume the mark and give the run to both, where the game may stop the script with the Diamondback holstered (inference; R224 items 10 and 12)",
+          "the forced crit in static results: the pack has no forced-crit stat, so the setting gives x1.2 alone",
+          "a reload of either weapon taking the mark off (inference; R224 item 11)"
+        ],
+        "evidence": "R224_SOURCE_REVIEW.md sections 1, 4 and 7: talent_exotic_rifle_mk3_a and its skill scripts: a 0.5 s search with a random pick within 20 m or the closest within 40 m, the last-marked skipped (3 s alone), the mark a x1.2 projectile damage-taken modifier with a forced crit, consumed by the first bullet hit, then 5 s of forced crits past the cap; removal at a reload, the mark's death or the player's, a new search 0.2 s later; simulation.roamingMarks (ADR 0061)"
       }
     },
     {
@@ -58108,8 +58500,16 @@
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
+        "status": "partial",
+        "omits": [
+          "the pull-to-release gap and whether 400 RPM counts bullets: fights fire every bullet at the weapon's RPM, odd ones pulls (inference; R228 item 7)",
+          "which bullet arms: fights arm on the hit after the one that fills the stacks (inference: the rules may count before the script hears that bullet; R228 item 8)",
+          "the 0.5 s in which pairs are lost and the 2 s in which nothing arms, read from the rule and script timers (inference; R228 items 10 and 12)",
+          "the explosion hitting the enemy hit (inference; the owner's call, ADR 0062), its crits, and what its kills report (R228 item 11)",
+          "the empowered shot and the stacks across a swap (R228 item 13)",
+          "the PvP values (8 stacks, 3 m, 250%, x3.5)"
+        ],
+        "evidence": "R228_SOURCE_REVIEW.md sections 1, 3 and 4: talent_exotic_rifle_mk1, its rules and revamped_talent_exotic_rifle_mk1_skillscript: pairs to 7, an arming hit, an empowered hit at x6 (1 + 5.0) with a 7 m BLAST of 5 x PhysicalDamageMaxFinal, the stacks spent; pair_hit, a clearing buff and an onTarget blast (ADR 0062)"
       }
     },
     {
@@ -58166,8 +58566,13 @@
     {
       "id": "weapon_talent_busy_little_bee",
       "name": "Busy Little Bee",
-      "description": "Each shot to a different target will give 1 stack, up to 10, each stack will give 20% amplified weapon damage increase. Stacks will activate once the agent switches weapon and will last for 10 seconds.",
+      "description": "Each hit on an enemy not yet hit since the stacks last cleared gives 1 stack, up to 10, each stack giving 20% amplified weapon damage. Stacks will activate once the agent switches weapon and will last for 10 seconds.",
       "modifiers": [
+        {
+          "stat": "weapon_damage_multiplier",
+          "op": "mult",
+          "value": "0.2 * min(context_value('busy_little_bee_stacks'), 10)"
+        },
         {
           "stat": "weapon_damage_multiplier",
           "op": "mult",
@@ -58176,8 +58581,15 @@
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle)"
+        "status": "partial",
+        "omits": [
+          "the re-pointing at a swap with no stacks and at the bonus's end with the other weapon in hand: fights count only the Bee (R219 item 3)",
+          "drones and turrets as targets (inference)",
+          "pellets: each enemy counts once (inference)",
+          "the bonus on the Bee after swapping back within the 10 s (inference; R219 item 2)",
+          "the PvP values (PvP: 4% a stack, up to 6, 8 s)"
+        ],
+        "evidence": "R219_SOURCE_REVIEW.md sections 0 and 1: each enemy the Bee hits that isn't on the list since the last clear adds a stack, up to 10; a swap away gives 20% a stack for 10 s on the player's bullets, both weapons; simulation.swapStacks (ADR 0059)"
       }
     },
     {
@@ -58420,7 +58832,7 @@
       "description": "Amplifies Weapon Damage by 125% to the highest ranking enemies currently in combat, as per the Tier hierarchy. Tier 1: Hunter, Rogue, Leader, Tank, Shield, Heavy Weapons, RPG, Medic, Controller, Warhound, Marauder. Tier 2: Support, Engineer, Bodyguard, Immobilizer, Bomber, Mini Tank, Drone Operator. Tier 3: Any other enemy or skill proxy.",
       "modifiers": [
         {
-          "stat": "weapon_damage_multiplier",
+          "stat": "projectile_weapon_damage_multiplier",
           "op": "mult",
           "value": 1.25,
           "requires": {
@@ -58429,8 +58841,17 @@
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
+        "status": "partial",
+        "omits": [
+          "the source's 1 s timer: fights move the bonus at once at each arrival and death, up to 1 s early (the owner's call, ADR 0063; R230 section 5, item 13)",
+          "the 100 m range and the \"in combat\" test: every living enemy of the fight counts (the owner's call, ADR 0063; R230 section 3, item 6)",
+          "enemies the source never ranks (assault and suicide drones, looters, dogs) and small Warhounds, below Tier 3: no profile is one (R230 section 2, items 4 and 8)",
+          "mixed profiles 3, 4 and 9 draw a tier from their shares of declarations, which aren't spawn rates (the owner's call, ADR 0063); profile 10 is taken as Tier 1, though 1 of its 33 declarations is Tier 3",
+          "bullets only: not blasts, statuses or skills (inference; R230 section 6, item 10)",
+          "the other weapon's bullets while the Shroud is holstered (R230 item 10)",
+          "the PvP value (62%)"
+        ],
+        "evidence": "R230_SOURCE_REVIEW.md sections 1, 2, 4 and 6: talent_exotic_mmr_high_priority_target's script ranks each enemy by its archetype and puts x2.25 on the player's projectiles toward every enemy of the highest tier; driven fights with simulation.targetTiers and tierKeys (ADR 0063)"
       }
     },
     {
@@ -58827,8 +59248,17 @@
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY3_REVIEW.md, Explicit source mapping (talent-parameter comparison against the mapped declarations); every source parameter appears in the pack; build 6644249 (UPDATE_6644249_SOURCE_REVIEW.md): 5 stacks of 22%, one every 5 s"
+        "status": "partial",
+        "omits": [
+          "status ticks and blasts spending a stack (inference; R219 item 8)",
+          "the repair's pool order: fights give each pool back its own share (inference)",
+          "bonus armor's share, which fights don't give back",
+          "the downing hit, which spends a stack and isn't undone",
+          "the start: 5 at the fight's start, as out of combat before it, and the clock from the fight's start (R219 item 9)",
+          "the game's text for ...but you can't touch, which still shows 3 s where the script recharges every 5 s (R219 section 0, inference); the pack's text has 5 s",
+          "the PvP values (PvP: 6% a stack, a repair costs 5 stacks, one back every 8 s)"
+        ],
+        "evidence": "R219_SOURCE_REVIEW.md sections 0 and 4: 5 stacks out of combat, 22% each on the weapon; each hit taken with it in hand spends one and is repaired; one back every 5 s in combat; simulation.repairStacks (ADR 0059); build 6644249 (UPDATE_6644249_SOURCE_REVIEW.md): 5 stacks of 22%, one every 5 s"
       }
     },
     {
@@ -59017,9 +59447,15 @@
       "coverage": {
         "status": "partial",
         "omits": [
-          "the mark is an assumed input"
+          "the marks a skill's area damage puts on other enemies: fights mark the enemy being shot only (the owner's call, ADR 0061; R224 item 14)",
+          "which skills mark: the source lists 11 skills' scripts and assault and sniper turret and assault drone shots; fights mark on any skill hit on the enemy being shot (R224 section 5)",
+          "skill ticks and burns, which mark only if their events name a listed script (inference: no; R224 item 14)",
+          "Apex Engine's hit decay (2 hits a second, 1 with two Guardian skills, paused 10 s by a Guardian skill): fights keep the stacks it would wear down, so a slow weapon can reach full stacks and mark where the game wouldn't (R224 section 5)",
+          "the chest put on at full stacks, which arms only after the stacks clear and fill again (inference; R224 section 5)",
+          "allies' damage, which the mark doesn't raise (inference: limited to the player's damage; R224 item 15)",
+          "the PvP values (5%, at 2 stacks)"
         ],
-        "evidence": "APEX_RATEL_SOURCE_REVIEW.md"
+        "evidence": "R224_SOURCE_REVIEW.md sections 1, 5 and 7: talent_gearset_apex_protocol_chest, run by group 691 of skillscript_gearset_apex_protocol_4piece from the bonus stacks reaching their maximum until they clear; skillscript_gearset_apex_protocol_chest_marked_enemy, a 10 s multiplicative damage-taken modifier (1 + 0.2, any source type) not refreshed on a clash; a buff trigger per enemy and simulation.takenFactors (ADR 0061)"
       },
       "modifiers": [
         {
@@ -59028,8 +59464,7 @@
           "value": "0.2 * apex_protocol_four_piece",
           "requires": {
             "veer_override_mark_active": "true"
-          },
-          "when": "context_value('apex_engine_bonus_stacks') >= 3"
+          }
         },
         {
           "stat": "skill_damage_multiplier",
@@ -59037,8 +59472,15 @@
           "value": "0.2 * apex_protocol_four_piece",
           "requires": {
             "veer_override_mark_active": "true"
-          },
-          "when": "context_value('apex_engine_bonus_stacks') >= 3"
+          }
+        },
+        {
+          "stat": "veer_override_damage_taken_factor",
+          "op": "mult",
+          "value": "0.2 * apex_protocol_four_piece",
+          "requires": {
+            "veer_override_mark_active": "true"
+          }
         }
       ]
     },

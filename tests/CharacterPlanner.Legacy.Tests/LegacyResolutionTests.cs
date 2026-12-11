@@ -78,7 +78,16 @@ public sealed class LegacyResolutionTests
         "rigger_skill_bonus",
         // Stoic's own damage-taken factor (R204, 2026-12-03), 1 without Aegis's four pieces, which no frozen build has;
         // enemy_damage_taken_factor and effective_hp read it, unchanged at 1.
-        "stoic_damage_taken_factor"];
+        "stoic_damage_taken_factor",
+        // The marks' factors (R225 to R227, 2026-12-08), read only by driven fights: Opportunistic's, Veer Override's, Ostracize's on the
+        // marked enemy and that enemy's own on its fire (enemy_damage_taken_factor reads it, unchanged at 1), and Agonizing Bite's, each
+        // 1 unless its key is on, which no frozen build sets; and Ostracize's one mark at a time.
+        "opportunistic_damage_taken_factor", "veer_override_damage_taken_factor", "ostracize_mark_limit", "ostracize_marked_damage_factor",
+        "ostracize_marked_enemy_damage_factor", "agonizing_bite_mark_factor",
+        // Binary Trigger's explosion (R229, 2026-12-09), read only by driven fights: Regicide's stat with 5 for 4, for any weapon.
+        "binary_trigger_explosion_damage",
+        // Weakest Link's factor (R236, 2026-12-10), read only by driven fights.
+        "weakest_link_damage_taken_factor"];
     // Build 6644249 (Y8S4, adopted 2026-11-26 as update-6644249.candidate.2) changes these frozen values on purpose (FEATURE_LEDGER.md): Foundry Bulwark's Makeshift
     // Repairs with both its talents (35% to 50% with Process Refinery, 5 s to 3 s with Improved Materials), and the Scorpio's Starlight Receptors. Each is the frozen value,
     // checked, and the new one; a weapon's stat is named by its slot.
@@ -399,6 +408,10 @@ public sealed class LegacyResolutionTests
                 Assert.Contains(actual.Calculation.Stats["true_patriot_full_flag_armor_share"], new[] { 0.3, 1.0 });
                 Assert.Equal(1, actual.Calculation.Stats["true_patriot_full_flag_receiver_factor"]);
                 Assert.Equal(1, actual.Calculation.Stats["stoic_damage_taken_factor"]);
+                Assert.All(new[] { "opportunistic_damage_taken_factor", "veer_override_damage_taken_factor", "ostracize_mark_limit", "ostracize_marked_damage_factor",
+                    "ostracize_marked_enemy_damage_factor", "agonizing_bite_mark_factor" }, stat => Assert.Equal(1, actual.Calculation.Stats[stat]));
+                Assert.Equal(1.25 * actual.Calculation.Stats["regicide_blast_damage"], actual.Calculation.Stats["binary_trigger_explosion_damage"], 6);
+                Assert.Equal(1, actual.Calculation.Stats["weakest_link_damage_taken_factor"]);
             }
             CheckValues(stats, division ? actual.Calculation.Stats.RemoveRange(AddedStats) : actual.Calculation.Stats, id);
         });
