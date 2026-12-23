@@ -1,397 +1,255 @@
 {
   "format": "shade-tech.planner-talent-rule-overlay",
   "version": 2,
-  "provenance_heading": "R238: rows for the Refactor set, for planner ADR 0066",
-  "base_manifest_sha256": "cb3fe155f52c6790b7cc0e517396853f804dc478312ebb4c30fdd51dfce9e07b",
+  "provenance_heading": "Glass Cannon's damage taken",
+  "base_manifest_sha256": "771c4ad41e92f6738898c7f761065f234e914b14cdc28b4bdb24b8e6b565e3d5",
   "evidence_packet": {
     "path": "packet.json",
-    "sha256": "55a529ae3f145bc7bceeaa0842a90cc770d287b358db23d345a04c0df7b3290b"
+    "sha256": "566f8113bcf029546ef097fd2de4b05f75bcd4e38ec067437e3af0464a999299"
   },
   "changes": [
     {
-      "document": "simulation.json",
-      "collection": "skillDamageRepairs",
-      "op": "append",
-      "match": {
-        "talent": "gear_talent_return_to_sender"
-      },
-      "before": null,
-      "after": {
-        "talent": "gear_talent_return_to_sender",
-        "share": "return_to_sender_self_share",
-        "every": 0.5,
-        "bonusArmorCap": "return_to_sender_bonus_armor_cap",
-        "except": [
-          "skill_oxidizer_chem_launcher"
-        ]
-      },
-      "evidence_paths": [
-        "docs/R237_SOURCE_REVIEW.md",
-        "sources/r237-src/refactor_graph.dump.txt"
-      ],
-      "rationale": "R238 item 1: the script gathers skill damage and repairs armor every 0.5 s; at full armor Over-engineered makes the whole repair bonus armor, up to its share of max armor (R237 sections 1, 4 and 5). The Oxidizer's cloud is a talent rule's damage, so its continuous damage is left out (R237 section 2, inference; the owner's call 1). The Assault Turret's shots and the Stinger's stings, the only other continuous damage, are hits."
-    },
-    {
       "document": "rules.json",
-      "collection": "numericInputs",
+      "collection": "stats",
       "op": "replace",
       "match": {
-        "id": "return_to_sender_skill_damage"
+        "id": "enemy_damage_taken_factor"
       },
       "before": {
-        "id": "return_to_sender_skill_damage",
-        "name": "Return to Sender Eligible Skill Damage",
-        "description": "Explicit eligible damage actually dealt by your skills for one unadjusted PvE repair budget. Base self/ally shares are 10%/20%, or pinned catalog 25%/35% with selected Increased Interest. Zero asserts no event. The 0\u201310,000,000 bound is a planner limit. Does not infer hits from skill previews, mitigation, recipients, missing armor, repair scaling, overlaps or bonus-armor conversion.",
-        "min": 0,
-        "max": 10000000,
-        "default": 0
+        "id": "enemy_damage_taken_factor",
+        "name": "Your Damage Taken vs Target",
+        "description": "Share of the target's damage you take: the damage taken multiplier, and Protection from Elites against elite and named enemies. Then the Defender Drone's cut while it's out, True Patriot's Blue on the target, Aegis's Stoic and Ostracize's x7 from the marked target, each multiplied after both and outside the damage taken cap (R153, R179, R203, R224).",
+        "format": "percent",
+        "formula": "(effective_damage_taken * (enemy_target_role_index >= 3 ? max(0.2, 1 - max(0, protection_from_elites)) : 1)) * (1 - min(1, max(0, defender_drone_cut))) * true_patriot_blue_enemy_damage_factor * stoic_damage_taken_factor * ostracize_marked_enemy_damage_factor",
+        "min": 0
       },
       "after": {
-        "id": "return_to_sender_skill_damage",
-        "name": "Return to Sender Eligible Skill Damage",
-        "description": "For static and preview results: explicit eligible damage actually dealt by your skills for one unadjusted PvE repair budget. Base self/ally shares are 10%/20%, or pinned catalog 25%/35% with selected Increased Interest. Zero asserts no event. The 0\u201310,000,000 bound is a planner limit. Does not infer hits from skill previews, mitigation, recipients, missing armor, repair scaling, overlaps or bonus-armor conversion. Fights don't read it. With skills and enemy fire, they repair your armor from what your skills' hits deal, every 0.5 s; other fights don't repair.",
-        "min": 0,
-        "max": 10000000,
-        "default": 0
+        "id": "enemy_damage_taken_factor",
+        "name": "Your Damage Taken vs Target",
+        "description": "Share of the target's damage you take: the damage taken multiplier, and Protection from Elites against elite and named enemies. Then the Defender Drone's cut while it's out, True Patriot's Blue on the target, Aegis's Stoic, Ostracize's x7 from the marked target and Glass Cannon's x1.5 (Perfect x1.6), each multiplied after both and outside the damage taken cap (R153, R179, R203, R224, GLASS_CANNON_SOURCE_REVIEW.md).",
+        "format": "percent",
+        "formula": "(effective_damage_taken * (enemy_target_role_index >= 3 ? max(0.2, 1 - max(0, protection_from_elites)) : 1)) * (1 - min(1, max(0, defender_drone_cut))) * true_patriot_blue_enemy_damage_factor * stoic_damage_taken_factor * ostracize_marked_enemy_damage_factor * incoming_damage_multiplier",
+        "min": 0
       },
       "evidence_paths": [
-        "docs/R237_SOURCE_REVIEW.md"
+        "docs/GLASS_CANNON_SOURCE_REVIEW.md",
+        "sources/rules/warlock_talentrule_damage_dealt_and_damage_taken_increased.mtalentrules",
+        "docs/R153_SOURCE_REVIEW.md"
       ],
-      "rationale": "R238 item 3: the setting stays for static and preview results; fights replace it (ADR 0066)."
+      "rationale": "Glass Cannon's taken modifier is a factor on every hit you take, and no formula read it."
     },
     {
       "document": "rules.json",
       "collection": "stats",
       "op": "replace",
       "match": {
-        "id": "return_to_sender_self_share"
+        "id": "effective_hp"
       },
       "before": {
-        "id": "return_to_sender_self_share",
-        "name": "Return to Sender Self Repair Share (%)",
-        "description": "Available passive four-piece set property: PvE self repair share of skill damage: 10%, or 25% with equipped selected Increased Interest. Actual damage events, repair scaling and missing armor are not inferred; PvP is excluded. Zero below four pieces means unavailable. No events, stack progression, buff activation or elapsed time are simulated. Pinned catalog value, pending in-game verification.",
-        "format": "percent",
-        "formula": "0"
+        "id": "effective_hp",
+        "name": "Effective HP",
+        "description": "Damage the agent can take before going down: (armor + bonus armor + health) divided by the damage taken multiplier and Aegis's Stoic, which multiplies outside its cap (R203). Armor absorbs damage before health. The pools and caps follow the game's formulas as traced from the game files; the order in which the engine combines the layers, and whether every layer applies to armor and health alike, are not in the data. Excludes regeneration, healing, armor kits, hit zones and cover.",
+        "format": "integer",
+        "formula": "(max(0, character_armor) + max(0, estimated_bonus_armor) + max(0, character_health)) / (effective_damage_taken * stoic_damage_taken_factor)",
+        "min": 0
       },
       "after": {
-        "id": "return_to_sender_self_share",
-        "name": "Return to Sender Self Repair Share (%)",
-        "description": "Available passive four-piece set property: PvE self repair share of skill damage: 10%, or 25% with equipped selected Increased Interest. Fights with skills under enemy fire read it for the armor repair from your skills' hits; elsewhere damage events and missing armor are not inferred. Repair scaling is not inferred; PvP is excluded. Zero below four pieces means unavailable. Static results simulate no events, stack progression, buff activation or elapsed time. Pinned catalog value, pending in-game verification.",
-        "format": "percent",
-        "formula": "0"
+        "id": "effective_hp",
+        "name": "Effective HP",
+        "description": "Damage the agent can take before going down: (armor + bonus armor + health) divided by the damage taken multiplier, Aegis's Stoic and Glass Cannon's damage taken, which multiply outside its cap (R203, GLASS_CANNON_SOURCE_REVIEW.md). Armor absorbs damage before health. The pools and caps follow the game's formulas as traced from the game files; the order in which the engine combines the layers, and whether every layer applies to armor and health alike, are not in the data. Excludes regeneration, healing, armor kits, hit zones and cover.",
+        "format": "integer",
+        "formula": "(max(0, character_armor) + max(0, estimated_bonus_armor) + max(0, character_health)) / (effective_damage_taken * stoic_damage_taken_factor * incoming_damage_multiplier)",
+        "min": 0
       },
       "evidence_paths": [
-        "docs/R237_SOURCE_REVIEW.md"
+        "docs/GLASS_CANNON_SOURCE_REVIEW.md",
+        "sources/rules/warlock_talentrule_damage_dealt_and_damage_taken_increased.mtalentrules",
+        "docs/R203_SOURCE_REVIEW.md"
       ],
-      "rationale": "R238 item 1: fights read the share now, so its text says so."
+      "rationale": "The same factor lowers what you can take before going down, as Stoic raises it."
     },
     {
       "document": "rules.json",
       "collection": "stats",
       "op": "replace",
       "match": {
-        "id": "return_to_sender_bonus_armor_cap"
+        "id": "incoming_damage_multiplier"
       },
       "before": {
-        "id": "return_to_sender_bonus_armor_cap",
-        "name": "Return to Sender Bonus Armor Cap (%)",
-        "description": "Available passive four-piece set property: Self-only 80% Total Armor capacity when Over-engineered is equipped and selected, zero without it. Repairs received at full armor can supply bonus armor under the source rule; the capacity does not grant bonus armor, assert full armor or infer conversion events. Zero below four pieces means unavailable. No events, stack progression, buff activation or elapsed time are simulated. Pinned catalog value, pending in-game verification.",
-        "format": "percent",
-        "formula": "0"
+        "id": "incoming_damage_multiplier",
+        "name": "Incoming Damage Multiplier",
+        "description": "Raw incoming-damage multiplier from modeled effects (1.0 means unchanged; 1.5 means 50% more damage taken). Incoming damage events and mitigation are not simulated.",
+        "format": "decimal",
+        "formula": "1"
       },
       "after": {
-        "id": "return_to_sender_bonus_armor_cap",
-        "name": "Return to Sender Bonus Armor Cap (%)",
-        "description": "Available passive four-piece set property: Self-only 80% Total Armor capacity when Over-engineered is equipped and selected, zero without it. Repairs received at full armor can supply bonus armor under the source rule; static results do not grant bonus armor, assert full armor or infer conversion events. Fights with skills under enemy fire read it as the cap on all your bonus armor for that conversion. Zero below four pieces means unavailable. Static results simulate no events, stack progression, buff activation or elapsed time. Pinned catalog value, pending in-game verification.",
-        "format": "percent",
-        "formula": "0"
+        "id": "incoming_damage_multiplier",
+        "name": "Incoming Damage Multiplier",
+        "description": "What Glass Cannon multiplies the damage you take by (1.0 means unchanged; 1.5 means 50% more). Your Damage Taken vs Target and Effective HP read it, so fights under enemy fire do too. It's outside the damage taken cap, and status ticks on you don't take it.",
+        "format": "decimal",
+        "formula": "1"
       },
       "evidence_paths": [
-        "docs/R237_SOURCE_REVIEW.md"
+        "docs/GLASS_CANNON_SOURCE_REVIEW.md",
+        "sources/rules/warlock_talentrule_damage_dealt_and_damage_taken_increased.mtalentrules"
       ],
-      "rationale": "R238 item 1: fights read the cap now, so its text says so."
+      "rationale": "The text said nothing plays it."
     },
     {
       "document": "rules.json",
       "collection": "talents",
       "op": "replace",
       "match": {
-        "id": "gear_talent_return_to_sender"
+        "id": "gear_talent_glass_cannon"
       },
       "before": {
-        "id": "gear_talent_return_to_sender",
-        "name": "Return to Sender",
-        "description": "For PvE: Receive repairs of 10% of the damage dealt by your Skills. Your allies will receive repairs of 20% of the damage dealt by your Skills. For PvP: Receive repairs of 5% of the damage dealt by your Skills. Your allies will receive repairs of 10% of the damage dealt by your Skills.",
-        "modeledBySets": [
-          "gear_set_refactor"
-        ],
-        "coverage": {
-          "status": "complete",
-          "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta)"
-        }
-      },
-      "after": {
-        "id": "gear_talent_return_to_sender",
-        "name": "Return to Sender",
-        "description": "For PvE: Receive repairs of 10% of the damage dealt by your Skills. Your allies will receive repairs of 20% of the damage dealt by your Skills. For PvP: Receive repairs of 10% of the damage dealt by your Skills. Your allies will receive repairs of 15% of the damage dealt by your Skills.",
-        "modeledBySets": [
-          "gear_set_refactor"
-        ],
-        "coverage": {
-          "status": "partial",
-          "omits": [
-            "allies' repairs (20%, or 35% with Increased Interest, within 45 m): fights have no allies",
-            "status ticks and the Oxidizer's cloud repair nothing (the owner's call, ADR 0066, on an inference; R237 section 2, item 2)",
-            "the Incinerator Turret's flame hits, which probably repair (inference): fights deal only its burn (R237 section 2, item 1)",
-            "a killing hit repairs from what the enemy had left (the owner's call, ADR 0066; R237 section 3, item 4)",
-            "whether a hit counts before or after the enemy's mitigation isn't in the data, and the source reads turrets' shots another way; fights count what they deal (R237 section 3, item 3)",
-            "whether the game scales the repair by repair bonuses isn't in the data: fights don't (R237 section 4, item 5)",
-            "whether a downed player's armor takes a repair isn't in the data: in fights it's lost (R237 section 4, item 12)",
-            "the PvP values (10%, allies 15% within 30 m)"
-          ],
-          "evidence": "R237_SOURCE_REVIEW.md sections 1 to 4 and 6: the script gathers the damage of the player's skills and repairs armor with its share every 0.5 s; fights with skills under enemy fire with simulation.skillDamageRepairs (ADR 0066)"
-        }
-      },
-      "evidence_paths": [
-        "docs/R237_SOURCE_REVIEW.md",
-        "sources/r237-src/talent_damage_from_skills_repairs_armor.mtalent"
-      ],
-      "rationale": "R238 items 3 and 4: PvP is 10% and 15% (R237 section 6); coverage partial with what fights leave out."
-    },
-    {
-      "document": "rules.json",
-      "collection": "talents",
-      "op": "replace",
-      "match": {
-        "id": "gear_talent_increased_interest"
-      },
-      "before": {
-        "id": "gear_talent_increased_interest",
-        "name": "Increased Interest",
-        "description": "For PvE: Increase the repairs received from Return to Sender from 10% to 25%, and from 20% to 35%. For PvP: Increase the repairs received from Return to Sender from 5% to 15%, and from 10% to 20%.",
-        "modeledBySets": [
-          "gear_set_refactor"
-        ],
-        "coverage": {
-          "status": "complete",
-          "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta)"
-        }
-      },
-      "after": {
-        "id": "gear_talent_increased_interest",
-        "name": "Increased Interest",
-        "description": "For PvE: Increase the repairs received from Return to Sender from 10% to 25%, and from 20% to 35%. For PvP: Increase the repairs received from Return to Sender from 10% to 20%, and from 15% to 25%.",
-        "modeledBySets": [
-          "gear_set_refactor"
-        ],
-        "coverage": {
-          "status": "partial",
-          "omits": [
-            "allies' repairs (35%): fights have no allies",
-            "what fights leave out of Return to Sender's repair (its coverage)",
-            "the PvP values (20%, allies 25%)"
-          ],
-          "evidence": "R237_SOURCE_REVIEW.md sections 1 and 6: the chest adds 15% to both of Return to Sender's shares, as return_to_sender_self_share has it; fights with skills under enemy fire read that share (ADR 0066)"
-        }
-      },
-      "evidence_paths": [
-        "docs/R237_SOURCE_REVIEW.md",
-        "sources/r237-src/talent_gearset_chest_increased_interest.mtalent"
-      ],
-      "rationale": "R238 items 3 and 4: PvP is 10% to 20% and 15% to 25% (R237 section 6); coverage partial."
-    },
-    {
-      "document": "rules.json",
-      "collection": "talents",
-      "op": "replace",
-      "match": {
-        "id": "gear_talent_over_engineered"
-      },
-      "before": {
-        "id": "gear_talent_over_engineered",
-        "name": "Over-engineered",
-        "description": "While at full Armor, repairs received from Return to Sender will provide Bonus Armor, up to 80% of your Total Armor. Does not apply to allies.",
-        "modeledBySets": [
-          "gear_set_refactor"
-        ],
-        "coverage": {
-          "status": "complete",
-          "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta)"
-        }
-      },
-      "after": {
-        "id": "gear_talent_over_engineered",
-        "name": "Over-engineered",
-        "description": "While at full Armor, repairs received from Return to Sender will provide Bonus Armor, up to 80% of your Total Armor. Does not apply to allies. For PvP: up to 50%.",
-        "modeledBySets": [
-          "gear_set_refactor"
-        ],
-        "coverage": {
-          "status": "partial",
-          "omits": [
-            "the repair that fills armor: the whole of it becomes bonus armor (the owner's call, ADR 0066); the source tests for full armor after the repair, and whether the repair has landed by then isn't in the data (R237 section 5, item 8)",
-            "another talent's bonus armor beside it: in fights all of it shares the 80% cap; whether the two pass it together isn't in the data (R237 section 5, item 9)",
-            "the bonus armor lasts until used up (inference; R237 section 5, item 10)",
-            "what fights leave out of Return to Sender's repair (its coverage)",
-            "the PvP value (50%)"
-          ],
-          "evidence": "R237_SOURCE_REVIEW.md sections 1, 5 and 6: at full armor, after the tick's repair, the script sets bonus armor to what's left plus the whole repair, up to 80% of max armor; fights with skills under enemy fire with simulation.skillDamageRepairs (ADR 0066)"
-        }
-      },
-      "evidence_paths": [
-        "docs/R237_SOURCE_REVIEW.md",
-        "sources/r237-src/talent_gearset_backpack_over_engineered.mtalent",
-        "sources/r237-src/refactor_graph.dump.txt"
-      ],
-      "rationale": "R238 items 3 and 4: PvP's cap is 50% (R237 section 6); coverage partial."
-    },
-    {
-      "document": "rules.json",
-      "collection": "sets",
-      "op": "replace",
-      "match": {
-        "id": "gear_set_refactor"
-      },
-      "before": {
-        "id": "gear_set_refactor",
-        "name": "Refactor",
-        "description": "Default core: Armor. 4pc: Return to Sender. For PvE: Receive repairs of 10% of the damage dealt by your Skills. Your allies will receive repairs of 20% of the damage dealt by your Skills. For PvP: Receive repairs of 5% of the damage dealt by your Skills. Your allies will receive repairs of 10% of the damage dealt by your Skills. Modeled 4pc preview: PvE self/ally repair shares are 10%/20% of skill damage, or 25%/35% with equipped selected Increased Interest. Equipped selected Over-engineered exposes the self-only 80% Total Armor bonus-armor capacity for repairs received while at full armor; capacity itself needs no full-armor flag and does not grant bonus armor. The explicit return_to_sender_skill_damage input estimates unadjusted PvE self and per-ally budgets. PvP shares, actual skill damage events, recipient eligibility, missing armor, repair scaling, conversion and actual ally healing are not simulated.",
-        "items": [
-          "mask_refactor_mask",
-          "chest_refactor_chest",
-          "backpack_refactor_backpack",
-          "gloves_refactor_gloves",
-          "holster_refactor_holster",
-          "knees_refactor_kneepads"
-        ],
-        "bonuses": [
+        "id": "gear_talent_glass_cannon",
+        "name": "Glass Cannon",
+        "description": "All damage you deal is amplified by 25%. All damage you take is amplified by 50%.",
+        "modifiers": [
           {
-            "pieces": 2,
-            "modifiers": [
-              {
-                "stat": "status_effects",
-                "op": "flat",
-                "value": 0.15
-              }
-            ]
+            "stat": "weapon_damage_multiplier",
+            "op": "mult",
+            "value": 0.25
           },
           {
-            "pieces": 3,
-            "modifiers": [
-              {
-                "stat": "skill_damage",
-                "op": "flat",
-                "value": 0.25
-              }
-            ]
+            "stat": "incoming_damage_multiplier",
+            "op": "mult",
+            "value": 0.5
           },
           {
-            "pieces": 4,
-            "modifiers": [
-              {
-                "stat": "return_to_sender_self_share",
-                "op": "flat",
-                "value": "0.10 + 0.15 * has_talent('gear_talent_increased_interest')"
-              },
-              {
-                "stat": "return_to_sender_ally_share",
-                "op": "flat",
-                "value": "0.20 + 0.15 * has_talent('gear_talent_increased_interest')"
-              },
-              {
-                "stat": "return_to_sender_bonus_armor_cap",
-                "op": "flat",
-                "value": "0.80 * has_talent('gear_talent_over_engineered')"
-              },
-              {
-                "stat": "return_to_sender_self_budget",
-                "op": "flat",
-                "value": "context_value('return_to_sender_skill_damage') * return_to_sender_self_share"
-              },
-              {
-                "stat": "return_to_sender_ally_budget",
-                "op": "flat",
-                "value": "context_value('return_to_sender_skill_damage') * return_to_sender_ally_share"
-              }
-            ]
+            "stat": "skill_damage_multiplier",
+            "op": "mult",
+            "value": 0.25
           }
-        ]
+        ],
+        "coverage": {
+          "status": "partial",
+          "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta). R129_SOURCE_REVIEW.md: the dealt modifier has no source or damage-type filter, but who deals a status tick is native; it multiplies weapon and skill damage. R130_SOURCE_REVIEW.md: a skill's own burn or bleed takes it with skill damage; Afterburn, Plague of the Outcasts and Regicide take it through weapon damage, which matches the source's single application at the hit for Afterburn and Regicide.",
+          "omits": [
+            "burn and bleed ticks from statuses your weapons and talents apply (burn_tick_damage, bleed_tick_damage) and Toxic Delivery (toxic_delivery_total_damage): whether the dealt modifier reaches them isn't in the source (R129, R130)"
+          ]
+        }
       },
       "after": {
-        "id": "gear_set_refactor",
-        "name": "Refactor",
-        "description": "Default core: Armor. 4pc: Return to Sender. For PvE: Receive repairs of 10% of the damage dealt by your Skills. Your allies will receive repairs of 20% of the damage dealt by your Skills. For PvP: Receive repairs of 10% of the damage dealt by your Skills. Your allies will receive repairs of 15% of the damage dealt by your Skills; the two and three pieces give 8% Status Effects and 16% Skill Damage. Modeled 4pc preview: PvE self/ally repair shares are 10%/20% of skill damage, or 25%/35% with equipped selected Increased Interest. Equipped selected Over-engineered exposes the self-only 80% Total Armor bonus-armor capacity for repairs received while at full armor; capacity itself needs no full-armor flag and does not grant bonus armor. In static and preview results, the explicit return_to_sender_skill_damage input estimates unadjusted PvE self and per-ally budgets. Fights with skills under enemy fire don't read it: every 0.5 s they repair your armor with the self share of what your skills' hits dealt, up to full armor. With Over-engineered, if armor is full after that, the whole repair becomes lasting bonus armor too, until all your bonus armor reaches 80% of max armor. Status ticks and the Oxidizer's cloud repair nothing. PvP shares, allies and repair scaling are not simulated.",
-        "items": [
-          "mask_refactor_mask",
-          "chest_refactor_chest",
-          "backpack_refactor_backpack",
-          "gloves_refactor_gloves",
-          "holster_refactor_holster",
-          "knees_refactor_kneepads"
-        ],
-        "bonuses": [
+        "id": "gear_talent_glass_cannon",
+        "name": "Glass Cannon",
+        "description": "All damage you deal is amplified by 25%. All damage you take is amplified by 50%.",
+        "modifiers": [
           {
-            "pieces": 2,
-            "modifiers": [
-              {
-                "stat": "status_effects",
-                "op": "flat",
-                "value": 0.15
-              }
-            ]
+            "stat": "weapon_damage_multiplier",
+            "op": "mult",
+            "value": 0.25
           },
           {
-            "pieces": 3,
-            "modifiers": [
-              {
-                "stat": "skill_damage",
-                "op": "flat",
-                "value": 0.25
-              }
-            ]
+            "stat": "incoming_damage_multiplier",
+            "op": "mult",
+            "value": 0.5
           },
           {
-            "pieces": 4,
-            "modifiers": [
-              {
-                "stat": "return_to_sender_self_share",
-                "op": "flat",
-                "value": "0.10 + 0.15 * has_talent('gear_talent_increased_interest')"
-              },
-              {
-                "stat": "return_to_sender_ally_share",
-                "op": "flat",
-                "value": "0.20 + 0.15 * has_talent('gear_talent_increased_interest')"
-              },
-              {
-                "stat": "return_to_sender_bonus_armor_cap",
-                "op": "flat",
-                "value": "0.80 * has_talent('gear_talent_over_engineered')"
-              },
-              {
-                "stat": "return_to_sender_self_budget",
-                "op": "flat",
-                "value": "context_value('return_to_sender_skill_damage') * return_to_sender_self_share"
-              },
-              {
-                "stat": "return_to_sender_ally_budget",
-                "op": "flat",
-                "value": "context_value('return_to_sender_skill_damage') * return_to_sender_ally_share"
-              }
-            ]
+            "stat": "skill_damage_multiplier",
+            "op": "mult",
+            "value": 0.25
           }
-        ]
+        ],
+        "coverage": {
+          "status": "partial",
+          "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta). R129_SOURCE_REVIEW.md: the dealt modifier has no source or damage-type filter, but who deals a status tick is native; it multiplies weapon and skill damage. R130_SOURCE_REVIEW.md: a skill's own burn or bleed takes it with skill damage; Afterburn, Plague of the Outcasts and Regicide take it through weapon damage, which matches the source's single application at the hit for Afterburn and Regicide. GLASS_CANNON_SOURCE_REVIEW.md: the damage taken half, a multiplicative modifier outside the damage taken cap, read by enemy_damage_taken_factor and effective_hp.",
+          "omits": [
+            "burn and bleed ticks from statuses your weapons and talents apply (burn_tick_damage, bleed_tick_damage) and Toxic Delivery (toxic_delivery_total_damage): whether the dealt modifier reaches them isn't in the source (R129, R130)",
+            "status ticks on you: fights leave them without the damage taken bonus, as without Stoic (the owner's call, planner ADR 0051); the source has no filter that would leave them out (inference)",
+            "how the damage taken bonus combines with other such modifiers (the Defender's cut, Stoic): fights multiply them (inference)",
+            "the PvP values (15% dealt, 30% taken)"
+          ]
+        }
       },
       "evidence_paths": [
-        "docs/R237_SOURCE_REVIEW.md",
-        "sources/r237-src/gear_set_v.mgearset"
+        "docs/GLASS_CANNON_SOURCE_REVIEW.md",
+        "sources/rules/warlock_talentrule_damage_dealt_and_damage_taken_increased.mtalentrules",
+        "sources/talents/warlock_talent_damage_dealt_and_damage_taken_increased.mtalent",
+        "docs/R203_SOURCE_REVIEW.md"
       ],
-      "rationale": "R238 item 3: PvP's figures (R237 section 6), and what fights simulate now."
+      "rationale": "Names what the new factor covers and what stays open."
+    },
+    {
+      "document": "rules.json",
+      "collection": "talents",
+      "op": "replace",
+      "match": {
+        "id": "gear_talent_perfect_glass_cannon"
+      },
+      "before": {
+        "id": "gear_talent_perfect_glass_cannon",
+        "name": "Perfect Glass Cannon",
+        "description": "All damage you deal is amplified by 30%. All damage you take is amplified by 60%.",
+        "modifiers": [
+          {
+            "stat": "weapon_damage_multiplier",
+            "op": "mult",
+            "value": 0.3
+          },
+          {
+            "stat": "incoming_damage_multiplier",
+            "op": "mult",
+            "value": 0.6
+          },
+          {
+            "stat": "skill_damage_multiplier",
+            "op": "mult",
+            "value": 0.3
+          }
+        ],
+        "coverage": {
+          "status": "partial",
+          "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta). R129_SOURCE_REVIEW.md: the dealt modifier has no source or damage-type filter, but who deals a status tick is native; it multiplies weapon and skill damage. R130_SOURCE_REVIEW.md: a skill's own burn or bleed takes it with skill damage; Afterburn, Plague of the Outcasts and Regicide take it through weapon damage, which matches the source's single application at the hit for Afterburn and Regicide.",
+          "omits": [
+            "burn and bleed ticks from statuses your weapons and talents apply (burn_tick_damage, bleed_tick_damage) and Toxic Delivery (toxic_delivery_total_damage): whether the dealt modifier reaches them isn't in the source (R129, R130)"
+          ]
+        }
+      },
+      "after": {
+        "id": "gear_talent_perfect_glass_cannon",
+        "name": "Perfect Glass Cannon",
+        "description": "All damage you deal is amplified by 30%. All damage you take is amplified by 60%.",
+        "modifiers": [
+          {
+            "stat": "weapon_damage_multiplier",
+            "op": "mult",
+            "value": 0.3
+          },
+          {
+            "stat": "incoming_damage_multiplier",
+            "op": "mult",
+            "value": 0.6
+          },
+          {
+            "stat": "skill_damage_multiplier",
+            "op": "mult",
+            "value": 0.3
+          }
+        ],
+        "coverage": {
+          "status": "partial",
+          "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta). R129_SOURCE_REVIEW.md: the dealt modifier has no source or damage-type filter, but who deals a status tick is native; it multiplies weapon and skill damage. R130_SOURCE_REVIEW.md: a skill's own burn or bleed takes it with skill damage; Afterburn, Plague of the Outcasts and Regicide take it through weapon damage, which matches the source's single application at the hit for Afterburn and Regicide. GLASS_CANNON_SOURCE_REVIEW.md: the damage taken half, a multiplicative modifier outside the damage taken cap, read by enemy_damage_taken_factor and effective_hp.",
+          "omits": [
+            "burn and bleed ticks from statuses your weapons and talents apply (burn_tick_damage, bleed_tick_damage) and Toxic Delivery (toxic_delivery_total_damage): whether the dealt modifier reaches them isn't in the source (R129, R130)",
+            "status ticks on you: fights leave them without the damage taken bonus, as without Stoic (the owner's call, planner ADR 0051); the source has no filter that would leave them out (inference)",
+            "how the damage taken bonus combines with other such modifiers (the Defender's cut, Stoic): fights multiply them (inference)",
+            "the PvP values (20% dealt, 40% taken)"
+          ]
+        }
+      },
+      "evidence_paths": [
+        "docs/GLASS_CANNON_SOURCE_REVIEW.md",
+        "sources/rules/warlock_talentrule_damage_dealt_and_damage_taken_increased.mtalentrules",
+        "sources/talents/warlock_talent_damage_dealt_and_damage_taken_increased_perfect.mtalent",
+        "docs/R203_SOURCE_REVIEW.md"
+      ],
+      "rationale": "Names what the new factor covers and what stays open."
     }
   ],
   "exclusions": [
-    "The Incinerator Turret's flame isn't added to fights: R238 asks for a reading (R238_HANDOFF.md).",
-    "The ally share and both budgets are unchanged.",
+    "Status ticks on the player keep the owner's call in planner ADR 0051.",
     "The manifest's game version is r182's."
   ]
 }

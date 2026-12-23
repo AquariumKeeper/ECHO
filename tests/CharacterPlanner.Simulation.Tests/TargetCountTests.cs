@@ -4,9 +4,15 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
+public abstract partial class FightTests
+{
+    private protected static double[] Hits(DummyFightResult result) =>
+        [.. result.FirstFightEvents.Where(entry => entry.Kind == DummyEventKind.EnemyHit && entry.Damage > 0).Select(entry => entry.Damage)];
+}
+
 /// <summary>ADR 0051: counts of the enemies targeting the player (Aegis's Stoic), recounted in driven fights under enemy fire, set at the start
 /// without talent triggers, and left to the settings without enemy fire.</summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class TargetCountTests : FightTests
 {
     private const string Aegis = "gear_set_aegis";
     private const string StoicTargets = "stoic_player_targets", StoicDecoyTargets = "stoic_decoy_targets";
@@ -49,9 +55,6 @@ public sealed partial class DummyWeaponSimulatorTests
         return DummyWeaponSimulator.RunAgainstTargets(pack, SetBuild(pack.Pack, Aegis, 4), context, with?.Invoke(options) ?? options,
             cancellationToken: TestContext.Current.CancellationToken);
     }
-
-    private static double[] Hits(DummyFightResult result) =>
-        [.. result.FirstFightEvents.Where(entry => entry.Kind == DummyEventKind.EnemyHit && entry.Damage > 0).Select(entry => entry.Damage)];
 
     private static string TargetNames()
     {

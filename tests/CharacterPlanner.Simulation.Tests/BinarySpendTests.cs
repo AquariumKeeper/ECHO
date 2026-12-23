@@ -115,7 +115,7 @@ public sealed class ClearsOnConsumeStateTests
     }
 }
 
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class BinarySpendTests : FightTests
 {
     private const string BinaryAmount = "test_binary_blast", BinaryPairs = "test_binary_pairs", BinaryArmed = "binary_trigger_empowered_shot", BinaryWeaponKills = "test_weapon_kills";
 

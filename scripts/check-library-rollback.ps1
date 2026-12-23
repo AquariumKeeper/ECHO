@@ -2,10 +2,15 @@
 # The C12 library gate, with real releases: an older release and a newer one share a library, as they do when a tester
 # upgrades or rolls back. Each must read what the other wrote, and neither may lose or change a build it only read.
 # It covers saved builds through the CLI, in a temporary library, so it can't touch real ones. Run it on each release,
-# with the last release's ZIP as -OldZip. It needs two ZIPs, so verify.ps1 doesn't run it.
+# with the last release's ZIP as -OldZip. It needs two ZIPs, so verify.ps1 doesn't run it. Name a skill mod roll that's new in the newer
+# release (-Skill, -ModSlot, -Mod, -ModValue), or the older one meets nothing it doesn't know; the default roll is old.
 param(
     [Parameter(Mandatory)][string]$OldZip,
-    [Parameter(Mandatory)][string]$NewZip
+    [Parameter(Mandatory)][string]$NewZip,
+    [string]$Skill = 'skill_explosive_seeker_mine',
+    [string]$ModSlot = 'payload',
+    [string]$Mod = 'payload_damage',
+    [double]$ModValue = 0.05
 )
 $ErrorActionPreference = 'Stop'
 $work = Join-Path ([IO.Path]::GetTempPath()) ('planner-rollback-' + [guid]::NewGuid().ToString('N'))
@@ -58,7 +63,7 @@ try {
     $gear = @(
         @{ kind = 'equipment'; slot = 'primary_weapon'; id = 'primary_weapon_acr' },
         @{ kind = 'talent'; slot = 'primary_weapon'; target = 'talent'; id = 'weapon_talent_ignited' },
-        @{ kind = 'active_skill'; slot = 'skill_slot_1'; id = 'skill_explosive_seeker_mine' })
+        @{ kind = 'active_skill'; slot = 'skill_slot_1'; id = $Skill })
 
     # Upgrading: the new release reads what the old one saved, and reading it changes nothing.
     $old = Save-Build 'old' (New-Build 'old' $gear 'from-old')
@@ -72,8 +77,8 @@ try {
     Check (Test-Unchanged $saved) 'the new release''s reading changed no record'
 
     # Rolling back: the old release meets a build holding a skill mod it may not know.
-    $mod = @{ kind = 'skill_mod'; slot = 'skill_slot_1'; target = 'payload'; id = 'payload_damage'; value = 0.05 }
-    $new = Save-Build 'new' (New-Build 'new' ($gear + $mod) 'from-new')
+    $modRoll = @{ kind = 'skill_mod'; slot = 'skill_slot_1'; target = $ModSlot; id = $Mod; value = $ModValue }
+    $new = Save-Build 'new' (New-Build 'new' ($gear + $modRoll) 'from-new')
     $saved = Get-Records
     $list = (Invoke-Library 'old' @('list')).Json.result.entries
     Check (@($list).Count -eq 2 -and !(@($list).problem | Where-Object { $_ })) 'the old release lists both builds'
@@ -82,7 +87,7 @@ try {
     $rolledFile = Write-Json $rolled.Json.result.document 'from-new-loaded.json'
     $resolved = Invoke-Planner 'old' @('build', 'resolve', (Pack 'old'), $rolledFile)
     $codes = @($resolved.Json.diagnostics | Where-Object severity -EQ 'error').code
-    if ($resolved.Exit -eq 0) { Write-Warning 'The old release knows this mod, so unknown content wasn''t exercised. Pick an older -OldZip, or a newer mod.' }
+    if ($resolved.Exit -eq 0) { Write-Warning 'The old release knows this mod, so unknown content wasn''t exercised. Pick an older -OldZip, or a newer mod (-Mod).' }
     Check ($resolved.Exit -eq 0 -or $codes -contains 'invalid-skill-mod') "the old release refuses what it doesn't know by name ($($codes -join ', '))"
     Check (Test-Unchanged $saved) 'the old release''s reading changed no record'
 
@@ -90,8 +95,8 @@ try {
     Check ((Invoke-Library 'old' @('save', $rolledFile, '--replace', $new.id, '--expected-version', $rolled.Json.result.version)).Exit -eq 0) 'the old release saves that build back'
     $forward = Invoke-Library 'new' @('load', $new.id)
     Check ($forward.Exit -eq 0) 'the new release loads it again'
-    $roll = if ($forward.Exit -eq 0) { $forward.Json.result.document.build.skills.skill_slot_1.mods.rolls.payload } else { @() }
-    Check (@($roll).Count -eq 2 -and $roll[0] -eq 'payload_damage' -and $roll[1] -eq 0.05) 'the skill mod survives the round trip'
+    $roll = if ($forward.Exit -eq 0) { $forward.Json.result.document.build.skills.skill_slot_1.mods.rolls.$ModSlot } else { @() }
+    Check (@($roll).Count -eq 2 -and $roll[0] -eq $Mod -and $roll[1] -eq $ModValue) 'the skill mod survives the round trip'
 
     # A record's version is its content, so a real edit makes the other release's copy stale.
     $renamed = Edit-Build 'old' $copy @(@{ kind = 'name'; text = 'Edited by the old release' }) 'renamed'

@@ -10,7 +10,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// the drone is out, each landing hit is removed at its reflection rate (32% at tier 0); while the Decoy is out, landing hits land on
 /// it, each spending decoy_damage_share of the raw hit (0.4 an elite's, 0.2 others'), until its health is spent.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class TrophyDecoyTests : FightTests
 {
     private const string TrophyKey = "trophy_system_active";
 

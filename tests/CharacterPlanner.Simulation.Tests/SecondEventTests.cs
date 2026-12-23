@@ -4,11 +4,14 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
-public sealed partial class DummyWeaponSimulatorTests
+public abstract partial class FightTests
 {
-    private static DummyFightOptions Seconds(double duration) =>
+    private protected static DummyFightOptions Seconds(double duration) =>
         new() { Duration = duration, Mode = SimulationMode.Random, Iterations = 1, DriveSimpleBuffs = true, CaptureFirstFightEvents = true };
+}
 
+public sealed class SecondEventTests : FightTests
+{
     [Fact]
     public void EachWholeSecondFiresBeforeAShotAtTheSameTime()
     {

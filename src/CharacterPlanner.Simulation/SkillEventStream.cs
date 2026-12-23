@@ -285,14 +285,16 @@ public sealed class SkillEventStream
     }
 
     /// <summary>
-    /// A slot's last use (ADR 0056: an agent's life): when its effects start, where its window ends (lengthened by any charges), and, for a
-    /// use ended early (its repairs or health spent, or a revive), when it did. NaN for none.
+    /// A slot's last use (ADR 0056: an agent's life): when its effects start, where its window ends (lengthened by any charges), or for a
+    /// use with no window whose cooldown runs from its end, where it ends (ADR 0070: the Bombardier Drone's run), and, for a use ended
+    /// early (its repairs or health spent, or a revive), when it did. NaN for none.
     /// </summary>
     internal (double From, double WindowEnd, double EndedAt) LastWindow(int index)
     {
         if (lastPlan[index] is not { } plan) { return (double.NaN, double.NaN, double.NaN); }
         var use = plan.UseAt(lastUse[index], fights.Duration);
-        var end = double.IsNaN(lengthenedTo[index]) ? use.WindowEnd : lengthenedTo[index];
+        var end = !double.IsNaN(lengthenedTo[index]) ? lengthenedTo[index]
+            : plan.Window <= 0 && plan.CooldownFromEnd ? Math.Min(fights.Duration, Math.Max(use.Time, CooldownStart(index, plan))) : use.WindowEnd;
         return (use.Time, end, spentAt[index]);
     }
 
@@ -413,6 +415,10 @@ public sealed class SkillEventStream
         deployment = null;
         settled = false;
     }
+
+    /// <summary>When the cooldown after a slot's use made at this time starts; negative infinity for an older use, which a newer one has replaced.</summary>
+    internal double CooldownStartOf(int index, double useTime) =>
+        index >= 0 && lastPlan[index] is { } plan && lastUse[index] == useTime ? CooldownStart(index, plan) : double.NegativeInfinity;
 
     // When a slot's cooldown after its last use starts: at the use, or at its end for one that runs from the end.
     // A use that ended early, its repairs spent (ADR 0030), starts it then.

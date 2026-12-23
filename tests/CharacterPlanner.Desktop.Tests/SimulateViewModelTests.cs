@@ -543,6 +543,87 @@ public sealed class SimulateViewModelTests
         Assert.Contains("Armor kits/fight:", SimulationPresentation.Summary(simulate.Result), StringComparison.Ordinal);
     }
 
+    // ADR 0077: the committed pack with one test grenade in place of its own, for 100,000 a burst.
+    private static CompiledPackExpressions GrenadePack()
+    {
+        var rules = Division.Pack with
+        {
+            Stats = [.. Division.Pack.Stats, new StatDefinition { ID = "test_grenade", Name = "Test Grenade", Formula = "100000" }],
+            Simulation = Division.Pack.Simulation with
+            {
+                Grenades = [new() { Id = "test_concussion", Name = "Test Grenade", Damage = "test_grenade", Within = 3, Full = 1, Edge = 0.6, Fuse = 2, Throw = 0.75, Ready = 1.9, Capacity = 3 }],
+                GrenadeFireworks = []
+            }
+        };
+        return Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(rules).Compiled);
+    }
+
+    [Fact]
+    public void TheGrenadePickerShowsThePacksGrenadesAndChecksTheThrow()
+    {
+        // The committed pack has seven grenades (r276.candidate.1), and none is chosen; a pack with none hides the picker.
+        using (var plain = Create())
+        {
+            Assert.True(plain.HasGrenades);
+            Assert.Equal(["", "grenade_concussion", "grenade_fragmentation", "grenade_cluster", "grenade_riot_foam", "grenade_flashbang", "grenade_incendiary", "grenade_emp"], plain.GrenadeChoices.Select(choice => choice.Id));
+            Assert.False(plain.ThrowsGrenade);
+        }
+        var bare = Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(Division.Pack with
+        { Simulation = Division.Pack.Simulation with { Grenades = [], GrenadeFireworks = [] } }).Compiled);
+        using (var none = new SimulateViewModel(new PlannerSession(bare, PlannerState.Of(BuildSnapshot.Create(bare.Pack)), new OperationApplier(bare)), new QueueDispatcher()))
+        { Assert.False(none.HasGrenades); }
+        var pack = GrenadePack();
+        using var simulate = new SimulateViewModel(new PlannerSession(pack, PlannerState.Of(BuildSnapshot.Create(pack.Pack)), new OperationApplier(pack)), new QueueDispatcher());
+        Assert.True(simulate.HasGrenades);
+        Assert.Equal(["", "test_concussion"], simulate.GrenadeChoices.Select(choice => choice.Id));
+        Assert.False(simulate.ThrowsGrenade);
+        // A throw can't wait for a talent rule yet.
+        Assert.DoesNotContain(SkillUseViewModel.WhileKey, simulate.GrenadeUse.WhenChoices);
+        simulate.Grenade = simulate.GrenadeChoices[1];
+        Assert.True(simulate.ThrowsGrenade);
+        Assert.Null(simulate.Problem);
+        simulate.GrenadeUse.When = SkillUseViewModel.AfterTime;
+        Assert.Equal("The grenade's time must be a number of seconds above 0 up to 600", simulate.Problem);
+        simulate.GrenadeUse.Value = "5";
+        Assert.Null(simulate.Problem);
+        simulate.GrenadeUse.When = SkillUseViewModel.WhileEnemies;
+        simulate.GrenadeUse.Value = "2";
+        Assert.Equal("The grenade waiting for enemies needs Enemies at once", simulate.Problem);
+        simulate.GrenadeUse.When = SkillUseViewModel.WhenReady;
+        simulate.DriveBuffs = false;
+        Assert.Equal("Grenades require talent triggers", simulate.Problem);
+        simulate.DriveBuffs = true;
+        simulate.Incoming = true;
+        simulate.IncludeShield = true;
+        Assert.Equal("Grenades aren't thrown with a ballistic shield out", simulate.Problem);
+        // Back to none, nothing's asked of the throw.
+        simulate.IncludeShield = false;
+        simulate.GrenadeUse.When = SkillUseViewModel.AfterTime;
+        simulate.GrenadeUse.Value = "";
+        simulate.Grenade = Choice.None;
+        Assert.Null(simulate.Problem);
+    }
+
+    [Fact]
+    public async Task ARunThrowsTheChosenGrenadeAndReportsIt()
+    {
+        var pack = GrenadePack();
+        var build = BuildSnapshot.Create(pack.Pack).WithEquipment("primary_weapon", "primary_weapon_acr");
+        var state = PlannerState.Of(build) with { Assumptions = PlannerState.Of(build).Assumptions.Add("weapon_slot", "primary_weapon").Add("enemy_target", "6") };
+        var dispatcher = new QueueDispatcher();
+        using var simulate = new SimulateViewModel(new PlannerSession(pack, state, new OperationApplier(pack)), dispatcher);
+        simulate.FightLength = "20";
+        simulate.Fights = "2";
+        simulate.Grenade = simulate.GrenadeChoices[1];
+        Assert.Null(simulate.Problem);
+        simulate.RunCommand.Execute(null);
+        await simulate.Running;
+        dispatcher.RunPending();
+        Assert.Equal(3, simulate.Result!.GrenadeThrows);
+        Assert.Contains("Grenade DPS:", SimulationPresentation.Summary(simulate.Result), StringComparison.Ordinal);
+        Assert.Contains(simulate.Result.Limitations, note => note.StartsWith("Test Grenade: 3 carried", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task ABuildThatReplacesTheKitIsRefusedWhenItRuns()
     {

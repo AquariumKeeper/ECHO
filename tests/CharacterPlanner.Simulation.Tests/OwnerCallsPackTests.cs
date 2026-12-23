@@ -9,7 +9,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// projectile_weapon_damage_multiplier, so Afterburn's and Regicide's blasts no longer take them while shots do; Rigger's term out of the
 /// overcharge previews; and R194's text fix to Spontaneous Combustion's debuff.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class OwnerCallsPackTests : FightTests
 {
     [Fact]
     public void TheFirstBatchOfBulletsOnlyTalentsRaisesShotsNotBlasts()

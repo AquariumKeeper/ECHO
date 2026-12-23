@@ -52,6 +52,12 @@ public sealed record SimulationEventRow(DummyEvent Event, string Slot)
         DummyEventKind.PlayerStatusTick => "Status Tick On You",
         DummyEventKind.BonusArmorGranted => "Bonus Armor Granted",
         DummyEventKind.Pickup => "Pickup Collected",
+        DummyEventKind.GrenadeThrown => "Grenade Thrown",
+        DummyEventKind.GrenadeHit => "Grenade Hit",
+        DummyEventKind.GrenadeRefilled => "Grenade Back",
+        DummyEventKind.FireworkBlast => "Firework Blast",
+        DummyEventKind.GrenadeStatus => "Grenade Status",
+        DummyEventKind.DelayedDamage => "Delayed Damage Landed",
         _ => Event.Kind.ToString()
     };
     public string Amount => Event.Kind.CarriesAmount() ? Event.Damage.ToString("G9") : "—";

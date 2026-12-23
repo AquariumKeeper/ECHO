@@ -6,7 +6,7 @@ namespace CharacterPlanner.Simulation.Tests;
 
 /// <summary>ADR 0050: full armor in fights, on throughout without enemy fire and following the player's armor under it, and Ground Control's
 /// armor pass (r202.candidate.1).</summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class FullArmorTests : FightTests
 {
     private const string FutureInitiative = "gear_set_future_initiative";
     private const string PassKey = "ground_control_full_armor_pass";

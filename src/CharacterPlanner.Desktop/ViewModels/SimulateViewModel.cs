@@ -35,6 +35,7 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
     private bool averageFight, incoming, includeSkills, includeShield, captureEvents;
     private bool driveBuffs = true;
     private Choice swapWeapon = Choice.None;
+    private Choice grenade = Choice.None;
     private (Core.Builds.BuildSnapshot, ImmutableDictionary<string, string>, bool, bool, string)? offeredFor;
 
     public SimulateViewModel(PlannerSession session, IUiDispatcher ui)
@@ -46,6 +47,9 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
         RunCommand = new RelayCommand(Run, () => !disposed && !IsRunning && Problem is null);
         // ADR 0014: a "Use when" for each skill slot the pack has.
         SkillUses = [.. session.Pack.Pack.ActiveSkillSlots.Select(slot => new SkillUseViewModel(slot.ID, slot.Name, Check))];
+        // ADR 0077: the pack's grenades, none by default, and when one is thrown.
+        GrenadeChoices = [Choice.None, .. session.Pack.Pack.Simulation.Grenades.Select(row => new Choice(row.Id, row.Name))];
+        GrenadeUse = new SkillUseViewModel("grenade", "The grenade", Check, "Throw it when", takesKeys: false);
         OfferSkillUseKeys();
         CancelCommand = new RelayCommand(() => Invalidate("Simulation cancelled."), () => IsRunning);
         // Mixed targets (P10): the pack's named enemy target profiles, without "no target". The engine takes whole profile
@@ -179,6 +183,23 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
     public bool IncludeSkills { get => includeSkills; set { if (SetProperty(ref includeSkills, value)) { Check(); } } }
     /// <summary>Each skill slot's "Use when" (ADR 0014), shown with damaging skills included.</summary>
     public ImmutableArray<SkillUseViewModel> SkillUses { get; }
+
+    /// <summary>None, then each grenade the pack has (ADR 0077).</summary>
+    public ImmutableArray<Choice> GrenadeChoices { get; }
+    public bool HasGrenades => GrenadeChoices.Length > 1;
+    public Choice Grenade
+    {
+        get => grenade;
+        set
+        {
+            if (value is null || !SetProperty(ref grenade, value)) { return; }
+            OnPropertyChanged(nameof(ThrowsGrenade));
+            Check();
+        }
+    }
+    public bool ThrowsGrenade => Grenade.Id.Length > 0;
+    /// <summary>When the chosen grenade is thrown, as a skill slot's use but never waiting for a talent rule.</summary>
+    public SkillUseViewModel GrenadeUse { get; }
     public bool IncludeShield { get => includeShield; set { if (SetProperty(ref includeShield, value)) { Check(); } } }
     public bool DriveBuffs { get => driveBuffs; set { if (SetProperty(ref driveBuffs, value)) { Check(); } } }
     public bool CaptureEvents { get => captureEvents; set { if (SetProperty(ref captureEvents, value)) { Check(); } } }
@@ -303,6 +324,7 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
         else if (kits && DummyFightOptions.ArmorKitsProblem(Incoming, DriveBuffs) is { } kitProblem) { Problem = kitProblem; }
         else if (focus && DummyFightOptions.FocusProblem(EnemyCount()) is { } focusProblem) { Problem = focusProblem; }
         else if (spaced && DummyFightOptions.EnemySpacingProblem(EnemyCount()) is { } spacingProblem) { Problem = spacingProblem; }
+        else if (ThrowsGrenade && DummyFightOptions.GrenadeProblem(DriveBuffs, IncludeShield) is { } grenadeProblem) { Problem = grenadeProblem; }
         else if (Swaps != NoSwaps && Incoming && !DriveBuffs) { Problem = SwapsUnderFire; }
         else if (Swaps != NoSwaps && SwapWeapon.Id.Length == 0) { Problem = "Equip and choose another weapon for swaps"; }
         else if (IncludeShield && !Incoming) { Problem = "Shield simulation requires incoming fire"; }
@@ -350,6 +372,7 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
             if (use.Problem(IncludeSkills, damaging.Contains(build.ActiveSkillSelections.GetValueOrDefault(use.Slot, "")), DriveBuffs, enemies ? EnemyCount() : null,
                 CultureInfo.CurrentCulture) is { } useProblem) { Problem = useProblem; return; }
         }
+        if (ThrowsGrenade && GrenadeUse.Problem(true, true, DriveBuffs, enemies ? EnemyCount() : null, CultureInfo.CurrentCulture) is { } throwProblem) { Problem = throwProblem; }
     }
 
     // The keys of the rules the engine runs for this build and form (the weapon in hand, a swap's second weapon, full sets and
@@ -421,6 +444,8 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
             SkillUse = !IncludeSkills ? ImmutableDictionary<string, SkillUseCondition>.Empty : SkillUses.Select(use => (use.Slot, Condition: use.Condition(CultureInfo.CurrentCulture)))
                 .Where(use => use.Condition is not null).ToImmutableDictionary(use => use.Slot, use => use.Condition!, StringComparer.Ordinal),
             ArmorKits = KitCount(),
+            Grenade = ThrowsGrenade ? Grenade.Id : null,
+            GrenadeUse = ThrowsGrenade ? GrenadeUse.Condition(CultureInfo.CurrentCulture) : null,
             ArmorKitAtPercent = Optional(ArmorKitAtPercent),
             Rotation = Swaps == NoSwaps ? null : new(SwapWeapon.Id, Swaps == SwapAfterKill ? WeaponSwapMode.AfterKill : WeaponSwapMode.WhenEmpty,
                 Number(SwapTime))

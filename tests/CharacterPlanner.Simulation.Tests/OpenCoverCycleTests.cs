@@ -77,7 +77,7 @@ public sealed partial class IncomingFightTests
     }
 }
 
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class OpenCoverCycleTests : FightTests
 {
     [Fact]
     public void InTheOpenCycleCoverReachesReloadsButNoShot()
@@ -164,5 +164,36 @@ public sealed partial class DummyWeaponSimulatorTests
         var (without, with) = (CoverReloads(plain), CoverReloads(braced));
         Assert.NotEmpty(with);
         Assert.True(with.Max() < without.Min() - 0.1, $"{string.Join(", ", with)} against {string.Join(", ", without)}");
+    }
+
+    [Fact]
+    public void AMoveDuringAReloadWaitsForNoShot()
+    {
+        // Protected Reload (reload_end) with the committed pack, the fight moving between cover and the open every few seconds. A fight
+        // without enemy fire ran each reload through in one go, past the moves due during it, and ended with an error. It's the same fight
+        // as one with enemies that never hit.
+        var pack = CommittedPack();
+        var item = pack.Pack.Items.First(entry => entry.TalentSlots.Any(slot => slot.Choices.Contains("gear_talent_protected_reload")));
+        var slot = item.TalentSlots.Single(entry => entry.Choices.Contains("gear_talent_protected_reload"));
+        var build = Equip(pack.Pack, "primary_weapon_acr").WithEquipment(item.Slot, item.ID).WithTalentSelection(item.Slot, slot.ID, "gear_talent_protected_reload");
+        DummyFightResult Fight(bool fire) => DummyWeaponSimulator.RunAgainstTargets(pack, build,
+            Context.SetItem(GamePack.WeaponSlotSelector, "primary_weapon").Add("enemy_target", "6").Add("enemy_difficulty", "4").Add("enemy_hit_rate", "0"),
+            new()
+            {
+                Duration = 60,
+                Mode = SimulationMode.Random,
+                Iterations = 3,
+                Seed = 1,
+                DriveSimpleBuffs = true,
+                IncludeIncoming = fire,
+                CaptureFirstFightEvents = true,
+                OpenSeconds = 4,
+                CoverSeconds = 0.7
+            },
+            cancellationToken: TestContext.Current.CancellationToken);
+        var (without, with) = (Fight(false), Fight(true));
+        Assert.True(without.Reloads > 0);
+        Assert.Equal((with.Reloads, with.ShotsFired, with.WeaponDps), (without.Reloads, without.ShotsFired, without.WeaponDps));
+        Assert.Equal(with.TimedTriggerUptime.OrderBy(pair => pair.Key), without.TimedTriggerUptime.OrderBy(pair => pair.Key));
     }
 }

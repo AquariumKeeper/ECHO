@@ -91,7 +91,7 @@ public sealed class FirstBloodStateTests
     }
 }
 
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class FirstBloodEngineTests : FightTests
 {
     // First Blood's shape on the test gun: headshots deal triple damage, a magazine of three, a shot a second and 2 s reloads.
     private static (CompiledPackExpressions Pack, Core.Builds.BuildSnapshot Build) FirstBlood(SimTriggerDefinition armed, int magazine = 3, params SimTriggerDefinition[] extra)

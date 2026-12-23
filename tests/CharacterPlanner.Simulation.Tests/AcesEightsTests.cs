@@ -3,13 +3,9 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
-/// <summary>
-/// ADR 0048: Dead Man's Hand's pool in a driven fight, the committed pack (R198's row) against the same pack without it: four Aces &amp; Eights
-/// pieces and a Rifle.
-/// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public abstract partial class FightTests
 {
-    private static readonly SimPool DeadMansHandRow = new()
+    private protected static readonly SimPool DeadMansHandRow = new()
     {
         Talent = "gear_talent_dead_man_s_hand",
         Key = "aces_eights_empowered_shot",
@@ -22,11 +18,18 @@ public sealed partial class DummyWeaponSimulatorTests
             new() { Weight = 0.34, Shots = "aces_eights_aces_hand_shots" }]
     };
 
-    private static CompiledPackExpressions WithoutPool(GamePack pack) => Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(pack with
+    private protected static CompiledPackExpressions WithoutPool(GamePack pack) => Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(pack with
     {
         Simulation = pack.Simulation with { Pools = [.. pack.Simulation.Pools.Where(pool => pool.Talent != DeadMansHandRow.Talent)] }
     }).Compiled);
+}
 
+/// <summary>
+/// ADR 0048: Dead Man's Hand's pool in a driven fight, the committed pack (R198's row) against the same pack without it: four Aces &amp; Eights
+/// pieces and a Rifle.
+/// </summary>
+public sealed class AcesEightsTests : FightTests
+{
     [Fact]
     public void TheCommittedPoolRowIsR198s()
     {

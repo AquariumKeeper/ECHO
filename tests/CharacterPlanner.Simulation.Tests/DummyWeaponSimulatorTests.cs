@@ -6,11 +6,15 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
-public sealed partial class DummyWeaponSimulatorTests
+/// <summary>
+/// What several fight test files share; each file adds its part beside its own tests. A file's tests are a class of their own named after it, not
+/// parts of one class, as xUnit runs a class's tests one at a time and different classes' together.
+/// </summary>
+public abstract partial class FightTests
 {
-    private static ImmutableDictionary<string, string> Context => ImmutableDictionary<string, string>.Empty.Add(GamePack.WeaponSlotSelector, "primary_weapon");
+    private protected static ImmutableDictionary<string, string> Context => ImmutableDictionary<string, string>.Empty.Add(GamePack.WeaponSlotSelector, "primary_weapon");
 
-    private static CompiledPackExpressions Tiny(params (string Key, double Value)[] changes)
+    private protected static CompiledPackExpressions Tiny(params (string Key, double Value)[] changes)
     {
         var values = new Dictionary<string, double>
         {
@@ -41,12 +45,49 @@ public sealed partial class DummyWeaponSimulatorTests
         return Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(pack).Compiled);
     }
 
-    private static DummyFightResult Run(CompiledPackExpressions pack, BuildSnapshot build,
+    private protected static DummyFightResult Run(CompiledPackExpressions pack, BuildSnapshot build,
         ImmutableDictionary<string, string> context, DummyFightOptions? options = null) =>
         DummyWeaponSimulator.Run(pack, build, context, options, TestContext.Current.CancellationToken);
 
-    private static BuildSnapshot Build(CompiledPackExpressions pack) => BuildSnapshot.Create(pack.Pack).WithEquipment("primary_weapon", "gun");
+    private protected static BuildSnapshot Build(CompiledPackExpressions pack) => BuildSnapshot.Create(pack.Pack).WithEquipment("primary_weapon", "gun");
 
+    private protected static (CompiledPackExpressions Pack, BuildSnapshot Build) TwoWeapons()
+    {
+        var original = Tiny(("equipped_weapon_magazine_size", 1), ("enemy_target_armor", 0),
+            ("enemy_target_health", 5), ("out_of_cover_damage_factor", 1), ("damage_to_armor", 0), ("health_damage", 0)).Pack;
+        var channels = new[] { "equipped_weapon_damage", "equipped_weapon_headshot_damage", "equipped_weapon_critical_damage",
+            "equipped_weapon_critical_headshot_damage", "equipped_weapon_practical_shot_damage" };
+        var pack = original with
+        {
+            Stats = [.. original.Stats.Select(stat => channels.Contains(stat.ID) ? stat with { Formula = "weapon_base_damage" } : stat), new() { ID = "weapon_base_damage", Formula = "0" }],
+            Slots = [.. original.Slots, new() { ID = "secondary_weapon", Name = "Secondary", Weapon = true }],
+            Items = [original.Items[0] with { Weapon = [new("weapon_base_damage", 10)] },
+                new() { ID = "other", Name = "Other", Slot = "secondary_weapon", Weapon = [new("weapon_base_damage", 100)] }]
+        };
+        var compiled = Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(pack).Compiled);
+        return (compiled, BuildSnapshot.Create(pack).WithEquipment("primary_weapon", "gun").WithEquipment("secondary_weapon", "other"));
+    }
+
+    private protected static (CompiledPackExpressions Pack, BuildSnapshot Build) BuffBuild(string stat = "buff_damage", string on = "hit")
+    {
+        var (original, _) = TwoWeapons();
+        var rules = original.Pack with
+        {
+            Stats = [.. original.Pack.Stats.Select(s => s.ID is "equipped_weapon_damage" or "equipped_weapon_critical_damage" or "equipped_weapon_headshot_damage" or "equipped_weapon_critical_headshot_damage"
+                ? s with { Formula = "weapon_base_damage + buff_damage" } : s), new() { ID = "buff_damage", Formula = "0" }],
+            Selectors = [new() { ID = "buff", Name = "Buff", Values = ["true"] }],
+            Talents = [new() { ID = "test_buff", Name = "Buff", Modifiers = [new() { Stat = stat, Op = ModifierOps.Flat, Value = new(10), RequiresContext = ImmutableDictionary<string, string>.Empty.Add("buff", "true") }] }],
+            Items = [.. original.Pack.Items.Select(i => i.ID == "gun" ? i with { TalentSlots = [new() { ID = "talent", Choices = ["test_buff"] }] } : i)],
+            Simulation = new() { Triggers = [new() { Talent = "test_buff", Key = "buff", On = on, Kind = "buff", Duration = 2.5 }] }
+        };
+        var pack = Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(rules).Compiled);
+        var build = BuildSnapshot.Create(rules).WithEquipment("primary_weapon", "gun").WithTalentSelection("primary_weapon", "talent", "test_buff");
+        return (pack, build);
+    }
+}
+
+public sealed class DummyWeaponSimulatorTests : FightTests
+{
     [Fact]
     public void ShotReloadOrderAndHalfOpenHorizonAreExplicit()
     {
@@ -270,23 +311,6 @@ public sealed partial class DummyWeaponSimulatorTests
         Assert.Equal(2, result.Kills);
         Assert.Equal(new double[] { 0, 2 }, result.KillTimes);
         Assert.Equal(result.FirstFightEvents.OrderBy(e => e.Time), result.FirstFightEvents);
-    }
-
-    private static (CompiledPackExpressions Pack, BuildSnapshot Build) TwoWeapons()
-    {
-        var original = Tiny(("equipped_weapon_magazine_size", 1), ("enemy_target_armor", 0),
-            ("enemy_target_health", 5), ("out_of_cover_damage_factor", 1), ("damage_to_armor", 0), ("health_damage", 0)).Pack;
-        var channels = new[] { "equipped_weapon_damage", "equipped_weapon_headshot_damage", "equipped_weapon_critical_damage",
-            "equipped_weapon_critical_headshot_damage", "equipped_weapon_practical_shot_damage" };
-        var pack = original with
-        {
-            Stats = [.. original.Stats.Select(stat => channels.Contains(stat.ID) ? stat with { Formula = "weapon_base_damage" } : stat), new() { ID = "weapon_base_damage", Formula = "0" }],
-            Slots = [.. original.Slots, new() { ID = "secondary_weapon", Name = "Secondary", Weapon = true }],
-            Items = [original.Items[0] with { Weapon = [new("weapon_base_damage", 10)] },
-                new() { ID = "other", Name = "Other", Slot = "secondary_weapon", Weapon = [new("weapon_base_damage", 100)] }]
-        };
-        var compiled = Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(pack).Compiled);
-        return (compiled, BuildSnapshot.Create(pack).WithEquipment("primary_weapon", "gun").WithEquipment("secondary_weapon", "other"));
     }
 
     [Fact]
@@ -596,23 +620,6 @@ public sealed partial class DummyWeaponSimulatorTests
         var shared = rules with { Simulation = rules.Simulation with { Triggers = [.. rules.Simulation.Triggers, rules.Simulation.Triggers[0] with { RequiresContext = null, On = "reload" }] } };
         var sharedPack = Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(shared).Compiled);
         Assert.True(Run(sharedPack, build, assumed, options with { Duration = 20 }).TimedTriggerUptime["buff"].Seconds > 0);
-    }
-
-    private static (CompiledPackExpressions Pack, BuildSnapshot Build) BuffBuild(string stat = "buff_damage", string on = "hit")
-    {
-        var (original, _) = TwoWeapons();
-        var rules = original.Pack with
-        {
-            Stats = [.. original.Pack.Stats.Select(s => s.ID is "equipped_weapon_damage" or "equipped_weapon_critical_damage" or "equipped_weapon_headshot_damage" or "equipped_weapon_critical_headshot_damage"
-                ? s with { Formula = "weapon_base_damage + buff_damage" } : s), new() { ID = "buff_damage", Formula = "0" }],
-            Selectors = [new() { ID = "buff", Name = "Buff", Values = ["true"] }],
-            Talents = [new() { ID = "test_buff", Name = "Buff", Modifiers = [new() { Stat = stat, Op = ModifierOps.Flat, Value = new(10), RequiresContext = ImmutableDictionary<string, string>.Empty.Add("buff", "true") }] }],
-            Items = [.. original.Pack.Items.Select(i => i.ID == "gun" ? i with { TalentSlots = [new() { ID = "talent", Choices = ["test_buff"] }] } : i)],
-            Simulation = new() { Triggers = [new() { Talent = "test_buff", Key = "buff", On = on, Kind = "buff", Duration = 2.5 }] }
-        };
-        var pack = Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(rules).Compiled);
-        var build = BuildSnapshot.Create(rules).WithEquipment("primary_weapon", "gun").WithTalentSelection("primary_weapon", "talent", "test_buff");
-        return (pack, build);
     }
 
     // Reload-finished talents (On Empty, Frenzy, Overflowing): the reload from 1 s completes at 3 s, so a reload_end buff
@@ -1372,6 +1379,15 @@ public sealed partial class DummyWeaponSimulatorTests
         var pack = Tiny(("enemy_target_armor", 0), ("enemy_target_health", 0), ("out_of_cover_damage_factor", 1), ("damage_to_armor", 0), ("health_damage", 0));
         Assert.Equal("target-invalid", Assert.Throws<SimulationException>(() => DummyWeaponSimulator.RunAgainstTargets(pack, Build(pack), Context,
             cancellationToken: TestContext.Current.CancellationToken)).Code);
+    }
+
+    [Fact]
+    public void NoTargetNamesTheSettingThatChoosesOne()
+    {
+        var pack = CommittedPack();
+        var refusal = Assert.Throws<SimulationException>(() => DummyWeaponSimulator.RunAgainstTargets(pack, Equip(pack.Pack, "primary_weapon_acr"),
+            Context.SetItem(GamePack.WeaponSlotSelector, "primary_weapon").SetItem("enemy_target", "0"), cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal(("target-invalid", "The fight's target has no health: choose an enemy in Enemy Target Profile"), (refusal.Code, refusal.Message));
     }
 
     private sealed class InlineProgress(Action<SimulationProgress> report) : IProgress<SimulationProgress>

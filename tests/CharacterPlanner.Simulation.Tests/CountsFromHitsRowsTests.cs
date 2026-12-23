@@ -5,12 +5,28 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
+public abstract partial class FightTests
+{
+    private protected static DummyFightResult R221Fight(BuildSnapshot build, int target, DummyFightOptions options, int hitRate = 0, params (string Key, string Value)[] settings) =>
+        DummyWeaponSimulator.RunAgainstTargets(CommittedPack(), build,
+            settings.Aggregate(Context.Add("enemy_target", target.ToString(CultureInfo.InvariantCulture)).Add("enemy_difficulty", "1")
+                .Add("enemy_hit_rate", hitRate.ToString(CultureInfo.InvariantCulture)).Add("practical_headshot_share", "0"), (next, setting) => next.SetItem(setting.Key, setting.Value)),
+            options with { Duration = 120, Mode = SimulationMode.Random, Iterations = 1, Seed = 1, DriveSimpleBuffs = true, CaptureFirstFightEvents = true },
+            cancellationToken: TestContext.Current.CancellationToken);
+
+    private protected static void Uptime(DummyFightResult result, string key, double seconds, double mean)
+    {
+        Assert.Equal(seconds, result.TimedTriggerUptime[key].Seconds, 2);
+        Assert.Equal(mean, result.TimedTriggerUptime[key].MeanStacks ?? 0, 3);
+    }
+}
+
 /// <summary>
 /// ADR 0059's rows, from r221.candidate.1 (R221): Precision Strike's stacks from far kills spent by a near hit, Intimidate's count from
 /// bonus armor, Prima Donna's count spent by hits taken, and Busy Little Bee's count cashed in at a swap. The fights reproduce ShadeTech's
 /// R221 figures (120 s, seed 1, Normal, no headshots, the six 5.11 Tactical pieces).
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class CountsFromHitsRowsTests : FightTests
 {
     [Fact]
     public void TheCommittedPackCarriesR221sRows()
@@ -66,19 +82,6 @@ public sealed partial class DummyWeaponSimulatorTests
                 .WithModSelection("sidearm", "optics", "weapon_mod_optics_bee_s_focus").WithModSelection("sidearm", "underbarrel", "weapon_mod_underbarrel_bee_s_strength");
         }
         return talents.Aggregate(build, (next, talent) => next.WithTalentSelection(talent.Slot, "talent", talent.Talent));
-    }
-
-    private static DummyFightResult R221Fight(BuildSnapshot build, int target, DummyFightOptions options, int hitRate = 0, params (string Key, string Value)[] settings) =>
-        DummyWeaponSimulator.RunAgainstTargets(CommittedPack(), build,
-            settings.Aggregate(Context.Add("enemy_target", target.ToString(CultureInfo.InvariantCulture)).Add("enemy_difficulty", "1")
-                .Add("enemy_hit_rate", hitRate.ToString(CultureInfo.InvariantCulture)).Add("practical_headshot_share", "0"), (next, setting) => next.SetItem(setting.Key, setting.Value)),
-            options with { Duration = 120, Mode = SimulationMode.Random, Iterations = 1, Seed = 1, DriveSimpleBuffs = true, CaptureFirstFightEvents = true },
-            cancellationToken: TestContext.Current.CancellationToken);
-
-    private static void Uptime(DummyFightResult result, string key, double seconds, double mean)
-    {
-        Assert.Equal(seconds, result.TimedTriggerUptime[key].Seconds, 2);
-        Assert.Equal(mean, result.TimedTriggerUptime[key].MeanStacks ?? 0, 3);
     }
 
     [Fact]

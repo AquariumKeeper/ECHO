@@ -8,7 +8,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// ADR 0046: Ember Engine's rows (R193, on R192's readings and the owner's calls): Spontaneous Combustion's roll on the player's statuses, its debuff held on
 /// each enemy for the triggering burn's run, and the burning row's factor, with burn_tick_damage reading it.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class EmberEnginePackTests : FightTests
 {
     [Fact]
     public void TheCommittedEmberEngineRowsAreR193s()
@@ -17,7 +17,8 @@ public sealed partial class DummyWeaponSimulatorTests
         const string talent = "gear_talent_spontaneous_combustion";
         Assert.Equal([
             new SimTriggerDefinition { Talent = talent, Key = "target_burning", On = "status_applied", Kind = "status", Status = "burning", Duration = 7, ApplyNow = true,
-                OnStatuses = ["bleeding", "blinded", "disoriented", "ensnared", "poisoned", "shocked", "disrupted"], ChanceStat = "combustion_burn_chance", BlockFor = 0.5 },
+                OnStatuses = ["bleeding", "blinded", "disoriented", "ensnared", "poisoned", "shocked", "disrupted"], ChanceStat = "combustion_burn_chance", BlockFor = 0.5,
+                AnyEnemy = true },
             new SimTriggerDefinition { Talent = talent, Key = "combustion_initial_burn_debuff", On = "status_applied", Kind = "buff", WhileNewlyOn = "burning", DurationFromStatus = true,
                 DurationBonusStat = "combustion_debuff_duration_bonus", BlockedBy = talent, ResetOn = "target_death", NoRenew = true }],
             pack.Simulation.Triggers.Where(rule => rule.Talent == talent), new TriggerComparer());

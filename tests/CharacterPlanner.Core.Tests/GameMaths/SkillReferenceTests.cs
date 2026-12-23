@@ -34,9 +34,13 @@ public sealed class SkillReferenceTests
     [Fact]
     public void G181TheHowlsMarkIsFixed() => Check(TierSweep, Full, [new("skill_the_howl", 20, None)], "mark_duration_seconds", Scaled);
 
-    /// <summary>G181: The Howl's shock follows the tier alone (R54).</summary>
+    /// <summary>
+    /// G181: The Howl's shock follows the tier (R54) and, since build 6691917, Status Effects: × (1 + 3 + 0.1), the fixture's 300% and
+    /// the 10% skill efficiency that effective Status Effects reads.
+    /// </summary>
     [Fact]
-    public void G181TheHowlsShockTakesNoBonus() => Check(TierSweep, Full, [new("skill_the_howl", 3, [0, 0.6, 0.7, 0.8, 0.9, 1, 1.5])], "shock_duration_seconds", Scaled);
+    public void G181TheHowlsShockTakesStatusEffects() =>
+        Check(TierSweep, Full, [new("skill_the_howl", 3, [0, 0.6, 0.7, 0.8, 0.9, 1, 1.5])], "shock_duration_seconds", (tc, tier) => Scaled(tc, tier) * 4.1);
 
     /// <summary>G181: the Jammer Pulse's charge time reference.</summary>
     [Fact]

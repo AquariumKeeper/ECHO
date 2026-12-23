@@ -8,7 +8,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// ADR 0047: Heatstroke's key from the Incinerator Turret's own burn (a status observer with fromSkill) and Chain Combustion's chain from it, R196's
 /// rows on the committed pack against the same pack without them: four Ortiz: Exuro pieces, the ACR and the turret.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class ExuroTests : FightTests
 {
     private static readonly SimTriggerDefinition HeatstrokeRow = new()
     { Talent = "gear_talent_heatstroke", Key = "exuro_target_ignited_by_prototype", Kind = "status", Status = "burning", FromSkill = "skill_incinerator_turret" };

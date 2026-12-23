@@ -8,7 +8,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// ShadeTech's R223 figures (120 s, seed 1, target 5 at Normal, no enemy fire, no headshots, 1 s swaps; the ACR with the Centurion
 /// Scabbard and 5.11 Tactical in the other five gear slots).
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class CounterRowsTests : FightTests
 {
     [Fact]
     public void TheCommittedPackCarriesR223sRow()

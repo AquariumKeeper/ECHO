@@ -7,7 +7,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// <summary>ADR 0053, stage 3b: a cooldown grant naming one skill (In Plain Sight's Decoy reset). It cuts that skill's running cooldown;
 /// with the skill out or ready it's held, once, and lands as its cooldown next starts; under a rotation it's dropped as its weapon leaves the
 /// hand.</summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class SkillCooldownGrantTests : FightTests
 {
     private const string PlainSight = "weapon_talent_in_plain_sight";
 

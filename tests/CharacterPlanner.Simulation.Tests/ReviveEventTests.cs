@@ -7,7 +7,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// gates a rule below a stat's value, read before the event, as <see cref="SimTriggerDefinition.WhileStatAtLeast"/> does at or above it
 /// (Combat Medic's +1 skill tier below tier 6, Overcharge at it).
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class ReviveEventTests : FightTests
 {
     private const string CombatMedic = "gear_talent_combat_medic";
 

@@ -58,7 +58,8 @@ R160 (ShadeTech, R160_SOURCE_REVIEW.md), read from the source without running it
   throw no grenades. **Machines stop:** disrupted skill objects fizzle, and automated turrets skip their shooting. The pack's
   **target 2** is all machines: 21 of its 27 declarations are automated turrets, the rest deployment boxes, Wardenclyffe units, an
   electric pulse and a crane. Targets 1 and 3 to 6 are human, with a few drones among 1 and 3.
-  No immunity timer; how role resistance (0.2 veteran to 0.35 named) and diminishing returns shorten it isn't in the data.
+  No immunity timer; how role resistance (0.2 veteran to 0.35 named) and diminishing returns shorten it isn't in the data. (R267 later read
+  the resistance; see ADR 0075.)
 - **The Jammer Pulse** reaches a sphere around the **player** within its radius (20 m at tier 0), with a clear line (inferred). The
   status lands once as the pulse fires, after the 2 s charge and up to 0.5 s of animation. Duration and radius as the pack's;
   cooldown 30 s from the use. Its EMP damage reaches only machines; ordinary NPCs mitigate all of it.
@@ -120,7 +121,8 @@ The owner's calls (2026-11-22), each the recommendation:
 
 ## Simplifications
 
-- **Resistance and diminishing returns** don't shorten disrupt (not in the data), as for the other control statuses.
+- **Resistance and diminishing returns** don't shorten disrupt (not in the data), as for the other control statuses. Since
+  `r269.candidate.1` (ADR 0075) resistance shortens them all; diminishing returns still don't.
 - **A line of sight** isn't checked: every enemy in reach is disrupted.
 - **The Jammer's timing:** 2 s, not the up to 0.5 s of animation after the charge; a tap's half radius isn't played.
 - **Between enemies** (the player moving to the next, or a kill's gap), a control use reaches nobody, as before. A pulse measured

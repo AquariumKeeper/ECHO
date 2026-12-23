@@ -4,16 +4,11 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
-/// <summary>
-/// ADR 0060 stages 3a and 3b: Counter's groups (<see cref="SimSwapCycle"/>). In driven fights with a weapon rotation each swap drawing the
-/// primary or secondary steps offense, handling, offense, ..., each held 12 s or until the next step, none before the first; a swap to the
-/// sidearm does nothing; entering handling refills the drawn weapon. Other fights keep the user's setting.
-/// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public abstract partial class FightTests
 {
-    private const string CounterKey = "counter_buff_group", CounterTalent = "gear_talent_counter";
+    private protected const string CounterKey = "counter_buff_group", CounterTalent = "gear_talent_counter";
 
-    private static readonly SimSwapCycle CounterRow = new()
+    private protected static readonly SimSwapCycle CounterRow = new()
     {
         Talent = CounterTalent,
         Key = CounterKey,
@@ -22,7 +17,15 @@ public sealed partial class DummyWeaponSimulatorTests
         Duration = 12,
         Refill = "handling"
     };
+}
 
+/// <summary>
+/// ADR 0060 stages 3a and 3b: Counter's groups (<see cref="SimSwapCycle"/>). In driven fights with a weapon rotation each swap drawing the
+/// primary or secondary steps offense, handling, offense, ..., each held 12 s or until the next step, none before the first; a swap to the
+/// sidearm does nothing; entering handling refills the drawn weapon. Other fights keep the user's setting.
+/// </summary>
+public sealed class CounterEngineTests : FightTests
+{
     [Fact]
     public void ASwapCycleStepsAtSwapsIntoItsSlotsAndKeepsItsPlace()
     {

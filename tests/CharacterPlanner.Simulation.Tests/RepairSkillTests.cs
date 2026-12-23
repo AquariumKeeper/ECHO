@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using CharacterPlanner.Core.Builds;
 using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
@@ -7,7 +8,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// ADR 0030: repair skills in fights, on the rules from r149.candidate.1 (R149), shaped as R148 reads each skill (owner's calls,
 /// 2026-11-21): used once armor is below full, the player in range, checks of the armor at the source's own ticks.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class RepairSkillTests : FightTests
 {
     // The committed pack, whose rule for the skill must be this one field by field; with outputs' formulas replaced where a test needs
     // it (the Restorer's 90 s cooldown cut to 5 s, so its next use comes within a fight).
@@ -98,11 +99,13 @@ public sealed partial class DummyWeaponSimulatorTests
     };
 
     // A player with armor (the repairs restore armor only) under enemy fire, the skill in slot 1; or no skill.
-    private static DummyFightResult RepairFight(CompiledPackExpressions pack, string? skill, double duration = 30, bool incoming = true, bool hits = true, string? enemyHitRate = null)
+    private static DummyFightResult RepairFight(CompiledPackExpressions pack, string? skill, double duration = 30, bool incoming = true, bool hits = true, string? enemyHitRate = null,
+        Func<BuildSnapshot, BuildSnapshot>? change = null)
     {
         var build = Equip(pack.Pack, "primary_weapon_acr", "mask_badger_tuff_mask", "chest_badger_tuff_chest", "backpack_badger_tuff_backpack",
             "gloves_badger_tuff_gloves", "holster_badger_tuff_holster", "knees_badger_tuff_kneepads");
         if (skill is not null) { build = build.WithActiveSkillSelection("skill_slot_1", skill); }
+        if (change is not null) { build = change(build); }
         var context = Context.Add("practical_hit_rate", "90").Add("enemy_target", "6").Add("enemy_difficulty", "1");
         if (enemyHitRate is not null) { context = context.Add("enemy_hit_rate", enemyHitRate); }
         return DummyWeaponSimulator.RunAgainstTargets(pack, build, hits ? context : context.Add("enemy_hit_rate", "0"), new()
@@ -226,5 +229,71 @@ public sealed partial class DummyWeaponSimulatorTests
         var result = RepairFight(RepairPack(TrapRule), "skill_repair_trap", incoming: false);
         Assert.Empty(SkillRepairs(result));
         Assert.Contains("Run without skills used only once armor falls, since enemy fire is off: Repair Trap (used once armor is below full)", result.Limitations);
+    }
+
+    private const string IncomingRepairsNote = "Incoming Repairs raises only the armor the player's own repair skills repair, by its share, as the character screen words it (not confirmed in game)";
+
+    // Three gear mods at their most, 60% in all.
+    private static BuildSnapshot WithIncomingRepairs(BuildSnapshot build) => new[] { "mask", "chest", "backpack" }.Aggregate(build, (current, slot) =>
+        current.WithModSelection(slot, "mod_1", "incoming_repairs_gear_mod").WithModRoll(slot, "mod_1", 0.2));
+
+    // The skill repairing 5,000, less than a hit takes, so that no repair fills the armor.
+    private static CompiledPackExpressions SmallRepair(CompiledPackExpressions pack, string skill, string output)
+    {
+        Assert.Contains(pack.Pack.ActiveSkills.Single(entry => entry.ID == skill).PreviewOutputs, entry => entry.ID == output);
+        return Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(pack.Pack with
+        {
+            ActiveSkills = [.. pack.Pack.ActiveSkills.Select(entry => entry.ID != skill ? entry : entry with
+            {
+                PreviewOutputs = [.. entry.PreviewOutputs.Select(preview => preview.ID == output ? preview with { Formula = "5000" } : preview)]
+            })]
+        }).Compiled);
+    }
+
+    // R240, and the owner's call of 2026-12-11: what the player's own repair skills repair is raised by the stat, however it lands.
+    [Theory]
+    [InlineData("skill_fixer_drone", "repair")]
+    [InlineData("skill_repair_trap", "repair")]
+    [InlineData("skill_restorer_hive", "repair")]
+    [InlineData("skill_mender_seeker_mine", "repair_rate")]
+    [InlineData("skill_reinforcer_chem_launcher", "repair_over_time")]
+    public void IncomingRepairsRaisesWhatARepairSkillRepairs(string skill, string output)
+    {
+        var pack = SmallRepair(CommittedPack(), skill, output);
+        double Largest(DummyFightResult result) => SkillRepairs(result).Max(repair => repair.Damage);
+        var plain = RepairFight(pack, skill);
+        var raised = RepairFight(pack, skill, change: WithIncomingRepairs);
+        Assert.DoesNotContain(IncomingRepairsNote, plain.Limitations);
+        Assert.Contains(IncomingRepairsNote, raised.Limitations);
+        Assert.Equal(1.6, Largest(raised) / Largest(plain), 9);
+    }
+
+    [Theory]
+    [InlineData(1.2)]
+    [InlineData(0)]
+    public void IncomingRepairsRaisesWhatEachLeechRepairs(double delay)
+    {
+        // The stat as the pack's formula here, the Leech's fight having no mods.
+        var pack = SmallRepair(LeechPack(repairDelay: delay), LeechHive, "repair");
+        var raised = Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(pack.Pack with
+        {
+            Stats = [.. pack.Pack.Stats.Select(stat => stat.ID == "incoming_repairs" ? stat with { Formula = "0.6" } : stat)]
+        }).Compiled);
+        double Largest(CompiledPackExpressions compiled) => LeechFight(compiled, after: 2).FirstFightEvents.Where(entry => entry.Kind == DummyEventKind.ArmorRepaired).Max(entry => entry.Damage);
+        Assert.Equal(1.6, Largest(raised) / Largest(pack), 9);
+    }
+
+    [Fact]
+    public void IncomingRepairsLeavesOtherRepairsAlone()
+    {
+        // Regeneration, with no skill: the same fight with the stat and without.
+        BuildSnapshot Regenerating(BuildSnapshot build) => build.WithAttributeRoll("mask", "minor_1", new("armor_regeneration_gear_minor", 4000));
+        var pack = CommittedPack();
+        var plain = RepairFight(pack, null, change: Regenerating);
+        var raised = RepairFight(pack, null, change: build => WithIncomingRepairs(Regenerating(build)));
+        Assert.True(plain.Incoming!.ArmorRepaired > 0);
+        Assert.Equal(plain.Incoming.ArmorRepaired, raised.Incoming!.ArmorRepaired);
+        Assert.Equal(plain.Incoming.DamageTaken, raised.Incoming.DamageTaken);
+        Assert.Contains(IncomingRepairsNote, raised.Limitations);
     }
 }

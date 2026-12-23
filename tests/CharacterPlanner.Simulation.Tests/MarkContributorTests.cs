@@ -7,7 +7,7 @@ namespace CharacterPlanner.Simulation.Tests;
 
 /// <summary>ADR 0052, stage 3a and 3c: Camaraderie's gain at a marked death, its own plus one for each listed skill whose damage reached the
 /// enemy since its mark began, and the note that a dummy never dies.</summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class MarkContributorTests : FightTests
 {
     private const string Camaraderie = "gear_talent_camaraderie", CamaraderieStacks = "camaraderie_stacks", CamaraderieMark = "camaraderie_marked";
 

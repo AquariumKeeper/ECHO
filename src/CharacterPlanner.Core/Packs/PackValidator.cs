@@ -221,7 +221,7 @@ public static partial class PackValidator
                 // phased distance rule, which always sets a value, may drive a selector that has one.
                 if (selector.Default.Length > 0 && !selector.Values.Contains(selector.Default))
                 { Error("selector-default", path + ".default", "A selector's default must be one of its values"); }
-                if (selector.Default.Length > 0 && pack.Simulation.Triggers.Any(rule => rule.Key == selector.ID && !(rule.Kind == "distance" && !rule.Phases.IsDefaultOrEmpty)))
+                if (selector.Default.Length > 0 && pack.Simulation.Triggers.Any(rule => rule.Drives(selector.ID) && !(rule.Kind == "distance" && !rule.Phases.IsDefaultOrEmpty)))
                 { Error("selector-default", path + ".default", "A selector with a default can only be driven by a distance rule with phases"); }
             }
         }

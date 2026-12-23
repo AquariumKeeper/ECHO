@@ -4,12 +4,18 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
+public abstract partial class FightTests
+{
+    private protected static double[] EventTimes(DummyFightResult result, DummyEventKind kind) =>
+        [.. result.FirstFightEvents.Where(entry => entry.Kind == kind).Select(entry => entry.Time)];
+}
+
 /// <summary>
 /// ADR 0035: the Jammer Pulse and EMP Sticky Bomb, on the committed rows (R161, r161.candidate.1; the owner's calls, 2026-11-22).
 /// Disrupt is a control status talents see, which stops a machine's fire (target 2) as shock does and leaves a human's; the Jammer's
 /// lands after its 2 s charge on every enemy within its radius of the player, the sticky's at the use for 15 s.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class JammerDisruptTests : FightTests
 {
     private const double JammerCharge = 2;
 
@@ -49,9 +55,6 @@ public sealed partial class DummyWeaponSimulatorTests
             CaptureFirstFightEvents = true
         }, cancellationToken: TestContext.Current.CancellationToken);
     }
-
-    private static double[] EventTimes(DummyFightResult result, DummyEventKind kind) =>
-        [.. result.FirstFightEvents.Where(entry => entry.Kind == kind).Select(entry => entry.Time)];
 
     [Fact]
     public void DisruptStopsAMachinesFireWhileItLasts()
@@ -252,9 +255,10 @@ public sealed partial class DummyWeaponSimulatorTests
     }
 
     // Wicked (18% weapon damage for 20 s as the player applies a status), in a 10 s fight at the given distances.
-    private static double WickedSeconds(string? skill, double? distance, params double[] distances)
+    private static double WickedSeconds(string? skill, double? distance, params double[] distances) => WickedSecondsOn(CommittedPack(), skill, distance, distances);
+
+    private static double WickedSecondsOn(CompiledPackExpressions pack, string? skill, double? distance, params double[] distances)
     {
-        var pack = CommittedPack();
         var build = WithTalent(pack.Pack, Equip(pack.Pack, "primary_weapon_acr"), "gear_talent_wicked");
         if (skill is not null) { build = build.WithActiveSkillSelection("skill_slot_1", skill); }
         var several = distances.Length > 0;
@@ -288,10 +292,34 @@ public sealed partial class DummyWeaponSimulatorTests
     }
 
     [Fact]
-    public void APulseReachingOnlyOtherEnemiesFiresNoEvent()
+    public void APulseReachingOnlyOtherEnemiesFiresNoEventWithoutAnyEnemy()
     {
-        // Events stay the enemy being shot's: at 30 m it's out of reach, so the pulse on the two at 10 m gives Wicked nothing.
-        Assert.Equal(0, WickedSeconds("skill_jammer_pulse", null, 30, 10, 10), 9);
-        Assert.Equal(10 - JammerCharge, WickedSeconds("skill_jammer_pulse", null, 10, 30, 30), 9);
+        // A rule without anyEnemy hears the enemy being shot alone: at 30 m it's out of reach, so the pulse on the two at 10 m gives Wicked
+        // nothing. Wicked's rows hear any enemy since r272 (R272, ADR 0076), so the same pulse turns it on as one reaching the enemy being
+        // shot does.
+        var committed = CommittedPack();
+        var plain = Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(committed.Pack with
+        {
+            Simulation = committed.Pack.Simulation with
+            {
+                Triggers = [.. committed.Pack.Simulation.Triggers.Select(rule => rule.Talent == "gear_talent_wicked" ? rule with { AnyEnemy = false } : rule)]
+            }
+        }).Compiled);
+        Assert.Equal(0, WickedSecondsOn(plain, "skill_jammer_pulse", null, 30, 10, 10), 9);
+        Assert.Equal(10 - JammerCharge, WickedSecondsOn(plain, "skill_jammer_pulse", null, 10, 30, 30), 9);
+        Assert.Equal(10 - JammerCharge, WickedSeconds("skill_jammer_pulse", null, 30, 10, 10), 9);
+    }
+
+    [Theory]
+    [InlineData("skill_jammer_pulse", 1.5)]
+    [InlineData("skill_jammer_pulse", 2)]
+    [InlineData("skill_the_howl", 0.5)]
+    public void ADelayedSkillUsedJustBeforeTheEndLandsNothing(string skill, double duration)
+    {
+        // Used at 0 s, its effects are due at the fight's end or after it. It ended the fight with an error.
+        var result = JammerFight(JammerPack(), "2", skill, duration);
+        Assert.False(result.TargetStatusUptime.TryGetValue("disrupted", out var uptime) && uptime.Seconds > 0);
+        Assert.DoesNotContain(result.FirstFightEvents, entry => entry.Time >= duration);
+        Assert.Contains(result.FirstFightEvents, entry => entry.Kind == DummyEventKind.Shot);
     }
 }

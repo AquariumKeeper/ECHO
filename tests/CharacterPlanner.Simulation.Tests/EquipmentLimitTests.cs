@@ -3,7 +3,7 @@ using CharacterPlanner.Core.Engine;
 
 namespace CharacterPlanner.Simulation.Tests;
 
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class EquipmentLimitTests : FightTests
 {
     [Theory]
     [InlineData(false)]

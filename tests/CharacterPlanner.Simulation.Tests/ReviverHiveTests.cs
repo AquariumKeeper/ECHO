@@ -6,14 +6,10 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
-/// <summary>
-/// ADR 0037 (the Reviver Hive), on the committed rows (R166, r166.candidate.1) with what a test needs set: a player going down with the hive out is out of the fight until its
-/// revive, fire landing on a downed pool, then back at full health with a share of armor, immune for 5 s (the owner's calls, 2026-11-23).
-/// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public abstract partial class FightTests
 {
-    private const double ReviveSeconds = 2.9;
-    private static readonly SimSkillRevive SoftRevive = new()
+    private protected const double ReviveSeconds = 2.9;
+    private protected static readonly SimSkillRevive SoftRevive = new()
     {
         Armor = "revive_armor_share",
         Seconds = "revive_seconds",
@@ -26,7 +22,7 @@ public sealed partial class DummyWeaponSimulatorTests
     };
 
     // The committed pack with the Reviver Hive's revive and outputs set, a 180 s cooldown unless told.
-    private static CompiledPackExpressions RevivePack(SimSkillRevive? revive = null, string cooldown = "180", string armor = "0.25", double seconds = ReviveSeconds)
+    private protected static CompiledPackExpressions RevivePack(SimSkillRevive? revive = null, string cooldown = "180", string armor = "0.25", double seconds = ReviveSeconds)
     {
         var committed = CommittedPack();
         return Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(committed.Pack with
@@ -48,7 +44,7 @@ public sealed partial class DummyWeaponSimulatorTests
         }).Compiled);
     }
 
-    private static DummyFightResult ReviveFight(CompiledPackExpressions pack, string? skill = "skill_reviver_hive", double duration = 20, string? second = null, bool driven = true,
+    private protected static DummyFightResult ReviveFight(CompiledPackExpressions pack, string? skill = "skill_reviver_hive", double duration = 20, string? second = null, bool driven = true,
         RotationOptions? rotation = null, int? kits = null, bool incoming = true, double secondAfter = 0, string target = "6",
         Func<BuildSnapshot, BuildSnapshot>? change = null, Func<DummyFightOptions, DummyFightOptions>? with = null, string attackers = "1", string enemyHits = "100")
     {
@@ -76,7 +72,14 @@ public sealed partial class DummyWeaponSimulatorTests
         return DummyWeaponSimulator.RunAgainstTargets(pack, change?.Invoke(build) ?? build, Context.Add("practical_hit_rate", "1").Add("enemy_target", target).Add("enemy_difficulty", "1").Add("enemy_hit_rate", enemyHits)
             .Add(DummyFightOptions.AttackersInput, attackers), with?.Invoke(options) ?? options, cancellationToken: TestContext.Current.CancellationToken);
     }
+}
 
+/// <summary>
+/// ADR 0037 (the Reviver Hive), on the committed rows (R166, r166.candidate.1) with what a test needs set: a player going down with the hive out is out of the fight until its
+/// revive, fire landing on a downed pool, then back at full health with a share of armor, immune for 5 s (the owner's calls, 2026-11-23).
+/// </summary>
+public sealed class ReviverHiveTests : FightTests
+{
     private static double FirstTime(DummyFightResult result, DummyEventKind kind) => EventTimes(result, kind)[0];
 
     private static (double Armor, double Health) PlayerPools(CompiledPackExpressions pack)

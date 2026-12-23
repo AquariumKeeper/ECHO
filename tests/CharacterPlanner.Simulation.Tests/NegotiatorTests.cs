@@ -180,7 +180,7 @@ public sealed partial class IncomingFightTests
         // One enemy at a time, nobody else holds a mark, so nothing is shared; the note names the talent.
         var alone = Run(Negotiator(3), Options with { Duration = 20, DriveSimpleBuffs = true });
         Assert.DoesNotContain(alone.FirstFightEvents, entry => entry.Kind == DummyEventKind.TalentBlast);
-        Assert.Contains("These shares find nobody, since the fight has no several enemies at once: Test", alone.Limitations);
+        Assert.Contains("These shares find nobody, since the fight has one enemy at a time: Test", alone.Limitations);
         // Several enemies but no moves between them: each dies with its mark before another is marked.
         var unmoved = Run(Negotiator(3, health: 25), Group(20, 3));
         Assert.DoesNotContain(unmoved.FirstFightEvents, entry => entry.Kind == DummyEventKind.TalentBlast);

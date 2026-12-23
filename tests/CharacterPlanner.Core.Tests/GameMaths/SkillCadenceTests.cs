@@ -101,7 +101,9 @@ public sealed class SkillCadenceTests
                         else { ordinary.Add(output); }
                     }
                     Assert.True(ordinary.Select(Describe).SequenceEqual(WithoutAssumedOutputs(baseline.ActiveSkillPreviews[slot].Outputs)), $"{label}: cadence changed ordinary outputs");
-                    Assert.False(got.ActiveSkillPreviews[other].Outputs.Any(output => output.Id.StartsWith("assumed_", StringComparison.Ordinal)), $"{label}: cadence leaked to another skill");
+                    // The other skill's outputs, its own assumed ones too (the Striker Drone's firing rate since R251), don't move with the turret's cadence.
+                    Assert.True(got.ActiveSkillPreviews[other].Outputs.Select(Describe).SequenceEqual(baseline.ActiveSkillPreviews[other].Outputs.Select(Describe)),
+                        $"{label}: cadence leaked to another skill");
                     if (expected is null)
                     {
                         Assert.True(estimates.Count == 0, $"{label}: disabled preview is visible");

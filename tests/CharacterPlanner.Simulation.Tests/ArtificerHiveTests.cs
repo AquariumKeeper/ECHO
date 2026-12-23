@@ -5,14 +5,18 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
+public abstract partial class FightTests
+{
+    private protected const string ArtificerHive = "skill_artificer_hive";
+}
+
 /// <summary>
 /// ADR 0031 stages 2b and 2c: the Artificer Hive in fights, on the committed rows (R151, r151.candidate.1): charges to the build's other
 /// skill while its use runs, 5 m from the hive (0.75 s flights), each turning on a 10 s bonus that refreshes and adding the refresh seconds
 /// to the use, and pulses while holstered.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class ArtificerHiveTests : FightTests
 {
-    private const string ArtificerHive = "skill_artificer_hive";
     private const string ArtificerKey = "artificer_bonus_active";
 
     // The committed pack with the Assault Turret's window cut so a lengthened use shows inside the fight, and the holstered pulses taken

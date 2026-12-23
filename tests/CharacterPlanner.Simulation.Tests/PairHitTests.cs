@@ -3,15 +3,18 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
+public abstract partial class FightTests
+{
+    private protected const string BinaryTalent = "weapon_talent_binary_trigger", PairCount = "test_pair_count";
+}
+
 /// <summary>
 /// ADR 0062 stage 3b: the event <c>pair_hit</c>. Each weapon's bullets count from 1 in a fight, odd ones pulls and even ones releases; a release
 /// landing on the enemy its pull landed on, the pull not having killed it, fires it (Binary Trigger's stacks). A test rule counts it in stacks
 /// that each live 0.01 s, so the time with stacks is 0.01 s a pair (the Merciless fires every 0.15 s).
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class PairHitTests : FightTests
 {
-    private const string BinaryTalent = "weapon_talent_binary_trigger", PairCount = "test_pair_count";
-
     private static CompiledPackExpressions PairPack(string[]? weaponTags = null)
     {
         var pack = CommittedPack().Pack;

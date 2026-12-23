@@ -4,9 +4,9 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
-public sealed partial class DummyWeaponSimulatorTests
+public abstract partial class FightTests
 {
-    private static (CompiledPackExpressions Pack, BuildSnapshot Build) RotatingBuff(string on = "hit", bool gear = false,
+    private protected static (CompiledPackExpressions Pack, BuildSnapshot Build) RotatingBuff(string on = "hit", bool gear = false,
         string owner = "primary_weapon", double duration = 100,
         Func<GamePack, GamePack>? change = null)
     {
@@ -29,6 +29,13 @@ public sealed partial class DummyWeaponSimulatorTests
         return (compiled, build);
     }
 
+    private protected static double[] Times(DummyFightResult result, DummyEventKind kind) => [.. result.FirstFightEvents.Where(entry => entry.Kind == kind).Select(entry => entry.Time)];
+
+    private protected static double[] Shots(DummyFightResult result) => [.. result.FirstFightEvents.Where(entry => entry.Kind == DummyEventKind.Shot).Select(entry => entry.Time)];
+}
+
+public sealed class DrivenRotationTests : FightTests
+{
     private static DummyFightOptions DrivenRotation(double duration = 7) => new()
     {
         Duration = duration,
@@ -55,8 +62,6 @@ public sealed partial class DummyWeaponSimulatorTests
             CoverSeconds = cover
         }, retargetDelay: 0, cancellationToken: TestContext.Current.CancellationToken);
     }
-
-    private static double[] Times(DummyFightResult result, DummyEventKind kind) => [.. result.FirstFightEvents.Where(entry => entry.Kind == kind).Select(entry => entry.Time)];
 
     [Fact]
     public void AnEmptyWeaponsSwapStartsAtTheCoverBoundaryAndCarriesOn()
@@ -559,8 +564,6 @@ public sealed partial class DummyWeaponSimulatorTests
         Assert.Equal((0d, 0d), (result.Swaps, result.Reloads));
         Assert.DoesNotContain(result.FirstFightEvents, entry => entry.Kind is DummyEventKind.SwapStarted or DummyEventKind.SwapCompleted);
     }
-
-    private static double[] Shots(DummyFightResult result) => [.. result.FirstFightEvents.Where(entry => entry.Kind == DummyEventKind.Shot).Select(entry => entry.Time)];
 
     // One round each, a shot every 1.5 s, and a refill on some whole seconds.
     private static (CompiledPackExpressions Pack, BuildSnapshot Build) SecondRefill(long count, bool both = false) => RotatingBuff("second", gear: true, change: rules => rules with

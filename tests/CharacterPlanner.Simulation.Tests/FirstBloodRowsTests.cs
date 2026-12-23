@@ -10,7 +10,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// (random mode, seed 1, one iteration, 60 s, no enemy fire, every shot hitting, no critical hit chance) on builds as the CLI makes them:
 /// the weapon as primary and 5.11 Tactical in the six gear slots, First Blood on the M700 Tactical's talent slot.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class FirstBloodRowsTests : FightTests
 {
     private const string FirstBloodScoped = "first_blood_scoped";
 

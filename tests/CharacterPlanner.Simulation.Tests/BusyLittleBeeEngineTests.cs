@@ -4,15 +4,18 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
+public abstract partial class FightTests
+{
+    private protected const string BeeKey = "busy_little_bee_stacks", BeeTalent = "weapon_talent_busy_little_bee";
+}
+
 /// <summary>
 /// ADR 0059 stage 3d: Busy Little Bee's count (<see cref="SimSwapStacks"/>). In driven fights with a weapon rotation the Bee counts the
 /// enemies it hits, each once until the count clears, up to 10; a swap away from it cashes the count in as a 10 s bonus holding it, and
 /// clears it. Other fights keep the user's setting.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class BusyLittleBeeEngineTests : FightTests
 {
-    private const string BeeKey = "busy_little_bee_stacks", BeeTalent = "weapon_talent_busy_little_bee";
-
     private static readonly SimSwapStacks BeeRow = new() { Talent = BeeTalent, Key = BeeKey, Max = 10, Duration = 10 };
 
     [Fact]

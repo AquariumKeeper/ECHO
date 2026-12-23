@@ -148,4 +148,5 @@ Choices this ADR makes where R228 leaves the source open:
 
 Before the rows were adopted, fights read the four settings. Since `r229.candidate.1`, driven fights build Adaptive Instincts' head and
 body buffs and Binary Trigger's stacks, empowered shot and explosion from hits, and static and preview results keep the settings. The
-leg buff stays a setting everywhere.
+leg buff stayed a setting everywhere until `r266.candidate.1`, which drives it from leg hits; since `r268.candidate.1` the body count
+takes torso and arm hits (ADR 0074).

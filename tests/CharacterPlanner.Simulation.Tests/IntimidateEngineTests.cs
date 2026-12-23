@@ -9,7 +9,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// 0.3 s from the fight's start while the player has bonus armor, up to the cap, and goes to 0 at a tick without it, or while the player is
 /// down. Other fights keep the user's setting.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class IntimidateEngineTests : FightTests
 {
     private const string IntimidateKey = "intimidate_stacks";
 

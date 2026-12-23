@@ -4,12 +4,35 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
+public abstract partial class FightTests
+{
+    private protected static bool Taken(DummyEvent e) => e.Kind is DummyEventKind.EnemyHit or DummyEventKind.PlayerStatusTick && e.Damage > 0;
+
+    // Whether a hit was given back: repairs at its time, to armor and health, of its whole damage (there's no bonus armor in these fights,
+    // and nothing else repairs).
+    private protected static bool GivenBack(DummyFightResult result, DummyEvent hit) =>
+        Math.Abs(result.FirstFightEvents.Where(e => e.Kind is DummyEventKind.ArmorRepaired or DummyEventKind.HealthRepaired && e.Time == hit.Time).Sum(e => e.Damage) - hit.Damage) <= 1e-6;
+
+    // The count as each hit came, replayed from the fight's own events: from 5, one back every 5 s (a tick after the hits at its time),
+    // one spent by each hit given back.
+    private protected static IEnumerable<(DummyEvent Hit, int Count)> Counted(DummyFightResult result)
+    {
+        var (count, nextTick) = (5, 5d);
+        foreach (var hit in result.FirstFightEvents.Where(Taken))
+        {
+            while (nextTick < hit.Time) { (count, nextTick) = (Math.Min(count + 1, 5), nextTick + 5); }
+            yield return (hit, count);
+            if (GivenBack(result, hit)) { count--; }
+        }
+    }
+}
+
 /// <summary>
 /// ADR 0059 stage 3c: Prima Donna's count (<see cref="SimRepairStacks"/>). In driven fights under enemy fire the key starts at 5 and gains
 /// 1 every 5 s from the fight's start, up to 5; each hit taken with the talent in hand while it's above 0 spends 1, and the hit is given back.
 /// Other fights keep the user's setting.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class PrimaDonnaEngineTests : FightTests
 {
     private const string PrimaDonnaKey = "prima_donna_stacks", PrimaDonnaTalent = "weapon_talent_you_can_look_but_you_can_t_touch";
 
@@ -77,26 +100,6 @@ public sealed partial class DummyWeaponSimulatorTests
                 Rotation = rotate ? new("secondary_weapon", WeaponSwapMode.AfterKill) : null,
                 CaptureFirstFightEvents = true
             }, cancellationToken: TestContext.Current.CancellationToken);
-    }
-
-    private static bool Taken(DummyEvent e) => e.Kind is DummyEventKind.EnemyHit or DummyEventKind.PlayerStatusTick && e.Damage > 0;
-
-    // Whether a hit was given back: repairs at its time, to armor and health, of its whole damage (there's no bonus armor in these fights,
-    // and nothing else repairs).
-    private static bool GivenBack(DummyFightResult result, DummyEvent hit) =>
-        Math.Abs(result.FirstFightEvents.Where(e => e.Kind is DummyEventKind.ArmorRepaired or DummyEventKind.HealthRepaired && e.Time == hit.Time).Sum(e => e.Damage) - hit.Damage) <= 1e-6;
-
-    // The count as each hit came, replayed from the fight's own events: from 5, one back every 5 s (a tick after the hits at its time),
-    // one spent by each hit given back.
-    private static IEnumerable<(DummyEvent Hit, int Count)> Counted(DummyFightResult result)
-    {
-        var (count, nextTick) = (5, 5d);
-        foreach (var hit in result.FirstFightEvents.Where(Taken))
-        {
-            while (nextTick < hit.Time) { (count, nextTick) = (Math.Min(count + 1, 5), nextTick + 5); }
-            yield return (hit, count);
-            if (GivenBack(result, hit)) { count--; }
-        }
     }
 
     [Fact]

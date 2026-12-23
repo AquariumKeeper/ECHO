@@ -41,7 +41,7 @@ What fights have:
   - No event marks entering or leaving cover, and no key marks a peek. The nearest thing to time in cover is `simulation.coverStacks`
     (ADR 0049): a count each second from a phase's start, in open-variant fights only.
 - **Events and gates** buff and ready rules have:
-  - `headshot`, once a shot when any landed pellet rolled one; `reload` at a reload's start, then `reload_empty` when the magazine was
+  - `headshot`, once a shot when any pellet landing on a living enemy rolled one; `reload` at a reload's start, then `reload_empty` when the magazine was
     empty; `reload_end` at its end, if before the fight's. Refills (`refill`, `refillOnSwap`, `refillAtEnd`, the Precision Smart Cover)
     send none, and cancel a queued reload. No swap cuts a reload short; a down restarts it (ADR 0037). In both cycles most reloads fall
     behind cover, where enemy fire is blocked.

@@ -1,6 +1,6 @@
 namespace CharacterPlanner.Simulation.Tests;
 
-public sealed class IncomingDamageStateTests
+public sealed partial class IncomingDamageStateTests
 {
     [Fact]
     public void RegenerationUsesElapsedTimeAndActualPoolUpdates()

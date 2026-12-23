@@ -84,7 +84,38 @@ public sealed class CoverStacksStateTests
     }
 }
 
-public sealed partial class DummyWeaponSimulatorTests
+public abstract partial class FightTests
+{
+    // The committed pack, or the same pack without its cover counts.
+    private protected static CompiledPackExpressions WithUmbraRows(bool rows = true)
+    {
+        if (rows) { return CommittedPack(); }
+        var pack = CommittedPack().Pack;
+        return Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(pack with { Simulation = pack.Simulation with { CoverStacks = [] } }).Compiled);
+    }
+
+    private protected static DummyFightResult UmbraFight(CompiledPackExpressions pack, bool open = true, bool fire = false, double duration = 60, int iterations = 3) =>
+        DummyWeaponSimulator.RunAgainstTargets(pack, SetBuild(pack.Pack, "gear_set_umbra_initiative", 4),
+            Context.SetItem(GamePack.WeaponSlotSelector, "primary_weapon").Add("enemy_target", "6").Add("enemy_difficulty", "4").Add("enemy_hit_rate", fire ? "50" : "0")
+                .Add("umbra_light_stacks", "50").Add("umbra_light_active", "true"),
+            new()
+            {
+                Duration = duration,
+                Mode = SimulationMode.Random,
+                Iterations = iterations,
+                Seed = 1,
+                DriveSimpleBuffs = true,
+                IncludeIncoming = fire,
+                CaptureFirstFightEvents = true,
+                OpenSeconds = open ? 4 : null,
+                PeekSeconds = open ? null : 4,
+                CoverSeconds = 5,
+                PeekHitShare = open ? null : 1
+            },
+            cancellationToken: TestContext.Current.CancellationToken);
+}
+
+public sealed class CoverStacksTests : FightTests
 {
     // R200's rows (r200.candidate.1): From the Shadows' critical hit and RPM count on the pack's umbra_light_* stats and keys, and Into the
     // Light's armor count on umbra_into_the_light_stacks.
@@ -109,14 +140,6 @@ public sealed partial class DummyWeaponSimulatorTests
         RepairPerStack = "umbra_shadow_repair_per_stack"
     };
 
-    // The committed pack, or the same pack without its cover counts.
-    private static CompiledPackExpressions WithUmbraRows(bool rows = true)
-    {
-        if (rows) { return CommittedPack(); }
-        var pack = CommittedPack().Pack;
-        return Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(pack with { Simulation = pack.Simulation with { CoverStacks = [] } }).Compiled);
-    }
-
     [Fact]
     public void TheCommittedCoverCountsAreR200s()
     {
@@ -130,26 +153,6 @@ public sealed partial class DummyWeaponSimulatorTests
             .Where(modifier => modifier.RequiresContext?.ContainsKey(ShadowsRow.OpenKey) == true).Select(modifier => modifier.Stat).Order(StringComparer.Ordinal);
         Assert.Equal(["critical_hit_damage", "rate_of_fire"], bonus);
     }
-
-    private static DummyFightResult UmbraFight(CompiledPackExpressions pack, bool open = true, bool fire = false, double duration = 60, int iterations = 3) =>
-        DummyWeaponSimulator.RunAgainstTargets(pack, SetBuild(pack.Pack, "gear_set_umbra_initiative", 4),
-            Context.SetItem(GamePack.WeaponSlotSelector, "primary_weapon").Add("enemy_target", "6").Add("enemy_difficulty", "4").Add("enemy_hit_rate", fire ? "50" : "0")
-                .Add("umbra_light_stacks", "50").Add("umbra_light_active", "true"),
-            new()
-            {
-                Duration = duration,
-                Mode = SimulationMode.Random,
-                Iterations = iterations,
-                Seed = 1,
-                DriveSimpleBuffs = true,
-                IncludeIncoming = fire,
-                CaptureFirstFightEvents = true,
-                OpenSeconds = open ? 4 : null,
-                PeekSeconds = open ? null : 4,
-                CoverSeconds = 5,
-                PeekHitShare = open ? null : 1
-            },
-            cancellationToken: TestContext.Current.CancellationToken);
 
     [Fact]
     public void UmbrasBonusFollowsTheStacksBuiltInCover()

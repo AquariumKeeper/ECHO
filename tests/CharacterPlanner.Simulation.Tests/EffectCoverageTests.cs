@@ -1,6 +1,6 @@
 namespace CharacterPlanner.Simulation.Tests;
 
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class EffectCoverageTests : FightTests
 {
     [Fact]
     public void CoverageInputsAreLabeledAsSetupRatherThanEarnedUptime()

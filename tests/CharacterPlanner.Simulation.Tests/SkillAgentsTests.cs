@@ -4,16 +4,34 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
+public abstract partial class FightTests
+{
+    private protected const string Overclock = "gear_talent_overclock", OverclockKey = "overclock_active";
+
+    // The times a slot's uses start dealing damage: its damaging events, a gap of more than 3 s starting a new use.
+    private protected static double[] UseStarts(DummyFightResult result, string slot)
+    {
+        var starts = new List<double>();
+        var last = double.NegativeInfinity;
+        foreach (var entry in result.FirstFightEvents.Where(entry => entry.WeaponSlot == slot && entry.Damage > 0).OrderBy(entry => entry.Time))
+        {
+            if (entry.Time - last > 3) { starts.Add(entry.Time); }
+            last = entry.Time;
+        }
+        return [.. starts];
+    }
+
+    private protected static double AgentSeconds(DummyFightResult result) => result.TimedTriggerUptime.TryGetValue(OverclockKey, out var uptime) ? uptime.Seconds : -1;
+}
+
 /// <summary>
 /// ADR 0056: skill agents (Overclock), in driven fights with skills: a key on while one of the build's agents runs and a linger after,
 /// and a cut each second one runs to the skill cooldowns running then, never one that hasn't started. Driven fights without skills keep
 /// the setting. The committed pack carries Overclock's rows since r217.candidate.1 (R217); these tests put a row of their own in or take
 /// them out, and pin the committed rows.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class SkillAgentsTests : FightTests
 {
-    private const string Overclock = "gear_talent_overclock", OverclockKey = "overclock_active";
-
     private static SimSkillAgents OverclockRow(params SimSkillAgent[] agents) =>
         new() { Talent = Overclock, Key = OverclockKey, Linger = 5, Cut = 0.2, Agents = [.. agents] };
 
@@ -46,22 +64,7 @@ public sealed partial class DummyWeaponSimulatorTests
             }, cancellationToken: TestContext.Current.CancellationToken);
     }
 
-    // The times a slot's uses start dealing damage: its damaging events, a gap of more than 3 s starting a new use.
-    private static double[] UseStarts(DummyFightResult result, string slot)
-    {
-        var starts = new List<double>();
-        var last = double.NegativeInfinity;
-        foreach (var entry in result.FirstFightEvents.Where(entry => entry.WeaponSlot == slot && entry.Damage > 0).OrderBy(entry => entry.Time))
-        {
-            if (entry.Time - last > 3) { starts.Add(entry.Time); }
-            last = entry.Time;
-        }
-        return [.. starts];
-    }
-
     private static readonly SimSkillAgent TurretAgent = new() { Skill = "skill_assault_turret" };
-
-    private static double AgentSeconds(DummyFightResult result) => result.TimedTriggerUptime.TryGetValue(OverclockKey, out var uptime) ? uptime.Seconds : -1;
 
     // R217's fixed lives, for skills whose window in fights isn't the agent's (each an inference).
     private static readonly (string Skill, double Seconds)[] FixedLives =
@@ -78,10 +81,12 @@ public sealed partial class DummyWeaponSimulatorTests
         Assert.Equal([(Overclock, 0.2), ("gear_talent_perfect_overclock", 0.6)], rows.Select(row => (row.Talent, row.Cut)));
         foreach (var row in rows)
         {
-            Assert.Equal((OverclockKey, 5d, 31), (row.Key, row.Linger, row.Agents.Length));
+            Assert.Equal((OverclockKey, 5d, 32), (row.Key, row.Linger, row.Agents.Length));
             Assert.Equal(FixedLives, row.Agents.Where(agent => agent.Seconds is not null).Select(agent => (agent.Skill, agent.Seconds!.Value)));
             Assert.Contains(row.Agents, agent => agent.Skill == "skill_assault_turret" && agent.Seconds is null);
-            Assert.DoesNotContain(row.Agents, agent => agent.Skill is "skill_explosive_sticky_bomb" or "skill_gas_bomber_drone" or "skill_bombardier_drone");
+            // R253: the Bombardier Drone's follows its run.
+            Assert.Contains(row.Agents, agent => agent.Skill == "skill_bombardier_drone" && agent.Seconds is null);
+            Assert.DoesNotContain(row.Agents, agent => agent.Skill is "skill_explosive_sticky_bomb" or "skill_gas_bomber_drone");
         }
         Assert.Equal(rows[0].Agents.Select(agent => agent.Skill), rows[1].Agents.Select(agent => agent.Skill));
     }
@@ -196,6 +201,18 @@ public sealed partial class DummyWeaponSimulatorTests
         Assert.Contains(driven.Limitations, note => note.Contains("Sniper Turret has no window and no agent life in the pack, so its agent ends as it starts", StringComparison.Ordinal));
         // Only the linger holds the key: 5 s after the uses at 0 s and 28 s, and 4 s after the one at 56 s, to the fight's end.
         Assert.Equal(14, AgentSeconds(driven), 6);
+    }
+
+    [Fact]
+    public void AnAgentWithNoLifeRunsToTheEndOfAUseThatCoolsFromItsEnd()
+    {
+        // ADR 0070: the Bombardier Drone has no window, and its cooldown runs from its end, 0.75 s after its last of 3 drops (0.375 s apart):
+        // its agent runs from the first bomb's landing at 0.5 s to 1.5 s, and the key lingers 5 s more. The 25 s cooldown brings the next
+        // use at 26.5 s, its bombs landing from 27 s: its agent and linger hold the key to the fight's end.
+        var driven = OverclockFight(AgentPack(OverclockRow(new SimSkillAgent { Skill = "skill_bombardier_drone" })), "", "skill_bombardier_drone", duration: 30);
+        Assert.Equal([0.5, 27], UseStarts(driven, "skill_slot_1").Select(time => Math.Round(time, 6)));
+        Assert.Equal(1 + 5 + 3, AgentSeconds(driven), 6);
+        Assert.DoesNotContain(driven.Limitations, note => note.Contains("no agent life in the pack", StringComparison.Ordinal));
     }
 
     [Fact]

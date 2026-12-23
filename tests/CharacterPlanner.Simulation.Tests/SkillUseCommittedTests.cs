@@ -3,7 +3,7 @@ using CharacterPlanner.Core.Packs;
 namespace CharacterPlanner.Simulation.Tests;
 
 /// <summary>ADR 0044's skill_use on the committed pack, with a test-only rule of Feedback Loop's shape.</summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class SkillUseCommittedTests : FightTests
 {
     [Fact]
     public void ASkillUseAtADeployComesAfterTheFightHasCaughtUpToIt()

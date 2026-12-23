@@ -6,7 +6,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// ADR 0045 on the Achilles Pulse: with Tend and Befriend's committed rule (R191), a use's own zone mark takes its slot's bonus (the set's
 /// achilles_pulse_damage_bonus), and as the 10 s end the mark is read again without it, while it lasts on (Rigger's three pieces lengthen it).
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class RiggerZoneTests : FightTests
 {
     [Fact]
     public void AZoneMarkLosesItsSlotsBonusAsTheBonusEnds()

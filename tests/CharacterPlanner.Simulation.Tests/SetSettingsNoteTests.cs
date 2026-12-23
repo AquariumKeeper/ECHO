@@ -4,15 +4,11 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
-/// <summary>
-/// A driven fight names the gear set settings it leaves as set, on the committed pack: nothing else in its result says a Striker's fight
-/// has no stacks (SIMULATOR_COVERAGE_SURVEY.md, 2026-11-24). ADR 0038 drives them a set at a time; some tests take its rules off again.
-/// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public abstract partial class FightTests
 {
-    private const string SetNote = "This fight doesn't drive these gear set settings, so their bonuses stay as you set them: ";
+    private protected const string SetNote = "This fight doesn't drive these gear set settings, so their bonuses stay as you set them: ";
 
-    private static BuildSnapshot SetBuild(GamePack pack, string set, int pieces, string weapon = "primary_weapon_acr")
+    private protected static BuildSnapshot SetBuild(GamePack pack, string set, int pieces, string weapon = "primary_weapon_acr")
     {
         var build = BuildSnapshot.Create(pack).WithEquipment("primary_weapon", weapon);
         var items = pack.Sets.Single(entry => entry.ID == set).Items;
@@ -20,14 +16,21 @@ public sealed partial class DummyWeaponSimulatorTests
         return build;
     }
 
-    private static string? SetNoteOf(CompiledPackExpressions pack, BuildSnapshot build, bool driven = true, bool fire = false, params (string Key, string Value)[] settings)
+    private protected static string? SetNoteOf(CompiledPackExpressions pack, BuildSnapshot build, bool driven = true, bool fire = false, params (string Key, string Value)[] settings)
     {
         var context = settings.Aggregate(Context.Add("enemy_target", "1").Add("enemy_difficulty", "1"), (next, setting) => next.SetItem(setting.Key, setting.Value));
         var result = DummyWeaponSimulator.RunAgainstTargets(pack, build, context,
             new() { Duration = 5, Mode = SimulationMode.Random, Iterations = 1, Seed = 1, DriveSimpleBuffs = driven, IncludeIncoming = fire }, cancellationToken: TestContext.Current.CancellationToken);
         return result.Limitations.SingleOrDefault(note => note.StartsWith(SetNote, StringComparison.Ordinal))?[SetNote.Length..];
     }
+}
 
+/// <summary>
+/// A driven fight names the gear set settings it leaves as set, on the committed pack: nothing else in its result says a Striker's fight
+/// has no stacks (SIMULATOR_COVERAGE_SURVEY.md, 2026-11-24). ADR 0038 drives them a set at a time; some tests take its rules off again.
+/// </summary>
+public sealed class SetSettingsNoteTests : FightTests
+{
     [Fact]
     public void ADrivenFightNamesTheSetSettingsItLeaves()
     {

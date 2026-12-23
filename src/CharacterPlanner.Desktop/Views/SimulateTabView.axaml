@@ -115,6 +115,24 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      <StackPanel Spacing="4" IsVisible="{Binding HasGrenades}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Text="Grenade" VerticalAlignment="Center" MinWidth="160" />
+          <ComboBox Name="GrenadePicker" ItemsSource="{Binding GrenadeChoices}" SelectedItem="{Binding Grenade}" Width="260" AutomationProperties.Name="Grenade"
+                    ToolTip.Tip="A grenade you throw at the enemy being shot. A throw takes your gun out of action briefly; the grenade bursts after its fuse on that enemy and, with Enemies at once and Enemy spacing, on the others near it. Only talents refill it (Hoarder, One in the Hand, Mad Bomber). Needs talent triggers, and no frontal shield">
+            <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:Choice"><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8" Margin="24,0,0,0" IsVisible="{Binding ThrowsGrenade}">
+        <StackPanel Orientation="Horizontal" Spacing="8" DataContext="{Binding GrenadeUse}" x:DataType="vm:SkillUseViewModel">
+          <TextBlock Text="{Binding Label}" VerticalAlignment="Center" MinWidth="136" />
+          <ComboBox Name="GrenadeUsePicker" ItemsSource="{Binding WhenChoices}" SelectedItem="{Binding When}" Width="260" AutomationProperties.Name="{Binding Label}"
+                    ToolTip.Tip="When a grenade is thrown once one can be. This is your assumption about how you play" />
+          <TextBox Name="GrenadeUseValueBox" Text="{Binding Value}" PlaceholderText="{Binding ValueHint}" Width="90" IsVisible="{Binding TakesValue}"
+                   AutomationProperties.Name="{Binding ValueHint}" />
+        </StackPanel>
+        </StackPanel>
+      </StackPanel>
       <CheckBox Content="Include frontal shield" IsChecked="{Binding IncludeShield}" />
       <CheckBox Name="LeaveCoverBox" Content="Leave cover to shoot" IsChecked="{Binding LeaveCover}"
                 ToolTip.Tip="With a cover cycle: the peek time is spent in the open, shooting, where enemy fire lands at its normal chance and in-cover effects are off; the fight starts behind cover. Gear like Umbra Initiative builds stacks this way" />

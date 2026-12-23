@@ -6,7 +6,7 @@ using CharacterPlanner.Core.Packs;
 namespace CharacterPlanner.Simulation.Tests;
 
 /// <summary>ADR 0027: the Demolisher Firefly in fights, its gate and its several targets (R142; owner, 2026-11-20).</summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class FireflyTests : FightTests
 {
     private const string Firefly = "skill_demolisher_firefly";
     private const string WeakpointGate = "target_weakpoint_or_mech";

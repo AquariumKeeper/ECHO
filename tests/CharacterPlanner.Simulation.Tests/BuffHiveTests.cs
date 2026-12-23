@@ -8,7 +8,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// ADR 0031 stage 2a: the Booster Hive in fights, on the committed rows (R151, r151.candidate.1): a stim at a time, the hive 5 m away,
 /// each charge firing skill_charge for the hive's own buff rule, whose key gates weapon handling.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class BuffHiveTests : FightTests
 {
     private const string BoosterHive = "skill_booster_hive";
     private const string StimKey = "booster_stim_active";

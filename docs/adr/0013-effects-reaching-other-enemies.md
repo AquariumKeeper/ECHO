@@ -62,7 +62,8 @@ point 3.
 
 - **Positions that move**, or spacing by cover: the line is fixed for the fight.
 - **Line of sight,** or a blast's falloff inside its radius: the source's falloff wasn't read (R47).
-- **Grenades:** not in the catalog (P04), so Explosive Delivery and Fireworks Show wait.
+- **Grenades:** not in the catalog (P04), so Explosive Delivery and Fireworks Show wait. (Explosive
+  Delivery is ADR 0067's since 2026-12-10: it throws no grenade, and the pack has the concussion grenade's damage since R38.)
 - **Choosing a target by rule** (Weakest Link, Ostracize): ADR 0008's stage 3.
 
 ## Decided points (owner, 2026-11-09)
@@ -73,7 +74,8 @@ point 3.
 2. **Without spacing.** I recommend the effects reach nobody and the result says so, so existing fights keep their
    results. The alternative is refusing any fight with such a talent unless spacing is set.
 3. **A kill elsewhere:** `kill` to gear talents only, as status kills are now? I recommend yes. The alternative counts it
-   for the weapon too, which the source doesn't settle for blasts.
+   for the weapon too, which the source doesn't settle for blasts. (Since 2026-12-21, ADR 0076: a weapon talent's rule with `anyEnemy`
+   hears it too, for Outsider, Ignited, Preservation and Salvage, as R270 reads their filters.)
 4. **The first talent.** I recommend Regicide: its values are read, its blast is the simplest shape, and it needs only
    the rows. Then Creeping Death and Plague's pass-on. Each needs ShadeTech's rows.
 5. **The Desktop fields:** after the engine and CLI, as before. I recommend yes. Not put to the owner; the default

@@ -4,15 +4,14 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
-/// <summary>ADR 0028: the Leech Hive in fights, its repair per impact and its end delay (R144; owner, 2026-11-20).</summary>
-public sealed partial class DummyWeaponSimulatorTests
+public abstract partial class FightTests
 {
-    private const string LeechHive = "skill_leech_hive";
+    private protected const string LeechHive = "skill_leech_hive";
 
     // From r145.candidate.1 (R145) the pack carries the Leech Hive's 0.5 s interval and its rule with a repair per impact and a 2 s end
     // delay, and from r149.candidate.1 (R149) the repair 1.2 s after each hit. The committed pack as it is, or with its repair or delays
     // changed for comparison.
-    private static CompiledPackExpressions LeechPack(bool repair = true, double endDelay = 2, double repairDelay = 1.2, double useArmorBelow = 0, string? regeneration = null)
+    private protected static CompiledPackExpressions LeechPack(bool repair = true, double endDelay = 2, double repairDelay = 1.2, double useArmorBelow = 0, string? regeneration = null)
     {
         var committed = CommittedPack();
         var rule = committed.Pack.Simulation.Skills.Single(rule => rule.Skill == LeechHive);
@@ -37,7 +36,7 @@ public sealed partial class DummyWeaponSimulatorTests
     }
 
     // An enemy whose fire wears the player's armor down without downing them in a short fight; with no hits, for a long one.
-    private static DummyFightResult LeechFight(CompiledPackExpressions pack, bool incoming = true, double duration = 10, bool hits = true, double? after = null)
+    private protected static DummyFightResult LeechFight(CompiledPackExpressions pack, bool incoming = true, double duration = 10, bool hits = true, double? after = null)
     {
         // Armor to repair: the source's leech restores armor only, and a build with no gear has none.
         var build = Equip(pack.Pack, "primary_weapon_acr", "mask_badger_tuff_mask", "chest_badger_tuff_chest", "backpack_badger_tuff_backpack",
@@ -56,7 +55,11 @@ public sealed partial class DummyWeaponSimulatorTests
                 : ImmutableDictionary<string, SkillUseCondition>.Empty
         }, cancellationToken: TestContext.Current.CancellationToken);
     }
+}
 
+/// <summary>ADR 0028: the Leech Hive in fights, its repair per impact and its end delay (R144; owner, 2026-11-20).</summary>
+public sealed class LeechHiveTests : FightTests
+{
     [Fact]
     public void EachLeechHitsHalfASecondApartAndRepairsTheArmor()
     {

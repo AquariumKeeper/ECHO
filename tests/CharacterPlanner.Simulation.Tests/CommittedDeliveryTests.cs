@@ -5,22 +5,28 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
-/// <summary>
-/// Behavior the committed pack's deliveries turn on: Rebalance cap candidate 2 (with R30 candidate 2 and P22), the
-/// Unstoppable Force refresh, the R35 coverage audit, the stack, buff and graph-driven stacks refresh candidates and Dragon's
-/// Glare.
-/// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public abstract partial class FightTests
 {
-    private static CompiledPackExpressions CommittedPack()
+    // Read, validated and compiled once for every test: it's immutable, and doing it again takes longer than most tests do.
+    private static readonly Lazy<CompiledPackExpressions> LoadedPack = new(() =>
     {
         var files = Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "packs", "division-2"))
             .ToDictionary(path => Path.GetFileName(path), path => (ReadOnlyMemory<byte>)File.ReadAllBytes(path));
         return Assert.IsType<CompiledPackExpressions>(PackValidator.Load(files).Compiled);
-    }
+    });
+
+    private protected static CompiledPackExpressions CommittedPack() => LoadedPack.Value;
+
+    // The committed pack whose enemies resist no status, as before R269's rows: earlier figures and engine tests that aren't about resistance
+    // keep their full lengths.
+    private protected static readonly Lazy<CompiledPackExpressions> UnresistedPack = new(() =>
+    {
+        var pack = CommittedPack().Pack;
+        return Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(pack with { Simulation = pack.Simulation with { StatusResistance = [] } }).Compiled);
+    });
 
     // Equips items, selecting each item's first talent choice (the fixed talent of a named or exotic item).
-    private static BuildSnapshot Equip(GamePack pack, params string[] items)
+    private protected static BuildSnapshot Equip(GamePack pack, params string[] items)
     {
         var build = BuildSnapshot.Create(pack);
         foreach (var id in items)
@@ -32,6 +38,27 @@ public sealed partial class DummyWeaponSimulatorTests
         return build;
     }
 
+    private protected static BuildSnapshot Talented(string slot, string item, string talent) =>
+        BuildSnapshot.Create(CommittedPack().Pack).WithEquipment("primary_weapon", "primary_weapon_acr").WithEquipment(slot, item).WithTalentSelection(slot, "talent", talent);
+
+    private protected static string[] ApexPieces(int pieces) => [.. new[] { "mask_zenith_mask", "chest_apogee_chest_plate", "backpack_wolf_pack", "gloves_pinnacle_gloves" }.Take(pieces)];
+
+    // A build with the talent on the first item that offers it.
+    private protected static BuildSnapshot WithTalent(GamePack pack, BuildSnapshot build, string talent)
+    {
+        var item = pack.Items.First(entry => entry.TalentSlots.Any(slot => slot.Choices.Contains(talent)));
+        var slot = item.TalentSlots.First(entry => entry.Choices.Contains(talent));
+        return build.WithEquipment(item.Slot, item.ID).WithTalentSelection(item.Slot, slot.ID, talent);
+    }
+}
+
+/// <summary>
+/// Behavior the committed pack's deliveries turn on: Rebalance cap candidate 2 (with R30 candidate 2 and P22), the
+/// Unstoppable Force refresh, the R35 coverage audit, the stack, buff and graph-driven stacks refresh candidates and Dragon's
+/// Glare.
+/// </summary>
+public sealed class CommittedDeliveryTests : FightTests
+{
     [Fact]
     public void CommittedIgnitedBurnsTickAtTheR30Damage()
     {
@@ -89,9 +116,6 @@ public sealed partial class DummyWeaponSimulatorTests
         var (committed, old) = Refreshed(build, key, before);
         return (committed.MeanStacks!.Value, old.MeanStacks!.Value);
     }
-
-    private static BuildSnapshot Talented(string slot, string item, string talent) =>
-        BuildSnapshot.Create(CommittedPack().Pack).WithEquipment("primary_weapon", "primary_weapon_acr").WithEquipment(slot, item).WithTalentSelection(slot, "talent", talent);
 
     [Fact]
     public void CommittedUnstoppableForceStacksShareOneTimerEveryKillRestarts()
@@ -481,11 +505,12 @@ public sealed partial class DummyWeaponSimulatorTests
     [Fact]
     public void CommittedSepticShockAddsItsBonusOnTheEighthHit()
     {
-        // The Septic Shock candidate: Scorpio's graph adds the damage-taken modifier on the 8th hitting shot (the stack display
-        // then reads 9). Its statuses and once-per-cycle end stay omitted, so the talent is partial.
+        // Scorpio's graph adds the damage-taken modifier on the 8th hitting shot (the stack display then reads 9). Since R277 it's a cycle on
+        // each enemy, with its statuses, in place of a trigger.
         var pack = CommittedPack();
-        var rule = pack.Pack.Simulation.Triggers.Single(rule => rule.Key == "septic_shock_nine_stacks");
-        Assert.Equal(("weapon_talent_septic_shock", 8L, 10.0), (rule.Talent, rule.Count, rule.Duration));
+        Assert.DoesNotContain(pack.Pack.Simulation.Triggers, rule => rule.Key == "septic_shock_nine_stacks");
+        var row = Assert.Single(pack.Pack.Simulation.StatusCycles);
+        Assert.Equal(("weapon_talent_septic_shock", "septic_shock_nine_stacks", 8L, 10.0), (row.Talent, row.Key, (long)row.KeyHit, row.Seconds));
         Assert.Equal("partial", pack.Pack.Talents.Single(talent => talent.ID == "weapon_talent_septic_shock").Coverage!.Status);
     }
 
@@ -586,8 +611,6 @@ public sealed partial class DummyWeaponSimulatorTests
         var hackstep = SetFightUnderFire("gear_set_system_corruption", kits: 3);
         Assert.True(hackstep.Incoming!.ArmorKitAbilityUses > 0);
     }
-
-    private static string[] ApexPieces(int pieces) => [.. new[] { "mask_zenith_mask", "chest_apogee_chest_plate", "backpack_wolf_pack", "gloves_pinnacle_gloves" }.Take(pieces)];
 
     [Theory]
     [InlineData(3, false)]
@@ -795,9 +818,10 @@ public sealed partial class DummyWeaponSimulatorTests
     public void CommittedChatterCountsAtTheReloadsEnd(int enemies, double distance, double gap)
     {
         // Hand figures, at build 6644249's 30% a stack (25% before): 3 within 15 m, the cap of 5 for more, and none beyond.
-        // Each stack adds rate of fire to the next magazine: 60 / 850 s a shot, divided by 1.9 for 3 and 2.5 for 5.
+        // Each stack adds rate of fire to the next magazine: 60 / 850 s a shot, divided by 1.9 for 3 and 2.5 for 5. Elites, as a kill refills half
+        // the magazine (R243), and a normal enemy's kill comes before the first magazine runs dry; an elite takes about 70 shots.
         var pack = CommittedPack();
-        var context = Context.Add("enemy_target", "1").Add("enemy_difficulty", "1").Add("enemy_hit_rate", "3");
+        var context = Context.Add("enemy_target", "5").Add("enemy_difficulty", "1").Add("enemy_hit_rate", "3");
         var result = DummyWeaponSimulator.RunAgainstTargets(pack, Equip(pack.Pack, "primary_weapon_the_chatterbox"), context,
             new() { Duration = 30, Mode = SimulationMode.Random, Iterations = 1, Seed = 1, DriveSimpleBuffs = true, IncludeIncoming = true, EnemiesAtOnce = enemies, Distance = distance, CaptureFirstFightEvents = true },
             cancellationToken: TestContext.Current.CancellationToken);
@@ -908,14 +932,6 @@ public sealed partial class DummyWeaponSimulatorTests
         var rule = CommittedPack().Pack.Simulation.Triggers.Single(entry => entry.Talent == "gunner_hardened_armor_kits_tier_1");
         // R85: the share is a stat, 0.3 scaled by the specialization kit bonus; its 10 s isn't.
         Assert.Equal(("armor_kit", "temporary_armor", 0d, "gunner_hardened_armor_kits_bonus_armor", 10d), (rule.On, rule.Grant, rule.GrantAmount, rule.GrantAmountStat, rule.GrantDuration));
-    }
-
-    // A build with the talent on the first item that offers it.
-    private static BuildSnapshot WithTalent(GamePack pack, BuildSnapshot build, string talent)
-    {
-        var item = pack.Items.First(entry => entry.TalentSlots.Any(slot => slot.Choices.Contains(talent)));
-        var slot = item.TalentSlots.First(entry => entry.Choices.Contains(talent));
-        return build.WithEquipment(item.Slot, item.ID).WithTalentSelection(item.Slot, slot.ID, talent);
     }
 
     [Theory]
@@ -2126,7 +2142,7 @@ public sealed partial class DummyWeaponSimulatorTests
         Assert.True(fight.SkillDps!.Total.Mean > 0);
     }
 
-    private static DummyEvent[] ArtilleryTicks(string target, string difficulty) => [.. DummyWeaponSimulator.RunAgainstTargets(CommittedPack(),
+    private static DummyEvent[] ArtilleryTicks(string target, string difficulty, CompiledPackExpressions? pack = null) => [.. DummyWeaponSimulator.RunAgainstTargets(pack ?? CommittedPack(),
         Equip(CommittedPack().Pack, "primary_weapon_acr").WithActiveSkillSelection("skill_slot_1", "skill_artillery_turret"),
         Context.Add("enemy_target", target).Add("enemy_difficulty", difficulty).Add("enemy_hit_rate", "0"),
         new() { Duration = 20, Mode = SimulationMode.Random, Iterations = 1, Seed = 1, DriveSimpleBuffs = true, IncludeIncoming = true, IncludeSkills = true, CaptureFirstFightEvents = true },
@@ -2136,8 +2152,9 @@ public sealed partial class DummyWeaponSimulatorTests
     public void CommittedArtilleryBleedsFromItsFirstShellToSevenSecondsAfterItsLast()
     {
         // Three shells 2 s apart at tier 0, each putting the bleed on, so it runs to 11 s, as the preview's cycle DPS counts it (R66, R69).
-        var ticks = ArtilleryTicks("6", "5");
-        Assert.InRange(ticks.Max(entry => entry.Time), 10.5, 11);
+        Assert.InRange(ArtilleryTicks("6", "5", UnresistedPack.Value).Max(entry => entry.Time), 10.5, 11);
+        // On Hunters, who resist half of it (R269), its last tick is 3.5 s after the last shell.
+        Assert.Equal(7.5, ArtilleryTicks("6", "5").Max(entry => entry.Time), 9);
     }
 
     [Fact]
@@ -2239,10 +2256,10 @@ public sealed partial class DummyWeaponSimulatorTests
     [Theory]
     [InlineData("skill_corrosive_trap", "damage")]
     [InlineData("skill_striker_drone", "damage")]
-    public void CommittedY8S33SkillsPreviewButDontFight(string skill, string output)
+    public void CommittedY8S33SkillsPreviewAndFight(string skill, string output)
     {
-        // The Y8S3.3 skills with no rule are previews only: they resolve in both slots, and a fight with damaging skills is refused
-        // rather than run without them, as for any skill with no rule. Blackout Seeker has a rule since r131.candidate.1 (R131),
+        // The Y8S3.3 skills resolve in both slots, and fight since r251.candidate.1 (R251, ADR 0070); before, a fight with them was
+        // refused (skill-rule-required) rather than run without them. Blackout Seeker has a rule since r131.candidate.1 (R131),
         // Gas Bomber Drone since r136.candidate.1 (R136), Leech Hive since r145.candidate.1 (R145), and The Howl since
         // r147.candidate.1 (R147); the Trophy System Drone, once here, since r159.candidate.1 (R159), the Jammer Pulse since
         // r161.candidate.1 (R161), the Achilles Pulse since r163.candidate.1 (R163), and the Reviver Hive since r166.candidate.1 (R166).
@@ -2254,14 +2271,11 @@ public sealed partial class DummyWeaponSimulatorTests
             Assert.DoesNotContain(resolved.Diagnostics, diagnostic => diagnostic.Severity == "error");
             Assert.True(resolved.ActiveSkillPreviews[slot].Outputs.Single(entry => entry.Id == output).Value > 0);
         }
-        Assert.DoesNotContain(pack.Pack.Simulation.Skills, rule => rule.Skill == skill);
+        Assert.Contains(pack.Pack.Simulation.Skills, rule => rule.Skill == skill);
         var selected = BuildSnapshot.Create(pack.Pack).WithEquipment("primary_weapon", "primary_weapon_acr").WithActiveSkillSelection("skill_slot_1", skill);
         var context = Context.Add("enemy_target", "1").Add("enemy_difficulty", "1");
-        var refusal = Assert.Throws<SimulationException>(() => DummyWeaponSimulator.RunAgainstTargets(pack, selected, context,
-            new() { Duration = 5, IncludeSkills = true }, cancellationToken: TestContext.Current.CancellationToken));
-        Assert.Equal("skill-rule-required", refusal.Code);
-        // Without them the same build fights.
-        Assert.True(DummyWeaponSimulator.RunAgainstTargets(pack, selected, context, new() { Duration = 5 }, cancellationToken: TestContext.Current.CancellationToken).ShotsFired > 0);
+        var fight = DummyWeaponSimulator.RunAgainstTargets(pack, selected, context, new() { Duration = 5, IncludeSkills = true }, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(fight.SkillDps!.Total.Mean > 0);
     }
 
     [Fact]
@@ -2822,7 +2836,12 @@ public sealed partial class DummyWeaponSimulatorTests
         var committed = CommittedPack();
         var rules = committed.Pack with
         {
-            Simulation = committed.Pack.Simulation with { SkillsAside = [new() { Skill = "skill_striker_drone", Why = "it waits on a rate" }] }
+            // The Striker Drone fights since r251.candidate.1 (R251), so its rule goes for this test.
+            Simulation = committed.Pack.Simulation with
+            {
+                Skills = [.. committed.Pack.Simulation.Skills.Where(rule => rule.Skill != "skill_striker_drone")],
+                SkillsAside = [new() { Skill = "skill_striker_drone", Why = "it waits on a rate" }]
+            }
         };
         var pack = Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(rules).Compiled);
         var build = BuildSnapshot.Create(rules).WithEquipment("primary_weapon", "primary_weapon_acr").WithActiveSkillSelection("skill_slot_1", "skill_striker_drone");
@@ -2854,8 +2873,9 @@ public sealed partial class DummyWeaponSimulatorTests
         Assert.Contains(preserving.Limitations, note => note.StartsWith("No skill in this fight deals damage, so these never react to a skill's use, hit or kill", StringComparison.Ordinal) &&
             note.Contains("Perfect Preservation", StringComparison.Ordinal));
         Assert.DoesNotContain(turret.Limitations, note => note.StartsWith("No skill in this fight deals damage", StringComparison.Ordinal));
-        // Without the mark the build is still refused, as before.
-        Assert.Equal("skill-rule-required", Assert.Throws<SimulationException>(() => DummyWeaponSimulator.RunAgainstTargets(committed, BuildSnapshot.Create(committed.Pack)
+        // Without the mark (and the rule) the build is still refused, as before.
+        var unmarked = Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(rules with { Simulation = rules.Simulation with { SkillsAside = [] } }).Compiled);
+        Assert.Equal("skill-rule-required", Assert.Throws<SimulationException>(() => DummyWeaponSimulator.RunAgainstTargets(unmarked, BuildSnapshot.Create(committed.Pack)
             .WithEquipment("primary_weapon", "primary_weapon_acr").WithActiveSkillSelection("skill_slot_1", "skill_striker_drone"), context,
             new() { Duration = 5, IncludeSkills = true }, cancellationToken: TestContext.Current.CancellationToken)).Code);
     }
@@ -3041,7 +3061,8 @@ public sealed partial class DummyWeaponSimulatorTests
         var row = EffectCoverage.Describe(pack.Pack, build, Context).Talents.Single(talent => talent.Talent == "gear_talent_perfect_unstoppable_force");
         Assert.Equal("partial", row.AuditStatus);
         Assert.True(row.Modeled);
-        Assert.Contains("Leaves out: grenade kills add 2 stacks", row.Description, StringComparison.Ordinal);
+        // Grenade kills add 2 stacks in fights that throw one (r273.candidate.1), so that's no longer left out.
+        Assert.Contains("Leaves out: the shared timer", row.Description, StringComparison.Ordinal);
     }
 
     [Fact]

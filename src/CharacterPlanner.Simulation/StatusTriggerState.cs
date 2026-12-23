@@ -31,10 +31,21 @@ public sealed class TargetStatuses
     internal Dictionary<string, (string Skill, double Until)> SkillOwners { get; } = new(StringComparer.Ordinal);
     // A copy's own damage per second, for the application that started at this time (R105: it carries the skill's damage).
     internal Dictionary<string, (double At, double PerSecond)> CopyRates { get; } = new(StringComparer.Ordinal);
+    // A talent's cut to this enemy's resistance to a status (ADR 0071: Primer Rounds), and until when it holds.
+    internal Dictionary<string, (double Until, double Cut)> ResistanceCuts { get; } = new(StringComparer.Ordinal);
+    // ADR 0075: this enemy's own resistance to each status, read with its target profile; null when the pack has no resistance row.
+    internal IReadOnlyDictionary<string, double>? Resistances { get; set; }
+    // ADR 0075: the share of its length each running status's resistance let it last as it started, so an unscaled put on it then
+    // extends it by that share, as a scaled one extends by its start factor (R61).
+    internal Dictionary<string, double> StartResists { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Whether this status is on the enemy at this time, from a talent or a skill.</summary>
     public bool Has(string status, double time) => time < Deadlines.GetValueOrDefault(status, double.NegativeInfinity) ||
         time < FromSkills.GetValueOrDefault(status, double.NegativeInfinity);
+
+    /// <summary>The statuses on the enemy at this time, from a talent or a skill.</summary>
+    public IReadOnlySet<string> On(double time) =>
+        Deadlines.Concat(FromSkills).Where(pair => time < pair.Value).Select(pair => pair.Key).ToHashSet(StringComparer.Ordinal);
 }
 
 /// <summary>
@@ -64,7 +75,7 @@ public sealed class StatusTriggerState
     // No shot carries a status applied on a whole second (Dragon's Glare), so it lands on the current target at the event.
     internal static readonly ImmutableHashSet<string> DirectEvents = ImmutableHashSet.Create(StringComparer.Ordinal, "second");
     // Hit events a rule with applyOnHit applies its status on: the triggering hit carries it (Trauma).
-    internal static readonly ImmutableHashSet<string> HitEvents = ImmutableHashSet.Create(StringComparer.Ordinal, "hit", "hit_pellet", "crit", "crit_pellet", "headshot", "body_hit", "unarmored_hit");
+    internal static readonly ImmutableHashSet<string> HitEvents = ImmutableHashSet.Create(StringComparer.Ordinal, "hit", "hit_pellet", "crit", "crit_pellet", "headshot", "body_hit", "torso_hit", "arm_hit", "leg_hit", "unarmored_hit");
     private readonly CompiledPackExpressions pack;
     private readonly ImmutableArray<SimTriggerDefinition> rules;
     private readonly Dictionary<string, string> keys = new(StringComparer.Ordinal);
@@ -97,6 +108,9 @@ public sealed class StatusTriggerState
     /// <summary>Whether a rule puts its status on at once when the player's statuses newly go on (ADR 0046).</summary>
     internal bool AppliesNow { get; }
 
+    /// <summary>Whether such a rule also draws for statuses newly on other enemies (ADR 0076 stage 2).</summary>
+    internal bool RollsAnyEnemy { get; }
+
     // ADR 0046: each applyNow rule's flag, set by a successful draw, and when it clears: blockFor after the latest status it heard.
     private readonly bool[] blockSet;
     private readonly double[] blockUntil;
@@ -121,6 +135,7 @@ public sealed class StatusTriggerState
         this.stats = stats;
         this.rules = [.. rules];
         AppliesNow = this.rules.Any(rule => rule.ApplyNow);
+        RollsAnyEnemy = this.rules.Any(rule => rule.ApplyNow && rule.AnyEnemy);
         blockSet = new bool[this.rules.Length];
         blockUntil = new double[this.rules.Length];
         counted = new long[this.rules.Length];
@@ -140,6 +155,7 @@ public sealed class StatusTriggerState
                 Count = 0,
                 Every = 0,
                 Within = 0,
+                AnyEnemy = false,
                 ApplyOnHit = false,
                 Also = [],
                 Phases = [],
@@ -154,7 +170,7 @@ public sealed class StatusTriggerState
             // A counted rule's also adds other events to its one count; each adds one.
             if (rule.Kind != Kind || rule.Key.Length == 0 || rule.Talent.Length == 0 ||
                 !(Names.Contains(rule.Status) || rule.Status == "any") || !SimTriggerDefinition.StatusAlsoAllowed(rule) || !rule.Phases.IsEmpty || rest != new SimTriggerDefinition() ||
-                !rule.ApplyNowFits || rule.Count < 0 || !double.IsFinite(rule.Within) || rule.Within < 0 || !double.IsFinite(rule.Duration) || !double.IsFinite(rule.Every) || rule.Every < 0 ||
+                !rule.ApplyNowFits || !rule.AnyEnemyFits || rule.Count < 0 || !double.IsFinite(rule.Within) || rule.Within < 0 || !double.IsFinite(rule.Duration) || !double.IsFinite(rule.Every) || rule.Every < 0 ||
                 rule.ApplyOnHit && !HitEvents.Contains(rule.On) ||
                 rule.WhileFull && rule.WhileKey.Length == 0 || rule.WhileKey.Length > 0 && rule.On.Length == 0 ||
                 rule.FromSkill.Length > 0 && (rule.On.Length > 0 || rule.Status == "any") ||
@@ -198,6 +214,9 @@ public sealed class StatusTriggerState
         return active.Statuses;
     }
 
+    /// <summary>The event is one only <see cref="SimTriggerDefinition.AnyEnemy"/> rules hear (ADR 0076). The simulator sets it for the event.</summary>
+    public bool AnyEnemyOnly { get; set; }
+
     /// <summary>
     /// Applies an already armed status on hit, then counts/arms this event, or applies a direct event's status to the current
     /// target; returns whether a status went on that wasn't already running on this target. Refreshing a running status extends
@@ -223,17 +242,22 @@ public sealed class StatusTriggerState
         for (var index = 0; index < rules.Length; index++)
         {
             var rule = rules[index];
-            if (eligibleTalents is not null && !eligibleTalents.Contains(rule.Talent)) { continue; }
+            if (eligibleTalents is not null && !eligibleTalents.Contains(rule.Talent) || AnyEnemyOnly && !rule.AnyEnemy) { continue; }
             // A rule putting its status on at once hears the statuses themselves (RollNewlyOn), not the event.
             if (rule.On.Length == 0 || rule.ApplyNow) { continue; }
             if (rule.Within > 0 && distance > rule.Within) { continue; }
             // One status per target (R63): while a skill's rate is this status's damage, a talent's can't start. It stays armed for the next hit after.
             if (eventName == "hit" && nextArmed[index] < time && !Yields(rule.Status, time))
             {
-                var until = time + rule.Duration * FactorFor(rule.Status, time, durationFactor);
-                if (!double.IsFinite(until) || until <= time)
-                { throw new SimulationException("trigger-time-invalid", "Status duration cannot advance time"); }
-                updates[rule.Status] = Math.Max(updates.GetValueOrDefault(rule.Status, deadlines.GetValueOrDefault(rule.Status)), until);
+                // ADR 0075: one the enemy resists below the floor, or is immune to, spends the arming but doesn't go on.
+                var length = rule.Duration * FactorFor(rule.Status, time, durationFactor);
+                if (Lasts(length))
+                {
+                    var until = time + length;
+                    if (!double.IsFinite(until) || until <= time)
+                    { throw new SimulationException("trigger-time-invalid", "Status duration cannot advance time"); }
+                    updates[rule.Status] = Math.Max(updates.GetValueOrDefault(rule.Status, deadlines.GetValueOrDefault(rule.Status)), until);
+                }
                 nextArmed[index] = double.NaN;
             }
             if (rule.On != eventName && alsoEvents[index]?.Contains(eventName) != true || time - nextFired[index] < rule.Every) { continue; }
@@ -245,10 +269,14 @@ public sealed class StatusTriggerState
             nextCounted[index] = 0;
             if (direct)
             {
-                var until = time + rule.Duration * FactorFor(rule.Status, time, durationFactor);
-                if (!double.IsFinite(until) || until <= time)
-                { throw new SimulationException("trigger-time-invalid", "Status duration cannot advance time"); }
-                updates[rule.Status] = Math.Max(updates.GetValueOrDefault(rule.Status, deadlines.GetValueOrDefault(rule.Status)), until);
+                var length = rule.Duration * FactorFor(rule.Status, time, durationFactor);
+                if (Lasts(length))
+                {
+                    var until = time + length;
+                    if (!double.IsFinite(until) || until <= time)
+                    { throw new SimulationException("trigger-time-invalid", "Status duration cannot advance time"); }
+                    updates[rule.Status] = Math.Max(updates.GetValueOrDefault(rule.Status, deadlines.GetValueOrDefault(rule.Status)), until);
+                }
                 nextFired[index] = time;
             }
             else if (double.IsNaN(nextArmed[index]))
@@ -266,7 +294,8 @@ public sealed class StatusTriggerState
         foreach (var status in updates.Keys)
         {
             if (time < deadlines.GetValueOrDefault(status)) { continue; }
-            held.StartFactors[status] = durationFactor.For(status);
+            held.StartFactors[status] = StartFactor(status, time, durationFactor);
+            if (Resisted(status, time) is { } share) { held.StartResists[status] = share; }
             // A talent's own run carries the player's rate, whatever a copy before it carried.
             held.CopyRates.Remove(status);
             Started = true;
@@ -303,7 +332,7 @@ public sealed class StatusTriggerState
         for (var index = 0; index < rules.Length; index++)
         {
             var rule = rules[index];
-            if (!rule.ApplyNow || eligibleTalents is not null && !eligibleTalents.Contains(rule.Talent)) { continue; }
+            if (!rule.ApplyNow || eligibleTalents is not null && !eligibleTalents.Contains(rule.Talent) || AnyEnemyOnly && !rule.AnyEnemy) { continue; }
             var chance = 1d;
             if (rule.ChanceStat.Length > 0)
             {
@@ -347,12 +376,16 @@ public sealed class StatusTriggerState
         CheckTime(time);
         durationFactor.Check(nameof(durationFactor));
         if (Yields(status, time)) { return false; }
-        var until = time + duration * (scale ? FactorFor(status, time, durationFactor) : 1);
+        // ADR 0075: a length already scaled still meets the enemy's resistance (a spread, a pass-on, a skill's control status).
+        var length = duration * (scale ? FactorFor(status, time, durationFactor) : UnscaledFactor(status, time));
+        if (!Lasts(length)) { return false; }
+        var until = time + length;
         if (!double.IsFinite(until) || until <= time) { throw new SimulationException("trigger-time-invalid", "Status duration cannot advance time"); }
         Advance(time);
         if (!(time < deadlines.GetValueOrDefault(status)))
         {
-            held.StartFactors[status] = durationFactor.For(status);
+            held.StartFactors[status] = StartFactor(status, time, durationFactor);
+            if (Resisted(status, time) is { } share) { held.StartResists[status] = share; }
             if (perSecond is { } rate) { held.CopyRates[status] = (time, rate); } else { held.CopyRates.Remove(status); }
         }
         Accumulate("any", time);
@@ -361,6 +394,23 @@ public sealed class StatusTriggerState
         appliedAt[status] = time;
         version++;
         return true;
+    }
+
+    /// <summary>
+    /// A status put on the enemy held now as the player's, by a Prototype augment's hit (ADR 0068: Amalgam): as <see cref="ApplyDirect"/>, a
+    /// running one extended, and <see cref="Started"/> and <see cref="NewlyOn"/> set as <see cref="Fire"/> sets them.
+    /// </summary>
+    /// <returns>Whether it newly went on.</returns>
+    public bool PutOn(string status, double duration, double time, StatusDurations durationFactor)
+    {
+        Started = false;
+        newlyOnStatuses.Clear();
+        var fresh = !(time < deadlines.GetValueOrDefault(status));
+        var newly = fresh && !held.Has(status, time);
+        if (!ApplyDirect(status, duration, time, durationFactor)) { return false; }
+        Started = fresh;
+        if (newly) { newlyOnStatuses.Add(status); }
+        return newly;
     }
 
     /// <summary>The damage per second the status running now carries, if its run started as a copy (ADR 0015). Each fresh start replaces
@@ -437,10 +487,13 @@ public sealed class StatusTriggerState
             return 0;
         }
         newlyOn = !on | held.SkillWaits.Remove(status);
+        // ADR 0075: a use the enemy resists ends its status before its ticks do, and deals none past that.
+        var end = held.Resistances is null ? time : Math.Min(time, held.FromSkills.GetValueOrDefault(status));
         var from = Math.Max(Math.Max(start, talent), held.SkillDealt.GetValueOrDefault(status));
-        if (from >= time) { return 0; }
-        held.SkillDealt[status] = time;
-        return held.SkillRates[status] * (length?.Invoke(from, time) ?? time - from);
+        // A stretch of rounding alone deals nothing; the next one starts where this would have.
+        if (end - from < 1e-9) { return 0; }
+        held.SkillDealt[status] = end;
+        return held.SkillRates[status] * (length?.Invoke(from, end) ?? end - from);
     }
 
     /// <summary>
@@ -453,6 +506,24 @@ public sealed class StatusTriggerState
         if (!double.IsFinite(statusWindow) || statusWindow < 0) { throw new ArgumentOutOfRangeException(nameof(statusWindow)); }
         if (!held.FromSkills.TryGetValue(status, out var until) || !(time < until)) { return; }
         held.SkillSpans[status] = statusWindow > 0 ? statusWindow : Math.Max(held.SkillSpans.GetValueOrDefault(status), until - time);
+    }
+
+    /// <summary>
+    /// The player leaves the enemy held for another (ADR 0011): a skill still applying its status applies it to the next one, so here it lasts
+    /// one application more at most, less what the enemy resists, and no longer to the end of the skill's use.
+    /// </summary>
+    internal void LeaveTarget(double time)
+    {
+        foreach (var (status, span) in held.SkillSpans)
+        {
+            if (!held.FromSkills.TryGetValue(status, out var until) || !(time < until)) { continue; }
+            var end = Math.Min(until, time + span * (Resisted(status, time) ?? 1));
+            if (end >= until) { continue; }
+            held.FromSkills[status] = end;
+            if (held.RateIsStatus.TryGetValue(status, out var rate)) { held.RateIsStatus[status] = Math.Min(rate, end); }
+            if (held.SkillOwners.TryGetValue(status, out var owner)) { held.SkillOwners[status] = (owner.Skill, Math.Min(owner.Until, end)); }
+            version++;
+        }
     }
 
     /// <summary>A skill's own status on the current target now: when it ends, and how long one application of it lasts.</summary>
@@ -477,9 +548,68 @@ public sealed class StatusTriggerState
     // A talent's status not yet on, where a skill's rate is that status's damage.
     private bool Yields(string status, double time) => !(time < deadlines.GetValueOrDefault(status)) && time < held.RateIsStatus.GetValueOrDefault(status);
 
-    // A status reads its bonuses as it starts, so a refresh extends it by the factor it started with (R61).
+    // A status reads its bonuses as it starts, so a refresh extends it by the factor it started with (R61). It reads the enemy's resistance
+    // then too: without the pack's resistance row enemies have none, so only a talent's cut holding as it starts lengthens it (ADR 0071),
+    // and its refreshes after; with it, the enemy's own, less the cut (ADR 0075).
     private double FactorFor(string status, double time, StatusDurations durationFactor) =>
-        time < deadlines.GetValueOrDefault(status) ? held.StartFactors.GetValueOrDefault(status, durationFactor.For(status)) : durationFactor.For(status);
+        time < deadlines.GetValueOrDefault(status) ? held.StartFactors.GetValueOrDefault(status, StartFactor(status, time, durationFactor)) : StartFactor(status, time, durationFactor);
+
+    // The factor a status starting now on the held enemy takes: the player's, times (1 − the enemy's resistance less a talent's cut
+    // holding now), or without resistances (1 + the cut).
+    private double StartFactor(string status, double time, StatusDurations durationFactor) =>
+        durationFactor.For(status) * (Resisted(status, time) ?? (held.ResistanceCuts.TryGetValue(status, out var cut) && time < cut.Until ? 1 + cut.Cut : 1));
+
+    // ADR 0075: with resistances, the share of a status's length the held enemy lets it last, 1 − (its resistance − a talent's cut
+    // holding now), with no clamp: 0 or less is immunity, above 1 lengthens it. Null without the pack's resistance row.
+    private double? Resisted(string status, double time) => held.Resistances is { } resistances
+        ? 1 - (resistances.GetValueOrDefault(status) - (held.ResistanceCuts.TryGetValue(status, out var cut) && time < cut.Until ? cut.Cut : 0))
+        : null;
+
+    /// <summary>
+    /// ADR 0075: when a skill's use's own status ends on the enemy held, which resists it: the use applies it until
+    /// <paramref name="applyingEnd"/>, and each application lasts <paramref name="window"/> × (1 − resistance less a cut holding now), so
+    /// it lasts that long after the last; a use whose schedule ran its end on past that (a charge lengthening it, ADR 0031) keeps the
+    /// lengthening, less the same share. Null when this application doesn't go on there: an immune enemy, or one application under the
+    /// 0.5 s floor (a status with no window of its own has no application length, so only immunity keeps it off). A resistance below 0
+    /// doesn't run it past <paramref name="until"/>, its schedule's end. Without resistances, <paramref name="until"/>.
+    /// </summary>
+    public double? SkillUntil(string status, double until, double applyingEnd, double window, double time)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(status);
+        if (Resisted(status, time) is not { } share) { return until; }
+        MetResistance = true;
+        if (share <= 0 || window > 0 && window * share < SimStatusResistance.MinimumSeconds) { return null; }
+        return Math.Min(until, Math.Max(applyingEnd + window * share, until - window * (1 - share)));
+    }
+
+    // ADR 0075: the factor an unscaled length takes: 1 without resistances; with them, the share its running status started with, or
+    // the enemy's now (less a cut holding now) for one starting.
+    private double UnscaledFactor(string status, double time) => Resisted(status, time) is not { } now ? 1
+        : time < deadlines.GetValueOrDefault(status) ? held.StartResists.GetValueOrDefault(status, now) : now;
+
+    // ADR 0075: with resistances, a status that would last under the source's floor (or not at all, on an immune enemy) isn't put on.
+    private bool Lasts(double length)
+    {
+        if (held.Resistances is null) { return true; }
+        MetResistance = true;
+        return length >= SimStatusResistance.MinimumSeconds;
+    }
+
+    /// <summary>Whether a status this state put on, or would have, met an enemy's resistances (ADR 0075), for the fight's note.</summary>
+    public bool MetResistance { get; private set; }
+
+    /// <summary>
+    /// A talent's cut to the held enemy's resistance to a status, by a hit (ADR 0071: Primer Rounds): from now until <paramref name="until"/>,
+    /// replacing any cut before it. A status the player starts meanwhile lasts (1 + cut) times as long, and so do its refreshes (R61); one
+    /// already running isn't lengthened by it.
+    /// </summary>
+    public void CutResistance(string status, double cut, double until)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(status);
+        if (!double.IsFinite(cut) || cut <= 0) { throw new ArgumentOutOfRangeException(nameof(cut)); }
+        if (!double.IsFinite(until)) { throw new ArgumentOutOfRangeException(nameof(until)); }
+        held.ResistanceCuts[status] = (until, cut);
+    }
 
     /// <summary>The latest application of a status on the current target and its deadline, or null when none.</summary>
     public (double AppliedAt, double Until)? Application(string status) =>
@@ -516,6 +646,8 @@ public sealed class StatusTriggerState
         held.SkillWaits.Clear();
         held.SkillSpans.Clear();
         held.CopyRates.Clear();
+        held.ResistanceCuts.Clear();
+        held.StartResists.Clear();
         version++;
     }
 

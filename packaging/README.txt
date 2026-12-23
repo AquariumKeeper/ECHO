@@ -1,4 +1,4 @@
-Character Planner 0.2.0-beta.11 — tester release
+Character Planner 0.2.0-beta.12 — tester release
 
 To start, double-click CharacterPlanner.Desktop.exe. It opens the build editor; its
 Simulate tab runs combat simulations against targets, with optional enemy fire,
@@ -26,97 +26,104 @@ original slot images by Shade-Tech contributors (MIT); the app draws its own sym
 for talents, skills, specializations and items. release-manifest.json lists every
 file in this archive with its SHA-256.
 
-New since 0.2.0-beta.10:
-- With "Drive talent triggers", fights now drive these talents, in place of their
-  settings (Perfect versions' figures in brackets):
-  - Counter (the Centurion Scabbard), with "Weapon swaps": each swap to the primary or
-    secondary steps to its next group, the weapon damage and rate of fire first, for
-    12 s or until the next such swap. The handling group fills the weapon drawn at once.
-  - Opportunistic: each hit from a shotgun or marksman rifle puts it on that enemy for
-    5 s, and the enemy takes x1.1 (x1.15) from all your damage, skills included.
-  - Veer Override (Apex Protocol), with "Include damaging skills": while Apex Engine's
-    stacks are full, a skill's hit marks the enemy you're shooting for 10 s. Without
-    skills nothing is marked.
-  - Ostracize, with "Enemies at once": your first hit marks that enemy for 15 s. You
-    deal x1.3 to the others and no bonus to it, and its hits on you are 7 times as hard.
-    With one enemy at a time nothing is marked, so it gives nothing.
-  - Agonizing Bite (the Diamondback), with a "Target distance (m)": the mark goes on a
-    random enemy within 20 m or the closest within 40 m, and hitting it starts 5 s of
-    critical hits. Without a distance its setting counts.
-  - Adaptive Instincts (the Chameleon): the headshot bonus starts at 30 headshots and
-    the body-shot bonus at 65 body hits, each for 45 s. Fights start with neither. The
-    leg-shot bonus stays your setting.
-  - Binary Trigger (the Merciless): a pull and its release both landing on one enemy add
-    a stack; at 7, a hit deals x6 and explodes. The explosion reaches other enemies
-    within 7 m with "Enemies at once" and "Enemy spacing (m)".
-  - High Priority Target and Weakest Link: each enemy has a tier by its profile, and
-    with "Enemies at once" only the highest (lowest) tier present takes the bonus. One
-    enemy at a time, or no target, always takes it. In these fights Weakest Link raises
-    skill, status and explosion damage too.
-  "Enemies at once" needs "Enemies fire back".
-- Refactor repairs you in fights with "Include damaging skills" and "Enemies fire back":
-  every 0.5 s, 10% (25% with Increased Interest) of the damage your skills' hits dealt
-  goes to armor. Burns, bleeds, poison and the Oxidizer's cloud don't count. With
-  Over-engineered, a repair that leaves armor full is bonus armor too, up to 80% of
-  maximum armor. Its setting counts only outside fights.
-- These fights were refused and now run with talent triggers (without, they're still
-  refused):
-  - Boomerang with any critical hit chance: each critical hit has its chance to give the
-    round back and raise the next shot.
-  - First Blood with its scoped setting on: the first shot (two) of the fight, and after
-    each reload from empty, is a headshot. A swap loses it.
-- A fight with talent triggers where Abridged copies First Blood is now refused, even
-  with the scoped setting off.
-- "Ostracize unmarked target" is gone. In its place are "Ostracize: a mark exists" (x1.3
-  on your damage) and, for the enemy that has it, "Ostracize mark on this target". A
-  saved assumption set with the old one opens with it skipped and says so; in the
-  command line, such a context is refused.
-- A skill's "Use when" can wait for Adaptive Instincts', Binary Trigger's, Boomerang's
-  and First Blood's rules. A fight with one waiting for most of the others is refused.
+New since 0.2.0-beta.11. As before, damaging skills in a fight with "Drive talent
+triggers" need "Enemies fire back" too:
+- The game data follows Title Update Y8S4.1 (build 6691917). Leech Hive's damage takes
+  Skill Damage; The Howl's shock, Blackout Seeker's blind and Gas Bomber's poison take
+  Status Effects; Corrosive Trap's lifetime takes Skill Duration.
+- New skill mod rolls to pick: Leech Hive (Charges), The Howl (Radius, Effect Duration,
+  Armor Damage), Blackout Seeker (Blind Duration), Corrosive Trap (Duration, Cloud
+  Radius), Gas Bomber (Cloud Duration) and Trophy System (Reflection Range).
+- Grenades. The Simulate tab has a "Grenade" to throw and when to throw it: concussion,
+  fragmentation, cluster, riot foam, flashbang, incendiary or EMP. A throw takes your gun
+  out of action briefly. It needs "Drive talent triggers" and no frontal shield. Fights
+  then drive One in the Hand, Over the top, Sledgehammer, Perfect Unstoppable Force,
+  Hoarder, Mad Bomber and Fireworks Show. Which of them react depends on the grenade:
+  Fireworks Show needs the concussion grenade and several enemies with a spacing, riot
+  foam and EMP deal no damage, and the cluster's small grenades set off none of them.
+- Four skills now fight with "Include damaging skills", where they were refused: Striker
+  Drone, Bombardier Drone, Shrapnel Trap and Corrosive Trap.
+- Builds with Incoming Repairs now fight under enemy fire, where they were refused. It
+  raises what your repair skills repair. That's by the character screen's words, and
+  isn't checked in game.
+- Prototype augments fight with talent triggers: Echo and Paradox (refused before),
+  Synesthesia (with skills), Amalgam, Anomaly (with skills and enemy fire), Quantum
+  (with enemy fire) and Atomize, on Toxic Delivery, Explosive Delivery and grenades.
+  Augment Efficiency has its own settings: "Optimizer layouts", "Tuner layout", "Unknown
+  Technologies segment 5 (%)" and "Augmented Track V".
+- With talent triggers, these weapons' talents fight:
+  - Primer Rounds (the Firestarter): your burns last longer on enemies you're hitting.
+  - Electromagnetic Accelerator (the Nemesis): every shot is held 2 s for a full charge.
+  - Geri and Freki (The Ravenous): primers, and what detonating them does.
+  - Rule Them All (the Ouroboros): a status an enemy puts on you goes into your next
+    magazine. Needs enemy fire.
+  - Disruptor Rounds (the Bluescreen): a skill's deploy spends the stacks.
+  - St. Elmo's Engine: shock rounds, granted every 100 hits.
+  - The Chatterbox: each kill puts back half the magazine.
+  - Septic Shock (the Scorpio): counts hits on each enemy, and poisons, disorients and
+    shocks it. Its bonus is now on everything that enemy takes from you.
+  - Tenacity (the Eagle Bearer): holds back part of the damage you take after a headshot
+    kill, and later kills remove it. Needs enemy fire.
+  - Payment in Kind (the Backfire): a reload makes you bleed for up to half your armor,
+    and keeps Vigilance off while it does. Needs enemy fire.
+- And these gear talents: Explosive Delivery (with skills); Reassigned, with "Weapon
+  swaps" to your sidearm; Unbreakable, which also repairs as its cooldown ends with armor
+  at 0; Vicious Cycle's healing cloud (Catharsis); and Apex Engine's loss of hits over
+  time and its cut to skill cooldowns.
+- Enemies resist statuses by their profile. On a veteran a status lasts 20% less, and on
+  a Hunter, the target without enemy fire, half as long. Some are immune.
+- With talent triggers, blinded and disoriented enemies stop shooting, as shocked ones
+  do, but for a few named bosses. Burning normal and veteran enemies do too.
+- Body shots can land on arms and legs: "Arm Hits among Body Hits (%)" and "Leg Hits
+  among Body Hits (%)", 0 unless you set them. Trauma, Breadbasket and Adaptive Instincts
+  read them, and arm and leg hits deal 85% of body damage with the MDR and 1886 families.
+- With "Enemies at once", talents that react to a status, a skill's hit or some kills now
+  hear every enemy, not only the one you're shooting: Wicked, Shock and Awe, Galvanize,
+  Spontaneous Combustion, Skilled, Tech Support, Veer Override, Outsider, Ignited,
+  Preservation and Salvage. A reload detonates Afterburn on every enemy, and Chemical
+  Agent counts every enemy near you. All of it needs "Enemies fire back" and talent
+  triggers. Blasts and areas reach the others only with "Enemy spacing (m)", and your
+  bullets put things on them only with "Time on each enemy (s)".
 
-Changes since 0.2.0-beta.10 that move stats, previews and estimates, and any fight that
-uses them:
-- High Priority Target's bonus is bullets only, so Afterburn's and Regicide's damage no
-  longer take it. Shots don't move.
-- Ostracize's setting raises skill damage too, and "Ostracize mark on this target"
-  multiplies "Your Damage Taken vs Target" by 7.
-- Veer Override's setting no longer needs Apex Engine's stacks set.
-- A new stat, "Binary Trigger Explosion Damage", is listed for every weapon.
+Changes since 0.2.0-beta.11 that move results:
+- Fights with talent triggers move wherever one of the points above applies. Those with
+  "Enemies fire back" can move a lot if you blind, disorient or burn enemies.
+- Glass Cannon now costs something: its 50% more damage taken (Perfect 60%) reached
+  nothing before. Its builds go down sooner under enemy fire, and their Effective HP is
+  lower.
+- Fights with damaging skills move even without talent triggers: enemies resist the
+  skills' burns, bleeds and poison, and the game update's skill changes apply.
+- With talent triggers, the Chameleon's leg-shot bonus is no longer your setting. It
+  starts off and needs 20 leg hits, so it never comes on while "Leg Hits among Body Hits
+  (%)" is 0. Expect slower reloads if you had it on.
+- With talent triggers and targets, a shotgun's pellets that land after the killing one no
+  longer trigger talents.
+- Hits on an Achilles Pulse's marked zones no longer count for Breadbasket, Trauma or the
+  Chameleon's body-shot bonus.
+- The Ravenous fires 30 rounds of two pellets, not 60 single shots. Its per-shot and
+  per-pellet figures halve, and its magazine lasts half as long.
+- Breadbasket gains a stack for each pellet on a shotgun, and so does Heartstopper.
+- Hoarder's Grenade Damage is a plain 35%, and "Hoarder Extra Enemies in the Blast" is
+  gone. A saved value for it is ignored.
+- With Septic Shock's setting on, skill damage rises by 20% too.
+- Atomize raises Toxic Delivery's damage outside fights too.
+- With "Time on each enemy (s)", an enemy you move on from no longer keeps a turret's,
+  hive's or drone's burn, bleed or poison for the rest of the use.
+- A kill by a blast on the enemy you're shooting was counted twice; now once.
+- Two kinds of fight that ended with "Status time must be finite and monotonic" now run.
 
-Other fights give the same results as 0.2.0-beta.10's.
+Other fights give the same results as 0.2.0-beta.11's.
 
-New in 0.2.0-beta.10, for testers coming from beta.9:
-- The game data follows Year 8 Season 4 (build 6644249). Legendary enemies have 2.36
-  times Master's health and armor. The season's new weapons, items, gear set and talents
-  aren't in yet.
-- With "Drive talent triggers", fights drive most gear sets' stacks and bonuses in place
-  of their settings: Striker's, Eclipse Protocol, Tipping Scales, Heartbreaker, Hunter's
-  Fury and Virtuoso (with a "Target distance (m)"), Breaking Point, True Patriot,
-  Negotiator's Dilemma, Ongoing Directive, Hard Wired and Rigger (with skills), Ember
-  Engine, Ortiz: Exuro, Aces & Eights, Umbra Initiative (with "Leave cover to shoot"),
-  Future Initiative and Aegis (under enemy fire) and Concentrated Company.
-- They drive these talents too: Tech Support, In Sync's skill half, Shock and Awe,
-  Galvanize, Streamline, Alternating Current, Kinetic Momentum, Overclock, Overwatch,
-  Entrench, Protected Reload, Protector, Empathic Resolve, Combat Medic, Precision
-  Strike, Intimidate, Prima Donna, Busy Little Bee, Behind You and In Plain Sight. Some
-  need skills, enemy fire, a distance or weapon swaps; without them, some keep their
-  settings and others are off.
-- The Simulate tab has "Leave cover to shoot": with a cover cycle, the peek time is
-  spent in the open, where enemy fire lands at its normal chance.
-- "At full armor" is on throughout in fights without enemy fire; under it, with talent
-  triggers, it follows your armor. "Ground Control full-armor pass" is on unless you
-  turn it off.
-- Some settings changed: Virtuoso's one is now three; Perfect Precision Strike has its
-  own (set them again); Umbra Initiative's stacks and bonus are From the Shadows'; and
-  stacks above the new caps for Afterburn, Pakhan and Prima Donna (20, 3, 5) open as
-  skipped.
-Changes in 0.2.0-beta.10 that moved results: the season's values; many bonuses are
-bullets only, so Afterburn's and Regicide's damage don't take them; Rigger's, Alternating
-Current's and Aegis's Stoic bonuses multiply on their own; Trauma Specialist's and Ortiz:
-Exuro's burn bonus add beside Status Effects; True Patriot's Red setting raises skill and
-status damage and Blue's lowers the damage you take; Precision Strike also needs
-"Precision Strike target within 20 m"; Perfect Entrench repairs 30%; a skill impact
-landing after a kill reaches the next enemy; and some smaller ones.
+New in 0.2.0-beta.11, for testers coming from beta.10:
+- With "Drive talent triggers", fights drive Counter, Opportunistic, Veer Override,
+  Ostracize, Agonizing Bite, Adaptive Instincts, Binary Trigger, Boomerang, First Blood
+  (with its scoped setting on), High Priority Target and Weakest Link. Some need several
+  enemies, skills, a distance or weapon swaps.
+- Refactor repairs you from your skills' damage, with skills and enemy fire.
+- High Priority Target's bonus is bullets only, and Ostracize's setting raises skill
+  damage too. "Ostracize unmarked target" became "Ostracize: a mark exists" and
+  "Ostracize mark on this target", so set them again.
+- A fight with talent triggers where Abridged copies First Blood is refused.
 
 Builds saved with an earlier beta open unchanged.
 

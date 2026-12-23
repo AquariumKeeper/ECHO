@@ -16,7 +16,7 @@ everywhere can't pass as a match. A base of origin/<branch> is fetched first. Bo
 param(
     [string]$Base = 'origin/main',
     [string]$Dotnet = 'dotnet',
-    [int]$ExpectedResults = 23,
+    [int]$ExpectedResults = 29,
     [switch]$AllowDifferences
 )
 $ErrorActionPreference = 'Stop'

@@ -9,7 +9,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// shots, every shot of the player's hitting, no headshots), on the ACR, Refactor's four pieces and 5.11 Tactical's chest and backpack, or
 /// Refactor's, with a Skill Tier core in all six.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class RefactorRowsTests : FightTests
 {
     private static BuildSnapshot R238Build(string skill, bool cores, params string[] more)
     {

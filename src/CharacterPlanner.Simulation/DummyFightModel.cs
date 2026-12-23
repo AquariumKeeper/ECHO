@@ -95,6 +95,13 @@ public sealed record DummyFightOptions
     public int? ArmorKits { get; init; }
     /// <summary>The percentage of max armor below which the player uses a kit, while one is left. There is no default.</summary>
     public double? ArmorKitAtPercent { get; init; }
+    /// <summary>
+    /// The pack's grenade the player throws (ADR 0077), by id, or null for none, the default: no result moves until a fight chooses one. Driven
+    /// fights only.
+    /// </summary>
+    public string? Grenade { get; init; }
+    /// <summary>With <see cref="Grenade"/>: when a grenade is thrown once one can be, as a skill slot's use (ADR 0014); null is as soon as one can be.</summary>
+    public SkillUseCondition? GrenadeUse { get; init; }
 
     /// <summary>The longest target sequence (or list of target distances) a fight takes.</summary>
     public const int MaximumTargetSequence = 100;
@@ -154,6 +161,11 @@ public sealed record DummyFightOptions
     public static string? ArmorKitsProblem(bool incoming, bool driven) =>
         !incoming ? "Armor kits require incoming fire" : !driven ? "Armor kits require talent triggers" : null;
 
+    /// <summary>Why a fight can't throw grenades (ADR 0077), or null when it can. Shared by the engine and the desktop form; the engine also needs
+    /// the pack's grenade.</summary>
+    public static string? GrenadeProblem(bool driven, bool shield) =>
+        !driven ? "Grenades require talent triggers" : shield ? "Grenades aren't thrown with a ballistic shield out" : null;
+
     /// <summary>Why a fight can't move between enemies, or null when it can. Shared by the engine and the desktop form.</summary>
     public static string? FocusProblem(int? enemies) => enemies is null ? "Time on each enemy needs several enemies at once" : null;
 
@@ -203,10 +215,13 @@ public sealed record DummyFightOptions
         {
             if (string.IsNullOrEmpty(slot) || condition is null || condition.Problem() is not null) { throw new ArgumentException(condition?.Problem() ?? "A skill use needs a slot and a condition", nameof(SkillUse)); }
         }
+        if (Grenade is { Length: 0 }) { throw new ArgumentException("A grenade needs an id", nameof(Grenade)); }
+        if (GrenadeUse is not null && Grenade is null) { throw new ArgumentException("When to throw needs a grenade", nameof(GrenadeUse)); }
+        if (GrenadeUse?.Problem() is { } throwProblem) { throw new ArgumentException(throwProblem, nameof(GrenadeUse)); }
     }
 }
 
-public enum DummyEventKind { Shot, ReloadStarted, ReloadCompleted, Kill, TargetArrived, SwapStarted, SwapCompleted, SkillImpact, SkillTick, EnemyShot, EnemyHit, ArmorBreak, Downed, EnemyShotBlocked, ArmorRepaired, HealthRepaired, ShieldRaised, ShieldHit, ShieldBreak, ShieldRepaired, TargetMarked, PreservationStarted, BurnTick, BleedTick, BonusArmorGranted, Pickup, TalentTick, ArmorKitStarted, ArmorKitUsed, TalentBlast, DebuffPassedOn, StatusPassedOn, EnemyMarked, DamageRedirected, TrapSprung, SkillAreaHit, PlayerStatusTick, KitAbilityUsed, PoisonTick, ShieldDrained, OutrightKill, SkillRepair, EnemyShotDrawn, Revived, Died }
+public enum DummyEventKind { Shot, ReloadStarted, ReloadCompleted, Kill, TargetArrived, SwapStarted, SwapCompleted, SkillImpact, SkillTick, EnemyShot, EnemyHit, ArmorBreak, Downed, EnemyShotBlocked, ArmorRepaired, HealthRepaired, ShieldRaised, ShieldHit, ShieldBreak, ShieldRepaired, TargetMarked, PreservationStarted, BurnTick, BleedTick, BonusArmorGranted, Pickup, TalentTick, ArmorKitStarted, ArmorKitUsed, TalentBlast, DebuffPassedOn, StatusPassedOn, EnemyMarked, DamageRedirected, TrapSprung, SkillAreaHit, PlayerStatusTick, KitAbilityUsed, PoisonTick, ShieldDrained, OutrightKill, SkillRepair, EnemyShotDrawn, Revived, Died, GrenadeThrown, GrenadeHit, GrenadeRefilled, FireworkBlast, GrenadeStatus, DelayedDamage }
 public sealed record DummyEvent(double Time, DummyEventKind Kind, double Damage = 0, string WeaponSlot = "");
 public static class DummyEventAmounts
 {
@@ -214,7 +229,7 @@ public static class DummyEventAmounts
     public static bool CarriesAmount(this DummyEventKind kind) => kind is DummyEventKind.Shot or DummyEventKind.SkillImpact
         or DummyEventKind.SkillTick or DummyEventKind.EnemyHit or DummyEventKind.ShieldHit or DummyEventKind.ShieldRepaired
         or DummyEventKind.ArmorRepaired or DummyEventKind.HealthRepaired or DummyEventKind.PreservationStarted
-        or DummyEventKind.BurnTick or DummyEventKind.BleedTick or DummyEventKind.PoisonTick or DummyEventKind.BonusArmorGranted or DummyEventKind.TalentTick or DummyEventKind.ArmorKitUsed or DummyEventKind.TalentBlast or DummyEventKind.DebuffPassedOn or DummyEventKind.StatusPassedOn or DummyEventKind.DamageRedirected or DummyEventKind.TrapSprung or DummyEventKind.SkillAreaHit or DummyEventKind.PlayerStatusTick or DummyEventKind.ShieldDrained or DummyEventKind.OutrightKill or DummyEventKind.SkillRepair;
+        or DummyEventKind.BurnTick or DummyEventKind.BleedTick or DummyEventKind.PoisonTick or DummyEventKind.BonusArmorGranted or DummyEventKind.TalentTick or DummyEventKind.ArmorKitUsed or DummyEventKind.TalentBlast or DummyEventKind.DebuffPassedOn or DummyEventKind.StatusPassedOn or DummyEventKind.DamageRedirected or DummyEventKind.TrapSprung or DummyEventKind.SkillAreaHit or DummyEventKind.PlayerStatusTick or DummyEventKind.ShieldDrained or DummyEventKind.OutrightKill or DummyEventKind.SkillRepair or DummyEventKind.GrenadeHit or DummyEventKind.FireworkBlast or DummyEventKind.DelayedDamage;
 }
 public sealed record SimulationProgress(int CompletedFights, int TotalFights);
 public sealed record FightSummary(double Mean, double StdDev, double Min, double P5, double P50, double P95, double Max);
@@ -280,6 +295,9 @@ public sealed record IncomingFightResult(double Attempts, double Hits, double Da
     /// <see cref="DownedFraction"/>, which counts fights a down ended.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public double? Revives { get; init; }
+    /// <summary>A talent's delayed damage (ADR 0079: Tenacity), or null in a fight without one.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DelayedDamageResult? Delayed { get; init; }
     public double ShieldAbsorbed { get; init; }
     public double ShieldBreaks { get; init; }
     public double ShieldDeployments { get; init; }
@@ -308,6 +326,12 @@ public sealed record IncomingFightResult(double Attempts, double Hits, double Da
     public ImmutableSortedDictionary<string, StatusUptime>? PlayerStatusUptime { get; init; }
 }
 
+/// <summary>
+/// A talent's delayed damage a fight (ADR 0079: Tenacity): the seconds it ran, the damage it held back, what kills took off it, and what
+/// landed, which is part of <see cref="IncomingFightResult.DamageTaken"/>. What's in none of them was still held as the player went down or the fight ended, or was more than a downed player had left.
+/// </summary>
+public sealed record DelayedDamageResult(double Seconds, double Held, double Removed, double Landed);
+
 /// <summary>Timeline entries are mean damage in each one-second bin (the last bin may be shorter), not DPS.</summary>
 public sealed record DummyFightResult(
     string Contract, SimulationMode Mode, int Iterations, double Duration, ulong Seed,
@@ -327,6 +351,12 @@ public sealed record DummyFightResult(
     /// <summary>Weapon hits on a skill's marked zones per fight (ADR 0036: the Achilles Pulse), or null in a fight whose skills mark none.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public double? ZoneHits { get; init; }
+    /// <summary>DPS of the grenades thrown (ADR 0077), part of the total; null in a fight without a grenade.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public FightSummary? GrenadeDps { get; init; }
+    /// <summary>Grenades thrown per fight (ADR 0077), or null in a fight without a grenade.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double? GrenadeThrows { get; init; }
     public double Swaps { get; init; }
     public double Kills { get; init; }
     public ImmutableArray<double> KillTimes { get; init; } = [];

@@ -705,8 +705,8 @@ public sealed class TimedBuffStateTests
         var build = BuildSnapshot.Create(pack.Pack).WithEquipment("chest", "chest_n_5_11_tactical_chest")
             .WithTalentSelection("chest", "talent", rule.Talent);
         Assert.Equal(0.95, state.Resolve(pack, build, Empty, 0).Calculation.Stats["armor_repair_on_depletion_percent"], 8);
-        state.Fire("armor_break", 0);
-        state.Fire("armor_break", 30);
+        state.Fire("depletion_repair", 0);
+        state.Fire("depletion_repair", 30);
         Assert.Equal(60, state.NextExpiry);
         Assert.Equal(0, state.Resolve(pack, build, Empty, 30).Calculation.Stats["armor_repair_on_depletion_percent"]);
         Assert.Equal(0.95, state.Resolve(pack, build, Empty, 60).Calculation.Stats["armor_repair_on_depletion_percent"], 8);
@@ -816,15 +816,21 @@ public sealed class TimedBuffStateTests
         var build = BuildSnapshot.Create(pack.Pack).WithEquipment(slot, item).WithTalentSelection(slot, "talent", talent);
         var before = state.Resolve(pack, build, Empty, 0).Calculation.Stats["weapon_damage"];
         var eventName = talent == "gear_talent_rebalance" ? "kill" : "damaged";
-        for (var gain = 0; gain < gains; gain++) { state.Fire(eventName, 0); }
-        Assert.Equal(bonus, state.Resolve(pack, build, Empty, 0).Calculation.Stats["weapon_damage"] - before, 8);
-        for (var hit = 0; hit < (talent == "gear_talent_rebalance" ? 3 : 1); hit++) { state.Fire("damaged", 1); }
         var rebalance = talent == "gear_talent_rebalance";
+        // Vicious Cycle counts at most one hit in 0.1 s, so its hits come 0.2 s apart.
+        var full = rebalance ? 0 : 0.2 * (gains - 1);
+        for (var gain = 0; gain < gains; gain++) { state.Fire(eventName, rebalance ? 0 : 0.2 * gain); }
+        Assert.Equal(bonus, state.Resolve(pack, build, Empty, full).Calculation.Stats["weapon_damage"] - before, 8);
+        // The hit that fills the stacks starts no cloud; the next, which clears them, does.
+        if (!rebalance) { Assert.NotEqual("true", state.Context(Empty, full).GetValueOrDefault("vicious_cycle_cloud")); }
+        var purged = full + 1;
+        for (var hit = 0; hit < (rebalance ? 3 : 1); hit++) { state.Fire("damaged", purged); }
         // Reaching the cap clears the stacks. Rebalance banks them (R34): the capping Blue stack becomes 0.5% Weapon
         // Damage and the 79 Red stacks become 0.5% Damage Resistance each, until the next cap.
-        var after = state.Resolve(pack, build, Empty, 1).Calculation.Stats;
+        var after = state.Resolve(pack, build, Empty, purged).Calculation.Stats;
         Assert.Equal(rebalance ? 0.005 : 0, after["weapon_damage"] - before, 8);
-        Assert.All(rules, rule => Assert.Equal("0", state.Context(Empty, 1)[rule.Key]));
+        Assert.All(rules.Where(rule => rule.Kind == "stacks"), rule => Assert.Equal("0", state.Context(Empty, purged)[rule.Key]));
+        if (!rebalance) { Assert.Equal("true", state.Context(Empty, purged)["vicious_cycle_cloud"]); }
         if (rebalance)
         {
             Assert.Equal(("79", "1"), (state.Context(Empty, 1)["rebalance_red_banked"], state.Context(Empty, 1)["rebalance_blue_banked"]));

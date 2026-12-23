@@ -94,8 +94,9 @@ public sealed class PrototypeTests
         // Chest level 10 (3.0%) and the active primary at level 1 (1.2%); the inactive secondary doesn't count.
         CloseTo(resolved.Calculation.Stats.Of("augment_echo"), 0.03 + 0.012, 1e-12);
         CloseTo(resolved.Calculation.Stats.Of("prototype_items"), 2, 1e-12);
-        var sources = resolved.Calculation.Breakdowns["augment_echo"].Contributions.Count(contribution => contribution.Source.Kind == "prototype");
-        Assert.True(sources == 2, $"augment_echo contributions from Prototype items = {sources}, want 2");
+        // The items add to the augment's sum, which Augment Efficiency scales into the augment's value (R249; 0% here).
+        var sources = resolved.Calculation.Breakdowns["augment_echo_sum"].Contributions.Count(contribution => contribution.Source.Kind == "prototype");
+        Assert.True(sources == 2, $"augment_echo_sum contributions from Prototype items = {sources}, want 2");
 
         foreach (var (name, selection) in new (string, PrototypeSelection)[]
         {

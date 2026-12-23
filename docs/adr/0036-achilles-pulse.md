@@ -90,7 +90,8 @@ The owner's calls (2026-11-23), each the recommendation:
   same way. R163's addendum (`ce13fc5`) keeps the multiplier: Breadbasket's bonus is inside `DamageMultiplierHeadFinal`, so by the
   formulas it reaches a zone hit. The game's stacks go by the part struck (inferred): a zone on the body or arms builds one, on the legs, a
   weak point or an armor part none, and on the head spends them. Fights build one on every body hit. Whether the engine reports a zone hit
-  as a head hit, which would spend them, isn't in the data. Both Breadbaskets' coverage says so (`partial`, R164).
+  as a head hit, which would spend them, isn't in the data. Both Breadbaskets' coverage says so (`partial`, R164). Since `r266.candidate.1` (ADR 0074) a zone hit, on no part,
+  builds no Breadbasket stack, and since `r268.candidate.1` each torso or arm pellet builds one; Shakedown still builds on zone hits.
 - **Skills used on a marked enemy** keep what they read as they deployed (Spotter's skill bonus, say), as they do for a status on it.
 - **All zones are one pool,** spent in turn; which part a hit lands on isn't played, nor the random pick of parts.
 - **Damage dealt** spends the pool: after the enemy's armor and health factors, and without what a redirect moves elsewhere.

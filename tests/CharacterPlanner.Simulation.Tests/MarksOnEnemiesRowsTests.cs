@@ -4,17 +4,10 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
-/// <summary>
-/// ADR 0061's rows, from r227.candidate.1 (R225 to R227, on r223.candidate.1): Opportunistic's and Veer Override's marks as damage-taken
-/// factors, Ostracize's one mark among two or more enemies, and Agonizing Bite's roaming mark. The fights reproduce ShadeTech's figures (120 s,
-/// seed 1, target 5 at Normal, no headshots; enemy fire at a hit rate of 0 in R226's fights, and where several enemies or skills need it
-/// in R225's and R227's), on builds as the CLI
-/// makes them: 5.11 Tactical in every gear slot not named, and each named item's fixed attributes, mods and talents.
-/// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public abstract partial class FightTests
 {
     // As the CLI equips an item: each slot with one choice takes it, an attribute at its highest roll.
-    private static BuildSnapshot CliEquip(BuildSnapshot build, string itemId)
+    private protected static BuildSnapshot CliEquip(BuildSnapshot build, string itemId)
     {
         var pack = CommittedPack().Pack;
         var item = pack.Items.Single(candidate => candidate.ID == itemId);
@@ -37,7 +30,7 @@ public sealed partial class DummyWeaponSimulatorTests
     }
 
     // The named items, and 5.11 Tactical in the gear slots they leave.
-    private static BuildSnapshot R227Build(params string[] items)
+    private protected static BuildSnapshot R227Build(params string[] items)
     {
         var pack = CommittedPack().Pack;
         string Slot(string id) => pack.Items.Single(item => item.ID == id).Slot;
@@ -45,18 +38,28 @@ public sealed partial class DummyWeaponSimulatorTests
         return items.Concat(FiveElevenSix.Where(id => !slots.Contains(Slot(id)))).Aggregate(BuildSnapshot.Create(pack), CliEquip);
     }
 
+    private protected static double On(DummyFightResult result, string key) => Math.Round(result.TimedTriggerUptime[key].Seconds, 2);
+
+    private protected static (double Dps, double Kills) Dps(DummyFightResult result) => (Math.Round(result.WeaponDps.Mean), result.Kills);
+}
+
+/// <summary>
+/// ADR 0061's rows, from r227.candidate.1 (R225 to R227, on r223.candidate.1): Opportunistic's and Veer Override's marks as damage-taken
+/// factors, Ostracize's one mark among two or more enemies, and Agonizing Bite's roaming mark. The fights reproduce ShadeTech's figures (120 s,
+/// seed 1, target 5 at Normal, no headshots; enemy fire at a hit rate of 0 in R226's fights, and where several enemies or skills need it
+/// in R225's and R227's), on builds as the CLI
+/// makes them: 5.11 Tactical in every gear slot not named, and each named item's fixed attributes, mods and talents.
+/// </summary>
+public sealed class MarksOnEnemiesRowsTests : FightTests
+{
     private static readonly DummyFightOptions ThreeAtOnce = new() { EnemiesAtOnce = 3, FocusSeconds = 2, IncludeIncoming = true };
-
-    private static double On(DummyFightResult result, string key) => Math.Round(result.TimedTriggerUptime[key].Seconds, 2);
-
-    private static (double Dps, double Kills) Dps(DummyFightResult result) => (Math.Round(result.WeaponDps.Mean), result.Kills);
 
     [Fact]
     public void TheCommittedPackCarriesR225ToR227sRows()
     {
         var pack = CommittedPack().Pack;
         Assert.Equal([("opportunistic_target_active", "opportunistic_damage_taken_factor"), ("ostracize_marked", "ostracize_marked_damage_factor"),
-            ("veer_override_mark_active", "veer_override_damage_taken_factor"), ("weakest_link_target_active", "weakest_link_damage_taken_factor")], pack.Simulation.TakenFactors.Select(row => (row.Key, row.Stat)).Order());
+            ("septic_shock_nine_stacks", "septic_shock_damage_taken_factor"), ("veer_override_mark_active", "veer_override_damage_taken_factor"), ("weakest_link_target_active", "weakest_link_damage_taken_factor")], pack.Simulation.TakenFactors.Select(row => (row.Key, row.Stat)).Order());
         // The rules that place the marks: Opportunistic's two on each pellet, Veer Override's on skill hits, Ostracize's count and mark.
         string[] talents = ["gear_talent_opportunistic", "gear_talent_perfect_opportunistic", "gear_talent_veer_override", "gear_talent_ostracize"];
         Assert.Equal([("gear_talent_opportunistic", "opportunistic_target_active", "hit_pellet", "buff"),
@@ -102,11 +105,11 @@ public sealed partial class DummyWeaponSimulatorTests
         // backpack.
         var build = R227Build("primary_weapon_acr", "mask_zenith_mask", "chest_apogee_chest_plate", "gloves_pinnacle_gloves", "holster_acme_holster");
         var turret = R221Fight(build.WithActiveSkillSelection("skill_slot_1", "skill_assault_turret"), 5, new() { IncludeSkills = true, IncludeIncoming = true });
-        Assert.Equal((59.88, 30d), (On(turret, "veer_override_mark_active"), turret.Kills));
-        Assert.Equal(895890, Math.Round(turret.WeaponDps.Mean + turret.SkillDps!.Total.Mean));
+        // On 59.88 s, 30 kills and 895,890 before Apex Engine's count lost hits with time (R279); without skills 702,555 and 23 kills.
+        Assert.Equal((35.99, 25d, 776170d), (On(turret, "veer_override_mark_active"), turret.Kills, Math.Round(turret.WeaponDps.Mean + turret.SkillDps!.Total.Mean)));
         // Without skills nothing marks, and the note names the talent.
         var none = R221Fight(build, 5, new());
-        Assert.Equal((702555d, 23d), Dps(none));
+        Assert.Equal((627123d, 21d), Dps(none));
         Assert.Contains(none.Limitations, note => note.StartsWith("This fight has no skills", StringComparison.Ordinal) && note.Contains("Veer Override", StringComparison.Ordinal));
     }
 

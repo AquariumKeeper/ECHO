@@ -3,16 +3,48 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
+public abstract partial class FightTests
+{
+    private protected static readonly string[] FiveElevenSix =
+        ["mask_n_5_11_tactical_mask", "chest_n_5_11_tactical_chest", "backpack_n_5_11_tactical_backpack", "gloves_n_5_11_tactical_gloves",
+         "holster_n_5_11_tactical_holster", "knees_n_5_11_tactical_kneepads"];
+
+    // The ACR and the six 5.11 Tactical pieces, with one piece swapped and its talent picked where named, skill-tier cores on the first pieces.
+    private protected static BuildSnapshot R220Build(string? swap = null, string? talent = null, int cores = 0, params string[] skills)
+    {
+        var pack = CommittedPack().Pack;
+        var items = FiveElevenSix.Select(id => swap is not null && pack.Items.Single(item => item.ID == swap).Slot == pack.Items.Single(item => item.ID == id).Slot ? swap : id);
+        // As a new build in the CLI gets them: the ACR's two cores, and a named item's own talent (the Keeper's, Birdie's); no other talent
+        // but the one named.
+        var build = items.Select(id => pack.Items.Single(item => item.ID == id)).Aggregate(BuildSnapshot.Create(pack).WithEquipment("primary_weapon", "primary_weapon_acr"),
+                (next, item) => item.TalentSlots.Where(slot => slot.Choices.Length == 1)
+                    .Aggregate(next.WithEquipment(item.Slot, item.ID), (held, slot) => held.WithTalentSelection(item.Slot, slot.ID, slot.Choices[0])))
+            .WithAttributeRoll("primary_weapon", "core_1", new AttributeRoll("assault_rifle_damage_weapon_core", 0.15))
+            .WithAttributeRoll("primary_weapon", "core_2", new AttributeRoll("health_damage_weapon_core", 0.21));
+        // Birdie's Quick Fix Pack's own attributes, a skill-tier core among them.
+        if (items.Contains("backpack_birdie_s_quick_fix_pack"))
+        {
+            build = build.WithAttributeRoll("backpack", "core_1", new AttributeRoll("skill_tier_gear_core", 1))
+                .WithAttributeRoll("backpack", "minor_1", new AttributeRoll("skill_haste_gear_minor", 0.12))
+                .WithAttributeRoll("backpack", "minor_2", new AttributeRoll("repair_skills_gear_minor", 0.2));
+        }
+        foreach (var id in items.Take(cores)) { build = build.WithAttributeRoll(pack.Items.Single(item => item.ID == id).Slot, "core_1", new AttributeRoll("skill_tier_gear_core", 1)); }
+        if (talent is not null)
+        {
+            var slot = pack.Items.Single(item => item.ID == (swap ?? FiveElevenSix.Single(id => id.Contains(talent.Split('|')[0], StringComparison.Ordinal)))).Slot;
+            build = build.WithTalentSelection(slot, "talent", talent.Split('|')[1]);
+        }
+        for (var i = 0; i < skills.Length; i++) { build = build.WithActiveSkillSelection($"skill_slot_{i + 1}", skills[i]); }
+        return build;
+    }
+}
+
 /// <summary>
 /// ADR 0058's rows, from r220.candidate.1 (R220): Protector on the shield's hits, Empathic Resolve on the player's own repairs below full
 /// armor, and Combat Medic around the Reviver Hive's self-revive. The fights reproduce ShadeTech's R220 figures.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class HealingStateRowsTests : FightTests
 {
-    private static readonly string[] FiveElevenSix =
-        ["mask_n_5_11_tactical_mask", "chest_n_5_11_tactical_chest", "backpack_n_5_11_tactical_backpack", "gloves_n_5_11_tactical_gloves",
-         "holster_n_5_11_tactical_holster", "knees_n_5_11_tactical_kneepads"];
-
     [Fact]
     public void TheCommittedPackCarriesR220sRows()
     {
@@ -56,35 +88,6 @@ public sealed partial class DummyWeaponSimulatorTests
                 ArmorKitAtPercent = armorKits > 0 ? 50 : null
             },
             cancellationToken: TestContext.Current.CancellationToken);
-
-    // The ACR and the six 5.11 Tactical pieces, with one piece swapped and its talent picked where named, skill-tier cores on the first pieces.
-    private static BuildSnapshot R220Build(string? swap = null, string? talent = null, int cores = 0, params string[] skills)
-    {
-        var pack = CommittedPack().Pack;
-        var items = FiveElevenSix.Select(id => swap is not null && pack.Items.Single(item => item.ID == swap).Slot == pack.Items.Single(item => item.ID == id).Slot ? swap : id);
-        // As a new build in the CLI gets them: the ACR's two cores, and a named item's own talent (the Keeper's, Birdie's); no other talent
-        // but the one named.
-        var build = items.Select(id => pack.Items.Single(item => item.ID == id)).Aggregate(BuildSnapshot.Create(pack).WithEquipment("primary_weapon", "primary_weapon_acr"),
-                (next, item) => item.TalentSlots.Where(slot => slot.Choices.Length == 1)
-                    .Aggregate(next.WithEquipment(item.Slot, item.ID), (held, slot) => held.WithTalentSelection(item.Slot, slot.ID, slot.Choices[0])))
-            .WithAttributeRoll("primary_weapon", "core_1", new AttributeRoll("assault_rifle_damage_weapon_core", 0.15))
-            .WithAttributeRoll("primary_weapon", "core_2", new AttributeRoll("health_damage_weapon_core", 0.21));
-        // Birdie's Quick Fix Pack's own attributes, a skill-tier core among them.
-        if (items.Contains("backpack_birdie_s_quick_fix_pack"))
-        {
-            build = build.WithAttributeRoll("backpack", "core_1", new AttributeRoll("skill_tier_gear_core", 1))
-                .WithAttributeRoll("backpack", "minor_1", new AttributeRoll("skill_haste_gear_minor", 0.12))
-                .WithAttributeRoll("backpack", "minor_2", new AttributeRoll("repair_skills_gear_minor", 0.2));
-        }
-        foreach (var id in items.Take(cores)) { build = build.WithAttributeRoll(pack.Items.Single(item => item.ID == id).Slot, "core_1", new AttributeRoll("skill_tier_gear_core", 1)); }
-        if (talent is not null)
-        {
-            var slot = pack.Items.Single(item => item.ID == (swap ?? FiveElevenSix.Single(id => id.Contains(talent.Split('|')[0], StringComparison.Ordinal)))).Slot;
-            build = build.WithTalentSelection(slot, "talent", talent.Split('|')[1]);
-        }
-        for (var i = 0; i < skills.Length; i++) { build = build.WithActiveSkillSelection($"skill_slot_{i + 1}", skills[i]); }
-        return build;
-    }
 
     [Fact]
     public void ProtectorFollowsTheShieldsHits()

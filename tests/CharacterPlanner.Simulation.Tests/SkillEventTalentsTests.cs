@@ -8,7 +8,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// second, an applyNow roll, a skill's control status and its own burn, bleed or poison. The committed pack carries Galvanize's rows since
 /// r214.candidate.1 (R214, adopted with r216); these tests swap the ordinary one for the rule under test.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class SkillEventTalentsTests : FightTests
 {
     private const string Galvanize = "gear_talent_galvanize", GalvanizeKey = "galvanize_active";
 
@@ -53,8 +53,9 @@ public sealed partial class DummyWeaponSimulatorTests
     public void TheCommittedPackCarriesGalvanizesRows()
     {
         var rows = CommittedPack().Pack.Simulation.Triggers;
-        SameRow(GalvanizeRule(20), Assert.Single(rows, row => row.Talent == Galvanize));
-        SameRow(GalvanizeRule(30) with { Talent = "gear_talent_perfect_galvanize" }, Assert.Single(rows, row => row.Talent == "gear_talent_perfect_galvanize"));
+        // Since r272 (R272, ADR 0076) both hear a status newly on any enemy.
+        SameRow(GalvanizeRule(20) with { AnyEnemy = true }, Assert.Single(rows, row => row.Talent == Galvanize));
+        SameRow(GalvanizeRule(30) with { Talent = "gear_talent_perfect_galvanize", AnyEnemy = true }, Assert.Single(rows, row => row.Talent == "gear_talent_perfect_galvanize"));
     }
 
     private static double GalvanizeSeconds(DummyFightResult result) =>

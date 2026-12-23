@@ -59,20 +59,25 @@ tab, and its combat simulator plays them through timed fights. Known limits:
   line's shape needs in-game readings. Fights with no distance have no falloff.
 - **Stat screen estimates:** Build Time to Kill and similar figures outside a fight ignore
   headshots, falloff, cover and enemy resistances.
-- **Enemies:** cadence and hit rates are estimates. Enemies stay at their distance, and
+- **Enemies:** cadence and hit rates are estimates, and only the enemy you shoot at takes your
+  bullets. Statuses last less on enemies that resist them, by the target profile, and never
+  grow weaker with repeats. Enemies stay at their distance, and
   which enemy you shoot follows a fixed pattern. Talents whose effects reach enemies you aren't shooting (blasts, spreads, Negotiator's
   Dilemma's share, True Patriot's colours, Ostracize's mark) need several enemies at once, and some a spacing
   or a distance. Skills, swaps and
   kits have no priority list: a skill is used as soon as it's ready, under its "Use when"
   row's condition, a repair skill once your armor is below full.
 - **Skills:** each use reads your build as it deploys and keeps that, but for the Assault
-  Turret, Oxidizer and Fixer, read as they go. Only reviewed skill
+  Turret, Stinger Hive, Oxidizer, Fixer and Striker Drone, read as they go. Only reviewed skill
   mods are offered, but most mods and many formulas come from the game files and haven't
   been read in game, and some
   look odd, such as hives counting Skill Health twice. In fights Overcharge comes only from the talents
-  that give it (Energize, Future Perfect), and a
+  that give it (Energize, Future Perfect, Combat Medic, One in the Hand), and a
   shield stays fixed during one. Some Expertise aggregation, Hive charge recovery
   and support-buff aggregation are unresolved.
+- **Grenades:** a fight throws one kind, only when you choose it. Its fuse and falloff come
+  from the game files. How long a throw stops your gun (0.75 s) is an assumption, its flight
+  time is left out, and nothing staggers or suppresses.
 - **Talents:** some set and talent interactions aren't modeled; an unmodeled effect keeps
   its description.
 

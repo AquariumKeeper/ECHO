@@ -3,11 +3,16 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
+public abstract partial class FightTests
+{
+    private protected static System.Collections.Immutable.ImmutableDictionary<string, string> Empty0 => System.Collections.Immutable.ImmutableDictionary<string, string>.Empty;
+}
+
 /// <summary>
 /// ADR 0039: Hunter's Fury on the committed rows (R175) and changes of them: its range read from the fight's distance or left to the user, kill
 /// stacks whose time a stat gives, and a disorient whose reach a stat gives.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class HuntersFuryTests : FightTests
 {
     private const string FurySet = "gear_set_hunter_s_fury";
     private const string FuryTalent = "gear_talent_apex_predator";
@@ -75,8 +80,24 @@ public sealed partial class DummyWeaponSimulatorTests
         Assert.True(FuryFight(pack, bomb, 10, skills: true).TimedTriggerUptime[FuryStacks].MeanStacks > 1);
     }
 
+    [Fact]
+    public void AGrenadesKillGainsHuntersFuryNothing()
+    {
+        // R271, asked again with R273: a grenade is no weapon on the set's list, so its kills give no stack, with a listed weapon in hand.
+        var pack = CommittedPack();
+        var build = SetBuild(pack.Pack, FurySet, 4);
+        var thrown = FuryFight(pack, build, 10, hits: 0, spacing: 3, grenade: "grenade_concussion");
+        Assert.Contains(thrown.FirstFightEvents, entry => entry.Kind == DummyEventKind.Kill);
+        Assert.Equal(0, thrown.TimedTriggerUptime[FuryStacks].MeanStacks);
+        // Nor does its blast disorient the others, as a gun's kill does.
+        Assert.Equal(0, Disoriented(thrown));
+        var shot = FuryFight(pack, build, 10, spacing: 3);
+        Assert.True(shot.TimedTriggerUptime[FuryStacks].MeanStacks > 1);
+        Assert.True(Disoriented(shot) > 0);
+    }
+
     private static DummyFightResult FuryFight(CompiledPackExpressions pack, BuildSnapshot build, double? distance, string setting = "false", int stacks = 0, double? spacing = null, string target = "1",
-        double[]? distances = null, int hits = 100, bool skills = false) =>
+        double[]? distances = null, int hits = 100, bool skills = false, string? grenade = null) =>
         DummyWeaponSimulator.RunAgainstTargets(pack, build, Context.Add("enemy_target", target).Add("enemy_difficulty", "1").Add("enemy_hit_rate", "0").Add("practical_hit_rate", $"{hits}").Add(FuryRange, setting).Add(FuryStacks, $"{stacks}"), new()
         {
             Duration = 60,
@@ -90,6 +111,7 @@ public sealed partial class DummyWeaponSimulatorTests
             EnemySpacing = spacing,
             Distance = distance,
             TargetDistances = distances is null ? [] : [.. distances],
+            Grenade = grenade,
             CaptureFirstFightEvents = true
         }, cancellationToken: TestContext.Current.CancellationToken);
 
@@ -158,8 +180,6 @@ public sealed partial class DummyWeaponSimulatorTests
         Assert.Equal(["1", "1", "0"], new[] { 1, 30.9, 31 }.Select(time => state.Context(Empty0, time)[FuryStacks]));
         Assert.Throws<SimulationException>(() => new TimedBuffState([pack.Pack.Simulation.Triggers.Single(rule => rule.Key == FuryStacks)], durations: new Dictionary<string, double> { ["apex_predator_stack_duration"] = 0 }));
     }
-
-    private static System.Collections.Immutable.ImmutableDictionary<string, string> Empty0 => System.Collections.Immutable.ImmutableDictionary<string, string>.Empty;
 
     [Fact]
     public void ABlastsReachCanComeFromAStat()

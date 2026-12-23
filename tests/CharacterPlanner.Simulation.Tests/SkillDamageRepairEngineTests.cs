@@ -66,13 +66,13 @@ public sealed class SkillDamageRepairStateTests
     }
 }
 
-public sealed partial class DummyWeaponSimulatorTests
+public abstract partial class FightTests
 {
-    private const string RefactorTalent = "gear_talent_return_to_sender";
-    private static readonly string[] RefactorFour = ["mask_refactor_mask", "gloves_refactor_gloves", "holster_refactor_holster", "knees_refactor_kneepads"];
+    private protected const string RefactorTalent = "gear_talent_return_to_sender";
+    private protected static readonly string[] RefactorFour = ["mask_refactor_mask", "gloves_refactor_gloves", "holster_refactor_holster", "knees_refactor_kneepads"];
 
     // The committed pack with Return to Sender's row (R237: a tick every 0.5 s, the Oxidizer's cloud left out), or none.
-    private static CompiledPackExpressions RefactorPack(bool row = true, params string[] except)
+    private protected static CompiledPackExpressions RefactorPack(bool row = true, params string[] except)
     {
         var pack = CommittedPack().Pack;
         var changed = pack with
@@ -86,7 +86,10 @@ public sealed partial class DummyWeaponSimulatorTests
         Assert.DoesNotContain(PackValidator.Validate(changed).Diagnostics, d => d.Severity == "error");
         return Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(changed).Compiled);
     }
+}
 
+public sealed class SkillDamageRepairEngineTests : FightTests
+{
     private static BuildSnapshot RefactorBuild(string skill, params string[] more) => R227Build(["primary_weapon_m16a2", .. RefactorFour, .. more]).WithActiveSkillSelection("skill_slot_1", skill);
 
     private static DummyFightResult RefactorFight(CompiledPackExpressions pack, BuildSnapshot build, string hits = "20", string target = "6", DummyFightOptions? options = null)

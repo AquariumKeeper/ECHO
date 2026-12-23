@@ -6,7 +6,7 @@ using CharacterPlanner.Core.Packs;
 namespace CharacterPlanner.Simulation.Tests;
 
 /// <summary>ADR 0026: Symbiosis's shield drain and repair from damage in fights under fire (R140; owner, 2026-11-20).</summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class SymbiosisTests : FightTests
 {
     private const string Symbiosis = "weapon_talent_symbiosis";
 

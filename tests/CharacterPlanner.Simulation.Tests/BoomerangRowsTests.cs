@@ -2,13 +2,18 @@ using CharacterPlanner.Core.Builds;
 
 namespace CharacterPlanner.Simulation.Tests;
 
+public abstract partial class FightTests
+{
+    private protected static double[] ShotsOf(DummyFightResult result) => [.. result.FirstFightEvents.Where(e => e.Kind == DummyEventKind.Shot).Select(e => e.Damage)];
+}
+
 /// <summary>
 /// ADR 0065's rows, from r235.candidate.1 (R235, adopted with r236.candidate.1): a critical hit's chance to give Boomerang's round back and
 /// raise the next shot. The fights reproduce ShadeTech's figures (random mode, 60 s, no enemy fire, every shot hitting, no headshots; the
 /// dummy, or an Elite one at a time, at Normal), on builds as the CLI makes them: 5.11 Tactical in the six gear slots, and for 30% critical
 /// hit chance a 6% roll on the mask, chest, gloves, holster and kneepads.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class BoomerangRowsTests : FightTests
 {
     private const string BoomerangKey = "boomerang_bonus_shot", M16 = "primary_weapon_m16a2", Virginian = "primary_weapon_the_virginian";
 
@@ -27,8 +32,6 @@ public sealed partial class DummyWeaponSimulatorTests
         return targets ? DummyWeaponSimulator.RunAgainstTargets(CommittedPack(), build, context, fight, cancellationToken: TestContext.Current.CancellationToken)
             : DummyWeaponSimulator.Run(CommittedPack(), build, context, fight, cancellationToken: TestContext.Current.CancellationToken);
     }
-
-    private static double[] ShotsOf(DummyFightResult result) => [.. result.FirstFightEvents.Where(e => e.Kind == DummyEventKind.Shot).Select(e => e.Damage)];
 
     [Fact]
     public void TheCommittedPackCarriesR235sRows()

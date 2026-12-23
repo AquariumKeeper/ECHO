@@ -83,6 +83,10 @@ and have no pulses on enemies); a status on the bullet that kills rolls nothing,
 its burn with the player as source). The owner keeps decision 1 until the in-game checks "Ember Engine: skills' statuses" (R192) and "Exuro and Ember Engine: a skill's status" (R194)
 are read.
 
+**Revisited 2026-12-21 (R270, ADR 0076 stage 2):** the roll can hear statuses newly on other enemies, and keeps decision 1 there: a skill's own
+status rolls nothing. R270 reads the Shock Trap's, the Blinder Firefly's and the Blackout Seeker's statuses reaching this listener, a further
+reading against decision 1, which stays the owner's call after the in-game checks above.
+
 ## Engine fields
 
 1. **A status rule on a status applied** (built 2026-11-27): a `status` rule on `status_applied` with:

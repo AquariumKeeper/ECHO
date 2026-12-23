@@ -3,7 +3,7 @@
 The planner's numbers come from sources that sometimes disagree.
 One reading on the item card or stats screen usually
 settles it. Values below are for the bundled pack
-(`y8s4-pve.2026-12-10.r238.candidate.1`).
+(`y8s4-pve.2026-12-23.glass-cannon.candidate.1`).
 
 ## How to report a reading
 
@@ -21,7 +21,7 @@ For each check, send:
 
 This release follows Year 8 Season 4: on Legendary, does a normal enemy have more health and
 armor than on Master (the game files say 2.36 times)? The gear sets and talents below are new to fights
-in this release and the last, as are Boomerang, First Blood, High Priority Target and Weakest Link
+in this release and the last two, as are Boomerang, First Blood, High Priority Target and Weakest Link
 under "Newly modeled talents". Still open from before, read on the skill screen, with the bonus you used:
 
 - **Transference Overclock and hives:** does each hive's cooldown shorten by 15% a Skill
@@ -41,6 +41,26 @@ under "Newly modeled talents". Still open from before, read on the skill screen,
   enemy? Does a shotgun shot add one stack a shot or one a pellet, and does the headshot that
   pulses an unpulsed enemy add one? With stacks held, shot down some bonus armor: does the next
   stack refill it, and does a lost stack take only its share?
+- **Septic Shock (the Scorpio):** on an enemy too tough to die, land every pellet on the first shot and only a few on the second, fourth and
+  sixth: do poison, disorient and shock last by the first shot's pellets (the game files: 5.7 s, 5.7 s and 7.3 s in full) or by the shot that
+  puts each on (the tooltip)? Keep shooting past the ninth: does the +20% end 10 s after the ninth hit? Swap weapons: does it stay? Do Status Effects make
+  the three statuses last longer?
+- **Tenacity (the Eagle Bearer):** after a headshot kill, take damage for 15 s and stop. Does what was held back land at once or over time, on
+  armor first, and can it down you? Does another headshot kill in the 15 s restart it? Does the first kill count as one of the three? Does the
+  share keep rising with hits, and does a swap or a reload change it? (The display shows the share only while the buff is off, so during it only
+  the damage you take tells.)
+- **Suppression (Overwhelm, Startling; R219 items 14 and 15):** with an LMG, count the bullets it takes to suppress an ordinary enemy: landing every
+  one, then firing close past it. Do the same with an assault rifle. The game files give 200 to fill, after a first 20, 30 a bullet for an LMG and
+  10 for an assault rifle, draining 30 a second. With 4 Overwhelm stacks, does another suppression put all four back to 12 s?
+- **Glass Cannon's damage taken:** with no other damage reduction, how much armor does one enemy's
+  hit take off with and without the talent? The planner says 50% more. Does a tick of an enemy's
+  bleed rise too? The planner leaves it as it is. If you can, repeat the hit with a Defender Drone out.
+- **Payment in Kind (the Backfire):** with 100 stacks and no enemy hitting you, reload and let the bleed run. Does Vigilance go off, and for how long
+  after the last tick? Does Quantum set off, or shrink the ticks? Does Makeshift Repairs give armor back? With Prima Donna in the other slot and stacks on it, swap to it while
+  the bleed runs: do the ticks spend its stacks and give the damage back? Keep shooting and reload again at 100:
+  does it bleed you again? Does Hazard Protection shorten it?
+- **Vicious Cycle (Catharsis):** at 30 stacks take a hit, stand still and time the armor coming back: is it 5% of your maximum armor at once and
+  then 5% a second for 10 s (the planner), or about 3.3% a second? Does the cloud repair you at all, and does walking out of it stop it?
 - **True Patriot:** with all three colours on an enemy, kill it beside another of known health
   and armor: does Full Flag deal the dead enemy's maximum health and armor, what it had left, or
   yours, and less against a named enemy? Does a colour run out 60 s after its first hit, however
@@ -102,7 +122,7 @@ under "Newly modeled talents". Still open from before, read on the skill screen,
   weapon's hit consume it? Does a mark on an enemy 55 m away drop after about 5 s? With one enemy, how long from the bite to the next
   mark (about 8 s?), and from a reload's start (about 3 s?)?
 - **Veer Override:** at 2 Apex Engine stacks, does a skill hit mark? At 3? Does the mark hold its 10 s after the stacks run out? Does a
-  hive, firefly or chem launcher mark every enemy it damages (the planner marks only the enemy being shot)? Does a turret's shot mark,
+  hive, firefly or chem launcher mark every enemy it damages (the planner's does)? Does a turret's shot mark,
   and burn or cloud ticks? Does a second skill hit within 10 s renew the mark, and must an enemy wait 5 s to be marked again? Is the 20%
   on weapon and skill damage alike, and on an ally's?
 - **Adaptive Instincts:** land 29 headshots, then reload, swap, leave combat for a minute and come back: does the 30th still start the
@@ -124,6 +144,61 @@ under "Newly modeled talents". Still open from before, read on the skill screen,
   the damage shown, 25% with Increased Interest, and 30% when a blast hits three? On a nearly dead enemy, is it 10% of the hit or of what
   the enemy had left (the planner's)? With Over-engineered and armor just below full, does one big hit give the whole repair as bonus
   armor (the planner's) or only what filling armor left over? Does the bonus armor stay, and do other bonuses count toward its 80%?
+- **Explosive Delivery:** throw a turret more than 3 m away, near an enemy: does it explode 1.5 s after landing, and from how near you does
+  it not? Is the damage about 25% of a concussion grenade's at Skill Tier 0 and 100% at tier 6, and more with Overcharge (the planner stops
+  at 100%)? Does an enemy 4 to 5 m from it take about half? Does an Explosive Seeker explode where it was thrown or at its enemy (the
+  planner's)? With the Perfect, are the repeats 5 s apart until the skill ends, and how many does a trap give?
+- **The Chatterbox:** with 50 rounds, fire 30, then kill with it: does the count go to 40 (half the magazine, the planner's) or 45? Does a
+  kill with the last round stop the reload? Does a grenade's or a skill's kill refill it (the planner's doesn't)? Against weak enemies the
+  magazine may never empty; does Incessant Chatter's rate of fire come only after a reload?
+- **Echo:** on the dummy, does a copy deal what the hit it copies dealt, a headshot's or a crit's included (the planner's), and does it count
+  toward kills but not as a bullet for talents that count bullets? With an Echo on each of seven items, is the chance about 21%?
+- **Paradox:** with the magazine one or two short of full, does a refill stop at a full magazine (the planner's)? Fire the last round and win
+  a refill: does the reload still start (the planner's doesn't)? On a shotgun at level 10, does the
+  magazine nearly never run out (one draw a pellet), or rarely gain (the planner's one draw a shot)? With two Paradox items, are 2 rounds put back or 4 (the planner's 2)?
+- **Synesthesia:** does each pellet that lands roll, and does a success take 0.2 s off every skill cooldown running, the shield's included,
+  but not a skill's duration (the planner's)? With Skill Haste, is it still 0.2 s? Does a stocked skill's recharge count?
+- **St. Elmo's Engine:** after 100 hits, do 69 shock rounds (a magazine of 70 less one) come at the next completed reload, or at once with
+  the magazine empty, and fire before the magazine's? Do hits with shock rounds count toward the next 100 (the planner's don't)? Does a
+  second 100 while a grant waits go to waste? Does a shock round's shock last 3 s, more with Status Effects, and less on an elite or a
+  named enemy (the planner's is 1.2 s on an elite tank and 1.5 s on a Hunter)? With Ongoing Directive, after the first shock rounds, keep firing Hollow-Point
+  rounds through several marked kills: does a second batch of shock rounds ever come before a manual reload (the planner's never does)?
+- **Amalgam:** on the dummy, with one level-10 copy, does a status go on about every 5 s, one of bleed, blind, burn, disorient, disrupt and
+  shock (never ensnare or poison), for 10, 7, 7, 10, 15 and 5 s? Does an elite or a named enemy take each for less (the planner's
+  does, by its resistance)? Does a shock from it take any health (the planner's deals none)?
+- **Anomaly:** with one level-10 copy (8.5%) and armor below full, does a Stinger Hive's or an Artillery Turret's hit give back armor at
+  once, by 8.5% of its damage, and health once armor is full? Does an Assault Turret's damage heal only from about 2 s after the deploy? Do
+  the Oxidizer's cloud and burn, bleed and poison ticks heal nothing (the planner's don't)? Does each heal below full armor restart
+  Empathic Resolve's 20 s (the planner's does, on the owner's call; R247 says the source points that way)?
+- **Quantum:** with several copies, under enemy fire, when the damage taken drops (since build 6691917, by 65% plus 5% an armor core; the
+  planner's follows the configured armor cores, 70% with one, 95% with six), does the hit that started it land in full, and the next hits
+  and burn or bleed ticks on you come in at 30% (5% with six cores) for 2 s? Does a tick on you ever start it (the planner's does, on the
+  owner's call)? After it ends, can it start again at once (the planner's waits 0.1 s, and draws at most every 0.5 s)? Does the drop
+  follow the armor cores you have? Does an armor core from a core schematic count, or a core that Core Exercise or Core Strength
+  converts, or Expertise (the planner counts only configured armor core rolls)?
+- **Unbreakable:** break your armor, then stay at 0 armor out of fire until the 60 s cooldown ends: does it repair at that moment? Does
+  a burn or bleed tick that empties your armor set it off? With bonus armor left as your armor breaks, does it set off, and does the
+  repair count the bonus? With an Incoming Repairs bonus, is the repair more than 95% of max armor (the planner's isn't)? After going
+  down or dying in a cooldown, is it ready on revive (the planner's cooldown runs on)? Does it set off talents that hear a repair, as
+  Empathic Resolve (the planner's does)?
+- **Status resistance:** does a 10 s Trauma bleed last about 5 s on a Hunter, 7.5 s on an elite, 8 s on a veteran and 10 s on a normal
+  enemy (the planner's do)? Does a second burn or bleed soon after the first last less still (diminishing returns, which the planner
+  leaves out)? With Primer Rounds, does a burn go on a turret or on Jasinski, who are immune without it (the planner's do, for half and
+  0.15 of its length)?
+- **Body parts:** with an Urban MDR or an 1886, do arm and leg hits deal about 85% of a chest hit? Does Trauma's bleed come only from
+  chest hits, and does Breadbasket stack on arm hits but not leg hits? Does Adaptive Instincts' reload bonus start at the 20th leg
+  hit, and do leg hits count toward its 65 body hits too (the planner's don't)? With Breadbasket on a shotgun, does each torso or arm
+  pellet build a stack (the planner's do)? With the Dread Edict, does a headshot give 2 Full Stop stacks?
+- **Reassigned:** with Reassigned on a chest and a sidearm holstered, kill with the primary: does each kill, at most every 15 s, put
+  1 special round in the sidearm, Incendiary, Explosive or Taser at random? Does it stay there until fired, through reloads of the
+  primary? Drawn with only that round, does the sidearm fire it without reloading first? Do skill and status kills grant (the planner's
+  any credited kill does)? With Perfect Reassigned, every 8 s, does a kill ever give two rounds at once, and do High Velocity rounds
+  come (the planner's do, with no effect)? Does a death clear the rounds or the cooldown?
+- **Atomize:** with Vile and one level-10 Atomize, then without it, is each Toxic Delivery tick on an enemy about 21.5% larger with it? Is
+  Explosive Delivery's explosion larger by the same share?
+- **Augment Efficiency:** with two brand-set items from the Optimizer layout, does the character sheet show 6% or 12%? With Tuner kneepads,
+  does it rise by 12%? With some Efficiency, does an augment's shown value rise by that share (Quantum 4.3% to 4.816% at 12%), and do its fixed
+  values stay (Paradox's 2 rounds, Quantum's 2 s)? The planner scales the values only, by the total the user enters.
 - **Precision Strike:** kill an enemy beyond 20 m, holster the weapon, draw it again: is the stack still there? Does the bonus raise a
   turret's damage?
 - **Intimidate:** with bonus armor from a shield's Protector or a kit, how fast do the stacks climb, and do they go at once when the
@@ -184,10 +259,11 @@ under "Newly modeled talents". Still open from before, read on the skill screen,
 - **Hive health:** read a Stinger Hive's health with no Skill Health, then with a known
   amount. The planner counts Skill Health twice, as the game's formula does:
   `(1 + tier + bonus) × (1 + bonus)`. That looks odd, so a reading would settle it.
-- **Leech Hive:** read its damage with no Skill Damage, then with a known amount. The
-  planner gives it no bonus.
+- **Leech Hive:** read its damage with no Skill Damage, then with a known amount. Since
+  build 6691917 the planner raises it by Skill Damage.
 - **Gas Bomber:** read its poison damage and duration, with and without Skill Damage and
-  Status Effects. The planner gives them no bonus, and this is its weakest reading. Then read
+  Status Effects. Since build 6691917 the planner raises the duration by Status Effects, and the
+  damage by neither; the damage is its weakest reading. Then read
   it with Glass Cannon on: the planner raises it by Glass Cannon's 25%, since the player deals
   the ticks, but that's an inference from the source.
 - **Gas Bomber's cloud:** keep an enemy standing in one cloud and time its poison. Does it
@@ -351,7 +427,20 @@ These feed the planner's skill DPS. Note the skill tier, mods and Expertise grad
 and what you were shooting at.
 
 - **Striker Drone:** shots per burst, how long it fires, and the pause between
-  bursts, recorded separately. It may or may not match the Assault Turret.
+  bursts, recorded separately. It may or may not match the Assault Turret. The planner
+  assumes it fires 89% of its time at 950 rounds a minute (R250, the owner's call).
+- **Bombardier Drone:** against one enemy, how many bombs hit it, and do the two either
+  side of the one on it do about half? The planner centres the run on the enemy being
+  shot: 2 bombs' worth a run, at the base radius.
+- **Shrapnel Trap:** throw it at a group: does each enemy within about 4 m get its own
+  mines (one per skill tier), blasting about 1.75 s after the trap lands? How long until
+  the cooldown starts if no enemy walks into the ground mines? The planner starts it at
+  the trap's end, its duration plus 2 s, by its script (R252). Then throw it among enough
+  enemies that their stuck mines take its whole capacity (3 within 4 m at tier 6): does the
+  cooldown start about 2.6 s after it lands (R253)?
+- **Corrosive Trap:** at a known skill tier above 0, count one cloud's damage numbers on
+  an enemy that stays in it: 4, or about one every 2 s for the skill screen's cloud
+  duration (the planner's, by the cloud's script)? Does it reach health once armor is gone?
 - **Sniper Turret:** the time between shots you trigger, and its recharge time.
 - **Incinerator Turret:** the interval between damage ticks. Keep direct flame
   hits, burn refreshes and burn ticks apart. The community suggests **0.5 s**, but
@@ -376,6 +465,22 @@ and what you were shooting at.
 - **Regicide:** with the Regulus, get a headshot kill next to another enemy and watch
   that enemy. Does it bleed? The tooltip says so, but the game's live script deals only
   the blast, so the planner applies no bleed.
+- **Kills on enemies you aren't shooting:** with Preservation in hand, kill one by a burn
+  tick, by Regicide's blast or by Afterburn's reload: does the armor repair start (the
+  planner's does)? With Wicked, put a status on one with a Shock Trap: does the buff
+  start (the planner's does)? With Afterburn, hit three enemies and reload: do all three
+  take damage, however far (the planner's do)?
+- **Grenades:** film a throw while firing: how long from the last shot before it to the
+  first shot after, and from landing to the blast (the source reads a 2 s fuse, and has
+  no figure for the throw)? Throw a flashbang, a frag and an incendiary at an ordinary
+  enemy with no Status Effects: do the blind, bleed and burn last 7, 10 and 7 s? With the
+  cluster grenade and Sledgehammer, do the mini grenades mark an enemy, and how many of
+  the 8 hit one at the centre? With Mad Bomber, does a grenade that kills two give two
+  back? On Normal, does one concussion grenade kill a veteran at full armor? The planner's
+  does, so with Mad Bomber its grenades never run out. Under fire from one ordinary enemy,
+  throw a flashbang, then an incendiary: does it stop shooting for as long as the blind or
+  burn lasts (the planner's does)? Does an elite keep firing while it burns, and Jasinski
+  while blinded? Do two riot foams in a row hold an enemy longer than one?
 - **Tag Team:** with a skill on cooldown, hit an enemy with a skill, then shoot it, and
   note the cooldown before and after (6 s off, 12 s for Perfect). Then hit it with a skill
   again within 4 s and keep shooting. The game places no new mark during those 4 s, while
@@ -456,7 +561,7 @@ and what you were shooting at.
 - **Achilles Pulse and headshot talents:** does a body shot on a marked zone take In
   Plain Sight's, Headache's or Breadbasket's bonus, and does it build or spend Headache's
   bonus or Breadbasket's or Shakedown's stacks? The planner gives it Breadbasket's bonus
-  and not the others', builds both talents' stacks, and spends none.
+  and not the others', builds Shakedown's stacks but not Breadbasket's (a zone is a weak point, on no body part), and spends none.
 - **Achilles Pulse with Alternating Current or Tend and Befriend:** with either's bonus on
   the Achilles Pulse, does a marked zone take more damage? The planner adds it, as it
   does a grade of Expertise.

@@ -6,7 +6,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// ADR 0042: Hostile Negotiations' rows (R183, on R181's readings): a mark on each critical pellet held on each enemy, limited by crowd_control_mark_limit; a share
 /// of crowd_control_transfer_percent to the other marked enemies; and a stack of negotiator_chd_stacks for each marked death.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class NegotiatorPackTests : FightTests
 {
     private const string NegotiatorSet = "gear_set_negotiator_s_dilemma", NegotiatorTalent = "gear_talent_crowd_control", NegotiatorMark = "hostile_negotiations_marked";
 

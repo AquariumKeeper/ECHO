@@ -3,29 +3,9 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
-/// <summary>
-/// ADR 0065: a buff's <c>magazine_round</c> grant gives the shot's round back to its magazine (Boomerang's return), before the fight decides
-/// on a reload, and never above the magazine as loaded; the key it sets carries the next shot's bonus.
-/// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public abstract partial class FightTests
 {
-    // Boomerang's shape on the test gun: each landed crit rolls the rule's chance; a success gives the round back and turns on the key, whose
-    // +10 the next shot takes and spends. A reload's start or a swap clears it. A shot a second, 2 s reloads, every shot lands.
-    private static SimTriggerDefinition BoomerangRule(double chance = 1) => new()
-    {
-        Talent = "test_buff",
-        Key = "buff",
-        On = "crit",
-        Kind = "buff",
-        Chance = chance,
-        ConsumeOn = "shot",
-        ResetOn = "reload",
-        AlsoResetOn = "swap",
-        Grant = "magazine_round",
-        GrantAmount = 1
-    };
-
-    private static (CompiledPackExpressions Pack, Core.Builds.BuildSnapshot Build) Boomerang(SimTriggerDefinition rule, double critChance, int magazine = 3, int health = 0)
+    private protected static (CompiledPackExpressions Pack, Core.Builds.BuildSnapshot Build) Boomerang(SimTriggerDefinition rule, double critChance, int magazine = 3, int health = 0)
     {
         var (original, build) = BuffBuild();
         var rules = original.Pack with
@@ -43,10 +23,33 @@ public sealed partial class DummyWeaponSimulatorTests
         return (Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(rules).Compiled), build);
     }
 
+    private protected static double[] ShotDamage(DummyFightResult result) => [.. result.FirstFightEvents.Where(e => e.Kind == DummyEventKind.Shot).Select(e => e.Damage)];
+}
+
+/// <summary>
+/// ADR 0065: a buff's <c>magazine_round</c> grant gives the shot's round back to its magazine (Boomerang's return), before the fight decides
+/// on a reload, and never above the magazine as loaded; the key it sets carries the next shot's bonus.
+/// </summary>
+public sealed class BoomerangEngineTests : FightTests
+{
+    // Boomerang's shape on the test gun: each landed crit rolls the rule's chance; a success gives the round back and turns on the key, whose
+    // +10 the next shot takes and spends. A reload's start or a swap clears it. A shot a second, 2 s reloads, every shot lands.
+    private static SimTriggerDefinition BoomerangRule(double chance = 1) => new()
+    {
+        Talent = "test_buff",
+        Key = "buff",
+        On = "crit",
+        Kind = "buff",
+        Chance = chance,
+        ConsumeOn = "shot",
+        ResetOn = "reload",
+        AlsoResetOn = "swap",
+        Grant = "magazine_round",
+        GrantAmount = 1
+    };
+
     private static DummyFightResult BoomerangFight(CompiledPackExpressions pack, Core.Builds.BuildSnapshot build, double duration = 10, ulong seed = 1) =>
         Run(pack, build, Context, new() { Duration = duration, Mode = SimulationMode.Random, Iterations = 1, Seed = seed, DriveSimpleBuffs = true, CaptureFirstFightEvents = true });
-
-    private static double[] ShotDamage(DummyFightResult result) => [.. result.FirstFightEvents.Where(e => e.Kind == DummyEventKind.Shot).Select(e => e.Damage)];
 
     [Fact]
     public void EveryCritReturningItsRoundNeverEmptiesTheMagazineAndBonusesTheNextShot()

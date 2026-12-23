@@ -64,8 +64,11 @@ public sealed class IncomingDamageState
         FullSince = 0;
     }
 
-    /// <summary>Spend a mitigated hit through bonus armor, armor, then health; discard overkill.</summary>
-    public IncomingHit Apply(double damage, double time, double armorRepairOnBreak = 0)
+    /// <summary>
+    /// Spend a mitigated hit through bonus armor, armor, then health; discard overkill. <paramref name="armorRepairOnBreak"/> repairs
+    /// armor after a hit that breaks it, or with <paramref name="repairAtZero"/> after any damage that leaves it at 0 (ADR 0073).
+    /// </summary>
+    public IncomingHit Apply(double damage, double time, double armorRepairOnBreak = 0, bool repairAtZero = false)
     {
         if (!double.IsFinite(time) || time < clock) { throw new ArgumentOutOfRangeException(nameof(time), "Hit time must be finite and monotonic"); }
         if (!double.IsFinite(damage) || damage < 0) { throw new ArgumentOutOfRangeException(nameof(damage)); }
@@ -95,8 +98,9 @@ public sealed class IncomingDamageState
         var armorBroken = Armor > 0 && armorDamage == Armor;
         var downed = Health > 0 && healthDamage == Health;
         // Restored armor does not absorb the same hit's overflow into health, and a downed player receives none.
-        var repaired = armorBroken && !downed ? Math.Min(maxArmor, armorRepairOnBreak) : 0;
         var taken = Downed ? 0 : damage - remaining;
+        var atZero = repairAtZero && taken > 0 && Armor - armorDamage <= 0;
+        var repaired = (armorBroken || atZero) && !downed ? Math.Min(maxArmor, armorRepairOnBreak) : 0;
         stateBonusLeft -= stateDamage;
         Armor -= armorDamage;
         Armor += repaired;

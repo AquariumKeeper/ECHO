@@ -2,17 +2,20 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
+public abstract partial class FightTests
+{
+    private protected static double[] ShotDamage(CompiledPackExpressions pack, double? distance) =>
+        [.. Run(pack, Build(pack), Context, new() { Duration = 5, Mode = SimulationMode.Random, Iterations = 1, DriveSimpleBuffs = true, CaptureFirstFightEvents = true, Distance = distance })
+            .FirstFightEvents.Where(entry => entry.Kind == DummyEventKind.Shot).Select(entry => entry.Damage)];
+}
+
 /// <summary>
 /// Weapon falloff at the fight distance (R7's shape; the floor stat is R42's): full damage to optimal range, linear to long
 /// range, then the floor. It applies only when the pack declares the floor.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class WeaponFalloffTests : FightTests
 {
     private static readonly (string, double)[] Ranges = [("equipped_weapon_optimal_range", 20), ("equipped_weapon_long_range", 40)];
-
-    private static double[] ShotDamage(CompiledPackExpressions pack, double? distance) =>
-        [.. Run(pack, Build(pack), Context, new() { Duration = 5, Mode = SimulationMode.Random, Iterations = 1, DriveSimpleBuffs = true, CaptureFirstFightEvents = true, Distance = distance })
-            .FirstFightEvents.Where(entry => entry.Kind == DummyEventKind.Shot).Select(entry => entry.Damage)];
 
     [Theory]
     [InlineData(0, 10)]

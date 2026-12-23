@@ -3,13 +3,20 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
+public abstract partial class FightTests
+{
+    // Two rows' fields, JSON for their lists (an ImmutableArray compares by reference).
+    private protected static void SameRow<T>(T want, T got) =>
+        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(want), System.Text.Json.JsonSerializer.Serialize(got));
+}
+
 /// <summary>
 /// ADR 0056: counts for two skill slots on a fixed clock (Alternating Current), R213's schedule: the first slot 1 a second to 10, holding it
 /// about 11 s, then 1 a second down to 0 and there to the period's end; the second half a period (20 s) behind; a lone skill keeps 10. In
 /// driven fights with skills each slot's skill reads its own count at its reads. The committed pack carries the row since r216.candidate.1
 /// (R216); these tests put it in or take it out.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class SkillClockTests : FightTests
 {
     private const string AlternatingCurrent = "gear_talent_alternating_current", AlternatingKey = "alternating_current_stacks";
 
@@ -22,10 +29,6 @@ public sealed partial class DummyWeaponSimulatorTests
         Hold = 11,
         Slots = ["skill_slot_1", "skill_slot_2"]
     };
-
-    // Two rows' fields, JSON for their lists (an ImmutableArray compares by reference).
-    private static void SameRow<T>(T want, T got) =>
-        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(want), System.Text.Json.JsonSerializer.Serialize(got));
 
     [Fact]
     public void TheCommittedPackCarriesAlternatingCurrentsRow()

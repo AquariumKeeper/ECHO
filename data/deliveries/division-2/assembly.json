@@ -1,88 +1,104 @@
 {
   "format": "shade-tech.planner-v2-assembly",
   "version": 1,
-  "plan_sha256": "abfaba446f533dcf706c47741582f4c20d955605be341ca22ea612e0bdf1eedf",
-  "pack_manifest_sha256": "225d0764baa610ade241c78fe7f9c4e1f5fde26885c70ce3e2ac24f2141ec964",
+  "plan_sha256": "85a2f1cf75e596bc97a0304f638f04200502da3084d7e557fd1e8bd566b8353e",
+  "pack_manifest_sha256": "22c44149c506353c66cfb180a7a4fdc84af799dbe0a73229304f9a8216c04dbc",
   "complete_pack_assembled": true,
   "complete_native_source_derivation": false,
   "consumer_accepted": false,
   "runtime_verified": false,
   "outputs": {
     "support/base-pack/manifest.json": {
-      "sha256": "cb3fe155f52c6790b7cc0e517396853f804dc478312ebb4c30fdd51dfce9e07b",
-      "bytes": 1817
+      "sha256": "771c4ad41e92f6738898c7f761065f234e914b14cdc28b4bdb24b8e6b565e3d5",
+      "bytes": 1818
     },
     "support/base-pack/presentation.json": {
       "sha256": "9098eff537e35d3bf8f4817af08c9ad7ddd111741753452938299bd23da65009",
       "bytes": 20220
     },
     "support/base-pack/provenance.md": {
-      "sha256": "f6b2c512ea3f2db24c9f0ff8bb82729e2f1c268c48fd9b5a55c3b16906921389",
-      "bytes": 315039
+      "sha256": "976ccc558378b5012bf6b59d66a68505f695b1700d5d2d0de3e39078f5a96d76",
+      "bytes": 348437
     },
     "support/base-pack/share-codes.json": {
       "sha256": "7ad28718e2f57edbee9512fcbe778df324b3a931ccccf976efaeeb7fa02c4087",
       "bytes": 209
     },
     "support/base-pack/simulation.json": {
-      "sha256": "1b381fded08a5a7e63803e268e65f889224aa19f47388580f2ea8589123ffce6",
-      "bytes": 97514
+      "sha256": "15ea270c9261cf6aefbc2abd24d0cc159592ca3f9afd26ac241712597ab918f4",
+      "bytes": 121303
     },
     "support/base-pack/rules.json": {
-      "sha256": "595b029ca2870f439edb39437e28e8fc5947fb1a28ff66c7c7c9c97e33a3307c",
-      "bytes": 2773976
+      "sha256": "5d5dca4ef7efa522de8b1c504929998c6c5c76ec98677108f77c1947fa0e796f",
+      "bytes": 2900854
     },
     "support/evidence/packet.json": {
-      "sha256": "55a529ae3f145bc7bceeaa0842a90cc770d287b358db23d345a04c0df7b3290b",
-      "bytes": 1183
+      "sha256": "566f8113bcf029546ef097fd2de4b05f75bcd4e38ec067437e3af0464a999299",
+      "bytes": 1712
     },
-    "support/evidence/docs/R237_SOURCE_REVIEW.md": {
-      "sha256": "22d28df7c0af8bd45c46afdea314b4d3ad061181c62dee98f9164995856cdf72",
-      "bytes": 20995
+    "support/evidence/docs/GLASS_CANNON_SOURCE_REVIEW.md": {
+      "sha256": "ccaaab99414b8d1ec2c4986dc0bf75054532f6ae7e666a5a52ffa18eebcb33ef",
+      "bytes": 2856
     },
-    "support/evidence/sources/r237-src/gear_set_v.mgearset": {
-      "sha256": "fa4589d90d74e4154f1acb69de24b378cd1e8c589d3a17395696c12340dca62a",
-      "bytes": 3649
+    "support/evidence/docs/R127_SOURCE_REVIEW.md": {
+      "sha256": "442ab2f404eb7760caaa1ec494806be6ae26908ae902f89faca5825ec88d8d4d",
+      "bytes": 5023
     },
-    "support/evidence/sources/r237-src/refactor_graph.dump.txt": {
-      "sha256": "70af4f07e668adbfe5bb51ffd976b84644e7b103e4fda1aafd6584fd06278fc0",
-      "bytes": 22226
+    "support/evidence/docs/R129_SOURCE_REVIEW.md": {
+      "sha256": "512673e7cb97b8e96800d69fa73ecb92dc32fc81297204e357a92013502f4773",
+      "bytes": 4550
     },
-    "support/evidence/sources/r237-src/talent_damage_from_skills_repairs_armor.mtalent": {
-      "sha256": "3e2c0ea6ae70e44c5ec3361452109e4276cc56222748cc3b84dadb9d8406f04a",
-      "bytes": 2238
+    "support/evidence/docs/R130_SOURCE_REVIEW.md": {
+      "sha256": "a5f87ed28e43f2430aed50919940fc0ac4299395016159c9d39b6fae592242ad",
+      "bytes": 3375
     },
-    "support/evidence/sources/r237-src/talent_gearset_backpack_over_engineered.mtalent": {
-      "sha256": "550d7a5a76b0871497b4bb8a648dd2f18297c8bbf222f81a69a3a60c9d866541",
-      "bytes": 1870
+    "support/evidence/docs/R153_SOURCE_REVIEW.md": {
+      "sha256": "f52e89276ce4b2113ba132a305265aa0ef789b52ff4842a6878d6bc3de9ed37b",
+      "bytes": 39386
     },
-    "support/evidence/sources/r237-src/talent_gearset_chest_increased_interest.mtalent": {
-      "sha256": "a795c0a5739d89792cdeae1691ce92741386493b17d009e24e4994b0fbb27691",
-      "bytes": 3387
+    "support/evidence/docs/R203_SOURCE_REVIEW.md": {
+      "sha256": "79d3d9f89af9c10648dc86aea54971268a78ddad89a3c9a03ab9f992dbdd43b3",
+      "bytes": 15316
+    },
+    "support/evidence/sources/rules/warlock_talentrule_damage_dealt_and_damage_taken_increased.mtalentrules": {
+      "sha256": "92703f3b64261a01eca7ba630f2f6022d2f518f6fe8d43c8942ee9217260b132",
+      "bytes": 1252
+    },
+    "support/evidence/sources/talents/warlock_talent_damage_dealt_and_damage_taken_increased.mtalent": {
+      "sha256": "fec94cb09038b2c7e44932528c571a23b3132e56f5b7e80b32f4772acc3c64f2",
+      "bytes": 3053
+    },
+    "support/evidence/sources/talents/warlock_talent_damage_dealt_and_damage_taken_increased_perfect.mtalent": {
+      "sha256": "c0c157fa447fb2e4e51af176accfb41938fb8fac359bf9ec77c5a0a6f773fdf4",
+      "bytes": 2315
+    },
+    "support/evidence/survey/unread_stats.py": {
+      "sha256": "e5023c31661b181becfa40f75a116581f59ef90fdf72e92ed6a9a5c41d912b3f",
+      "bytes": 1314
     },
     "pack/presentation.json": {
       "sha256": "9098eff537e35d3bf8f4817af08c9ad7ddd111741753452938299bd23da65009",
       "bytes": 20220
     },
     "pack/provenance.md": {
-      "sha256": "af0f4c8d1ef4ea07e6032f65e56af04817680624e08f7ebd2d3195887715df7a",
-      "bytes": 316059
+      "sha256": "e753b1a8274559fb13a55ccbb442a6da24e4434aeacd9a205c508b5497a7410e",
+      "bytes": 349431
     },
     "pack/share-codes.json": {
       "sha256": "7ad28718e2f57edbee9512fcbe778df324b3a931ccccf976efaeeb7fa02c4087",
       "bytes": 209
     },
     "pack/simulation.json": {
-      "sha256": "22b9ea5261a33eb69fb16d7371fe503dd55a4497a0d0cf9d70b6e104833c0a28",
-      "bytes": 97795
+      "sha256": "15ea270c9261cf6aefbc2abd24d0cc159592ca3f9afd26ac241712597ab918f4",
+      "bytes": 121303
     },
     "pack/rules.json": {
-      "sha256": "c6f71f3d3f458ada1a801fa3b672e244e27eeb17edd2bd39a4f44158dd6381c5",
-      "bytes": 2776859
+      "sha256": "a052d750e0e83a8e0f712e867e4bb8cb72e4c9a55e9fbfa7a4d5da01bfd773d5",
+      "bytes": 2902234
     },
     "pack/manifest.json": {
-      "sha256": "225d0764baa610ade241c78fe7f9c4e1f5fde26885c70ce3e2ac24f2141ec964",
-      "bytes": 1817
+      "sha256": "22c44149c506353c66cfb180a7a4fdc84af799dbe0a73229304f9a8216c04dbc",
+      "bytes": 1826
     },
     "pack/assets/original-slots/slot_backpack.png": {
       "sha256": "15fb7788e61616847dccd71a085ca69423201a0347f6b250b9cffee77bb621b4",
@@ -117,24 +133,24 @@
       "bytes": 1712
     },
     "overlay-plan.json": {
-      "sha256": "6eb9c7391fbdbee8f91393c4f41088c139e23ce04cfbfd46e5226f290e0dc5f3",
-      "bytes": 20893
+      "sha256": "5dd05251f7afa65309b6720857eeb20e69faaa98cd7bea3da77bfcec6c1f1bba",
+      "bytes": 14521
     },
     "support/intermediate-manifest.json": {
-      "sha256": "747c7af29d4679028c1a5563c35ac15ef32b53eafa814e53281c7be0cd9aa01b",
-      "bytes": 1821
+      "sha256": "1f08fedd0acacbd1edbac4766ff3dfedf9dca82c2722e12451a99699bb75c898",
+      "bytes": 1822
     },
     "reports/artwork.json": {
-      "sha256": "3269caffb08964aa19b76e3e785b28cd14ff9b1aae2bfbdcb6db4190b6f3d00c",
+      "sha256": "bdeecddfd7028455cf7404a69ce7edb64c0d5897f8add10079c6347d8681e8fb",
       "bytes": 11813
     },
     "composition-plan.json": {
-      "sha256": "abfaba446f533dcf706c47741582f4c20d955605be341ca22ea612e0bdf1eedf",
-      "bytes": 504
+      "sha256": "85a2f1cf75e596bc97a0304f638f04200502da3084d7e557fd1e8bd566b8353e",
+      "bytes": 512
     },
     "reports/talent-overlay.json": {
-      "sha256": "72cadfc89d0d818c89329e5cbcf9df6927d76579d47a6fca07c06a7e96940af7",
-      "bytes": 21594
+      "sha256": "99ab8bd92f4a98841e2e7edf9f7cc0015f68d0649ee7f11ba47758f8d0167eba",
+      "bytes": 15189
     }
   }
 }

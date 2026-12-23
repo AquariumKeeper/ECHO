@@ -9,7 +9,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// fights with skills each slot's key gains 1 a second from the fight's start while the slot isn't cooling, up to the cap, and goes to 0 as
 /// its cooldown starts; an empty slot or one stepping aside never cools. The committed pack carries the rows since r211.candidate.1.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class KineticMomentumTests : FightTests
 {
     private const string KineticSlot1 = "kinetic_momentum_skill_1_stacks", KineticSlot2 = "kinetic_momentum_skill_2_stacks";
 

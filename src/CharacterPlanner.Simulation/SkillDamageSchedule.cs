@@ -36,6 +36,9 @@ internal static class SkillDamageKinds
 public sealed record SkillDamageEvent(double Time, double Damage, string Slot, SkillDamageKind Kind, double Start)
 {
     public int HitGroup { get; init; }
+
+    /// <summary>Which of its use's impacts this is, from 0, for impacts spaced along the line (ADR 0070).</summary>
+    public int Index { get; init; }
 }
 
 public sealed class SkillDamageSchedule
@@ -160,6 +163,28 @@ public sealed class SkillDamageSchedule
         /// </summary>
         public double AreaShare(double distance) => AreaEdge >= 1 || distance <= AreaFull || Area <= AreaFull ? 1
             : Math.Max(AreaEdge, 1 - (1 - AreaEdge) * (distance - AreaFull) / (Area - AreaFull));
+
+        /// <summary>The metres between a use's impacts along the enemy line (ADR 0070: the Bombardier Drone); 0 for impacts on the enemy being shot.</summary>
+        public double ImpactSpacing { get; init; }
+
+        /// <summary>The radius, in metres, within which other enemies take a use's impacts too (ADR 0070: the Shrapnel Trap's stuck mines); 0 for none.</summary>
+        public double ImpactsWithin { get; init; }
+
+        /// <summary>
+        /// The enemies reached, the enemy being shot among them, whose impacts take a use's capacity and end it <see cref="FullEnd"/> seconds
+        /// after it (ADR 0070: the Shrapnel Trap's mines, its capacity over the mines each enemy takes); infinite for none.
+        /// </summary>
+        public double FullAt { get; init; } = double.PositiveInfinity;
+        public double FullEnd { get; init; }
+
+        /// <summary>
+        /// Where a use's impact lands along the line, in metres from the enemy the run is centred on: its middle impact (the earlier of two) on
+        /// that enemy, the others in turn toward the enemies further along. 0 for impacts on the enemy being shot.
+        /// </summary>
+        public double ImpactOffset(int index) => ImpactSpacing > 0 ? (index - Math.Floor((Impacts - 1) / 2)) * ImpactSpacing : 0;
+
+        /// <summary>The share of an impact an enemy this far from where it lands takes: its area's share within the radius, none beyond.</summary>
+        public double ReachShare(double distance) => distance > Area + 1e-9 ? 0 : AreaShare(distance);
 
         /// <summary>The use deployed at this time, in a fight of this length, whose impacts end with it.</summary>
         public SkillUse UseAt(double time, double duration)
@@ -315,9 +340,14 @@ public sealed class SkillDamageSchedule
             // Checked against its limit only where it can reach someone, so a fight it plays no part in isn't refused.
             var area = Read(rule.Area);
             var areaFull = Read(rule.AreaFull);
+            // ADR 0070: impacts along the line need some distance between them.
+            var impactSpacing = Read(rule.ImpactSpacing);
+            if (rule.ImpactSpacing.Length > 0 && !(impactSpacing > 0)) { throw new SimulationException("skill-output-invalid", $"Impacts with no spacing for {preview.SkillId}"); }
             // A use that runs from its end isn't over until its last impact.
             // ADR 0028: a use that lingers after its last impact (the Leech Hive's 2 s) ends that much later.
-            var cycle = cooldown + (rule.CooldownFromEnd ? Math.Max(window, (impacts - 1) * interval + rule.EndDelay) : rule.CooldownAfter);
+            // ADR 0070: one that stays out after its impacts (a trap's duration) lingers after that instead, if it's later.
+            var lasts = Read(rule.Lasts);
+            var cycle = cooldown + (rule.CooldownFromEnd ? Math.Max(window, Math.Max((impacts - 1) * interval, lasts) + rule.EndDelay) : rule.CooldownAfter);
             // ADR 0029: the effects reach enemies beyond a distance later, by the fight's one distance where it has one.
             var delay = rule.FarFrom > 0 && distance is { } metres && metres > rule.FarFrom ? rule.FarImpactDelay : rule.ImpactDelay;
             var impactRepair = Read(rule.ImpactRepair);
@@ -341,6 +371,12 @@ public sealed class SkillDamageSchedule
                 Area = area,
                 AreaFull = areaFull,
                 AreaEdge = rule.AreaFull.Length > 0 ? rule.AreaEdge : 1,
+                ImpactSpacing = impactSpacing,
+                ImpactsWithin = Read(rule.ImpactsWithin),
+                // Impacts within reach land together (no interval), one impact of their total, so the capacity counts enemies, each taking
+                // them all.
+                FullAt = rule.Capacity.Length > 0 ? Read(rule.Capacity) / (rule.Impacts.Length > 0 ? Read(rule.Impacts) : 1) : double.PositiveInfinity,
+                FullEnd = rule.FullEnd,
                 ControlStatus = rule.ControlStatus ? rule.Status : "",
                 AreaFromPlayer = rule.AreaFromPlayer,
                 Cloud = rule.IsCloud,
@@ -422,6 +458,7 @@ public sealed class SkillDamageSchedule
         pair.First.MarksZones == pair.Second.MarksZones && pair.First.ZoneHealth == pair.Second.ZoneHealth && pair.First.ZoneFactor == pair.Second.ZoneFactor && pair.First.Revive == pair.Second.Revive && pair.First.ReviveArmor == pair.Second.ReviveArmor && pair.First.ReviveSeconds == pair.Second.ReviveSeconds && pair.First.ChargeFor == pair.Second.ChargeFor && pair.First.ChargeSkills == pair.Second.ChargeSkills && pair.First.Refresh == pair.Second.Refresh &&
         pair.First.CooldownFromEnd == pair.Second.CooldownFromEnd && pair.First.HolsteredEvery == pair.Second.HolsteredEvery && pair.First.HolsteredLag == pair.Second.HolsteredLag &&
         pair.First.ArmorOnly == pair.Second.ArmorOnly && pair.First.KillChance == pair.Second.KillChance && pair.First.KillDelay == pair.Second.KillDelay &&
+        pair.First.FullAt == pair.Second.FullAt && pair.First.FullEnd == pair.Second.FullEnd &&
         (pair.First.Rate > 0) == (pair.Second.Rate > 0) && (pair.First.Impact > 0) == (pair.Second.Impact > 0) && (pair.First.StatusRate > 0) == (pair.Second.StatusRate > 0));
 
     /// <summary>The stat adding to the armor factor of a slot's rate, or empty for none (R20).</summary>
@@ -451,13 +488,14 @@ public sealed class SkillDamageSchedule
     /// <summary>One use's impacts, then its rate's batches in order, then its status's.</summary>
     internal static IEnumerable<SkillDamageEvent> UseEvents(SkillUse use, CancellationToken cancellationToken)
     {
-        // A control skill's status goes on as it's used (ADR 0017), ahead of anything else the use does at that moment.
-        if (use.Control) { yield return new(use.Time, 0, use.Slot, SkillDamageKind.Control, use.Time); }
+        // A control skill's status goes on as it's used (ADR 0017), ahead of anything else the use does at that moment. A delayed use
+        // (ADR 0029) due after the fight has none.
+        if (use.Control && use.Time < use.FightEnd) { yield return new(use.Time, 0, use.Slot, SkillDamageKind.Control, use.Time); }
         for (var index = 0d; use.Impact > 0 && index < use.Impacts; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var time = use.Time + index * use.ImpactInterval;
-            yield return new(time, use.Impact, use.Slot, SkillDamageKind.Impact, time);
+            yield return new(time, use.Impact, use.Slot, SkillDamageKind.Impact, time) { Index = (int)index };
             // ADR 0030: the impact's repair lands later, if the fight still runs then.
             var repairAt = time + use.RepairDelay;
             if (use.Repair > 0 && repairAt < use.FightEnd) { yield return new(repairAt, use.Repair, use.Slot, SkillDamageKind.Repair, repairAt); }
@@ -606,7 +644,9 @@ public sealed class SkillDamageSchedule
         foreach (var use in uses)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            for (var index = 0d; index < use.Impacts; index++) { Add((int)(use.Time + index * use.ImpactInterval), use.Impact); }
+            // ADR 0070: impacts along the line reach the enemy (centred on it) by their distance.
+            var plan = For(use.Slot);
+            for (var index = 0d; index < use.Impacts; index++) { Add((int)(use.Time + index * use.ImpactInterval), use.Impact * plan.ReachShare(Math.Abs(plan.ImpactOffset((int)index)))); }
             for (var bin = (int)use.Time; bin < bins.Length && bin < use.WindowEnd; bin++)
             {
                 var overlap = Math.Max(0, Math.Min(bin + 1, use.WindowEnd) - Math.Max(bin, use.Time));

@@ -9,7 +9,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// critical hit x1.2 (the factor read with the mark's key on), 5 s of forced critical hits after it, the mark again after the run (3 s later for
 /// the same enemy alone), off at a reload. The mark's key stays off in the player's state, so the user's setting doesn't stand in a fight.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class AgonizingBiteEngineTests : FightTests
 {
     private const string BiteTalent = "weapon_talent_agonizing_bite", BiteKey = "agonizing_bite_marked_shot", BiteCrits = "test_bite_crits",
         BiteFactor = "test_bite_factor";

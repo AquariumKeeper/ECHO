@@ -5,7 +5,7 @@ using CharacterPlanner.Core.Packs;
 namespace CharacterPlanner.Simulation.Tests;
 
 /// <summary>ADR 0029: The Howl in fights, its armor-only hit and its delay by distance (R146; owner, 2026-11-21).</summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class HowlTests : FightTests
 {
     private const string Howl = "skill_the_howl";
 

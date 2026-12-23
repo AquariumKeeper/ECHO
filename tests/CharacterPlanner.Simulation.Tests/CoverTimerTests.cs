@@ -9,7 +9,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// throughout; without a cycle and with in_cover off it's never on. The committed pack carries Overwatch's rows since r216.candidate.1
 /// (R216); these tests put them in or take them out.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class CoverTimerTests : FightTests
 {
     private const string Overwatch = "gear_talent_overwatch", OverwatchKey = "overwatch_active";
 

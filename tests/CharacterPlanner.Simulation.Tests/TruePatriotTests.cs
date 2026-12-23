@@ -8,7 +8,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// ADR 0041: True Patriot on the committed rows (R180) and changes of them: a clock of colours sized by a stat, colours put on each enemy by a hit
 /// while the clock shows them and not renewed, White's repair once a second for each enemy, Blue in each enemy's fire, and Full Flag.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class TruePatriotTests : FightTests
 {
     private const string PatriotSet = "gear_set_true_patriot", PatriotTalent = "gear_talent_red_white_and_blue";
     private const string PatriotClock = "true_patriot_colour", PatriotWhite = "true_patriot_white_target";

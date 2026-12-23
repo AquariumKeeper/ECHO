@@ -8,7 +8,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// with rifles and marksman rifles add stacks, a finished reload spends them on a timed bonus, its end refills, and a swap takes it all and refills
 /// the weapon put away.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class BreakingPointTests : FightTests
 {
     private const string PointSet = "gear_set_breaking_point", PointTalent = "gear_talent_on_point";
     private const string PointStacks = "on_point_stacks", PointKey = "on_point_active";

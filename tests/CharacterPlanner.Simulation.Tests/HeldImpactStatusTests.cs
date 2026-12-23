@@ -7,11 +7,12 @@ namespace CharacterPlanner.Simulation.Tests;
 /// The owner's call (2026-12-06, after R214): an impact held in a kill's gap until the next enemy arrives (2026-11-26) brings its use's own
 /// status with it, run as the use would from the arrival, where the use stopped applying it in the gap.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class HeldImpactStatusTests : FightTests
 {
     private static DummyFightResult FirestarterFight(double retarget, string? talent = null, double first = 4)
     {
-        var compiled = CommittedPack();
+        // Enemies resist nothing here, so the burn runs its full 4 s (R269's rows shorten it on these).
+        var compiled = UnresistedPack.Value;
         var build = Equip(compiled.Pack, ["primary_weapon_acr"]).WithActiveSkillSelection("skill_slot_1", "skill_firestarter_chem_launcher");
         if (talent is not null)
         {

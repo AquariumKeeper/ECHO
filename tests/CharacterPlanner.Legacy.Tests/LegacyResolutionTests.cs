@@ -87,7 +87,33 @@ public sealed class LegacyResolutionTests
         // Binary Trigger's explosion (R229, 2026-12-09), read only by driven fights: Regicide's stat with 5 for 4, for any weapon.
         "binary_trigger_explosion_damage",
         // Weakest Link's factor (R236, 2026-12-10), read only by driven fights.
-        "weakest_link_damage_taken_factor"];
+        "weakest_link_damage_taken_factor",
+        // Explosive Delivery's explosion (R242, 2026-12-11), read only by fights with skills and talent triggers.
+        "explosive_delivery_damage",
+        // Augment Efficiency and the sums its augments scale (R249, 2026-12-13); at 0% each augment equals its sum, as before.
+        "augment_efficiency", "augment_echo_sum", "augment_paradox_sum", "augment_synesthesia_sum", "augment_amalgam_sum", "augment_anomaly_sum",
+        "augment_quantum_sum", "augment_atomize_sum", "augment_trapper_sum", "augment_entropy_sum",
+        // Primer Rounds' cut to burn resistance (R255, 2026-12-16), 0 but with the Firestarter in hand, read only by driven fights.
+        "primer_rounds_burn_cut",
+        // The other four ADR 0071 talents' stats (R256 to R259, 2026-12-17), 0 but on their own weapons, read only by driven fights; Geri and
+        // Freki's primer damage reads its per-primer share, so it is 0 there too.
+        "electromagnetic_accelerator_charge_bonus", "rule_them_all_magazine_share", "geri_and_freki_damage_per_primer", "geri_and_freki_bonus_armor_per_primer",
+        "geri_and_freki_armor_damage_per_primer", "geri_and_freki_primer_damage", "disruptor_rounds_active",
+        // Quantum's factor from the armor cores (R260, 2026-12-17), read only by driven fights with the augment.
+        "quantum_taken_factor", "reassigned_explosive_round_damage",
+        // Body parts (R266, 2026-12-18): the arms and legs shares (0 by default), the weapon's multipliers (1 but on the MDR and 1886
+        // families) and their blend (1 at the default shares), so no frozen value moves.
+        "body_hit_arm_share", "body_hit_leg_share", "weapon_arm_damage_multiplier", "weapon_leg_damage_multiplier", "body_hit_part_damage_factor",
+        // The target's status resistances by profile (R269, 2026-12-21), read only by fights.
+        "enemy_target_burn_resistance", "enemy_target_bleed_resistance", "enemy_target_poison_resistance", "enemy_target_shock_resistance",
+        "enemy_target_ensnare_resistance", "enemy_target_blind_resistance", "enemy_target_disorient_resistance", "enemy_target_disrupt_resistance",
+        // The concussion grenade's damage (R273, 2026-12-22), read only by fights that throw it.
+        "concussion_grenade_damage",
+        // The specialization grenades' damage and the statuses that stop enemy fire (R276, 2026-12-22), read only by fights.
+        "fragmentation_grenade_damage", "cluster_grenade_damage", "flashbang_grenade_damage", "incendiary_grenade_damage",
+        "enemy_blind_stops_fire", "enemy_disorient_stops_fire", "enemy_burn_stops_fire",
+        // Septic Shock's debuff as a factor (R277, 2026-12-22), 1 but with its setting on, read only by driven fights with the Scorpio.
+        "septic_shock_damage_taken_factor"];
     // Build 6644249 (Y8S4, adopted 2026-11-26 as update-6644249.candidate.2) changes these frozen values on purpose (FEATURE_LEDGER.md): Foundry Bulwark's Makeshift
     // Repairs with both its talents (35% to 50% with Process Refinery, 5 s to 3 s with Improved Materials), and the Scorpio's Starlight Receptors. Each is the frozen value,
     // checked, and the new one; a weapon's stat is named by its slot.
@@ -412,6 +438,7 @@ public sealed class LegacyResolutionTests
                     "ostracize_marked_enemy_damage_factor", "agonizing_bite_mark_factor" }, stat => Assert.Equal(1, actual.Calculation.Stats[stat]));
                 Assert.Equal(1.25 * actual.Calculation.Stats["regicide_blast_damage"], actual.Calculation.Stats["binary_trigger_explosion_damage"], 6);
                 Assert.Equal(1, actual.Calculation.Stats["weakest_link_damage_taken_factor"]);
+                Assert.True(actual.Calculation.Stats["explosive_delivery_damage"] > 0);
             }
             CheckValues(stats, division ? actual.Calculation.Stats.RemoveRange(AddedStats) : actual.Calculation.Stats, id);
         });
@@ -477,14 +504,18 @@ public sealed class LegacyResolutionTests
                     Assert.Empty(breakdown.Contributions);
                     continue;
                 }
-                Close(expected.GetProperty("base").GetDouble(), breakdown.Base);
+                // R249: the Prototype items add to an augment's sum, which its stat scales by Augment Efficiency (by 1 here, at 0%). The frozen
+                // base and contributions are the sum's; the stat's base is the scaled sum, and its final is unchanged.
+                var sum = division && AddedStats.Contains(stat + "_sum") ? actual.Calculation.Breakdowns[stat + "_sum"] : null;
+                Close(expected.GetProperty("base").GetDouble(), sum?.Base ?? breakdown.Base);
                 Close(Expected(id, stat, expected.GetProperty("final").GetDouble()), breakdown.Final);
                 Assert.Equal(expected.GetProperty("clamped").GetBoolean(), breakdown.Clamped);
                 var contributions = expected.GetProperty("contributions").EnumerateArray().ToArray();
                 // R174 moved Striker's, Heartbreaker's and Hunter's Fury's four-piece rows from the weapon damage multiplier to the bullets-only
                 // one, unchanged: here Striker's alone, in striker-rifle, with no stacks. The owner's calls of 2026-11-28 moved R174's first batch of
                 // talents the same way: here Ranger, in shotgun-close, and Perfect Ranger, in foundry-shield, where the context gives a distance.
-                var actualContributions = breakdown.Contributions;
+                var actualContributions = sum?.Contributions ?? breakdown.Contributions;
+                if (sum is not null) { Close(sum.Final, breakdown.Base); Assert.Empty(breakdown.Contributions); }
                 if (division && stat == "weapon_damage_multiplier")
                 {
                     var moved = actual.Calculation.Breakdowns["projectile_weapon_damage_multiplier"].Contributions;

@@ -96,6 +96,9 @@ internal static partial class CliApp
         if (!fight.SkillUses.IsEmpty) { written["result"]!["skillUses"] = JsonSerializer.SerializeToNode(Sorted(fight.SkillUses), ResultJson); }
         // Hits on marked zones (ADR 0036), only in a fight whose skills mark them.
         if (fight.ZoneHits is { } zoneHits) { written["result"]!["zoneHits"] = zoneHits; }
+        // A grenade's DPS and throws (ADR 0077), only in a fight that throws one.
+        if (fight.GrenadeDps is { } grenadeDps) { written["result"]!["grenadeDps"] = JsonSerializer.SerializeToNode(grenadeDps, ResultJson); }
+        if (fight.GrenadeThrows is { } grenadeThrows) { written["result"]!["grenadeThrows"] = grenadeThrows; }
         output.WriteLine(written.ToJsonString(ResultJson));
         return Success;
     }
@@ -120,6 +123,24 @@ internal static partial class CliApp
     {
         var bytes = WithoutBom(await ReadInputAsync(path, cancellationToken).ConfigureAwait(false));
         CliInputException Invalid(string message) => new("simulation-options-invalid", path, message);
+        // A skill slot's use (ADR 0014), or a grenade's throw (ADR 0077): an object with "when" and what it needs.
+        SkillUseCondition Condition(JsonElement value, string at)
+        {
+            if (value.ValueKind != JsonValueKind.Object || !value.TryGetProperty("when", out _)) { throw Invalid($"'{at}' needs an object with 'when'"); }
+            var condition = new SkillUseCondition();
+            foreach (var field in value.EnumerateObject())
+            {
+                condition = field.Name switch
+                {
+                    "when" => condition with { When = field.Value.ValueKind == JsonValueKind.String ? field.Value.GetString()! : throw Invalid($"'{at}.when' needs a string") },
+                    "key" => condition with { Key = field.Value.ValueKind == JsonValueKind.String ? field.Value.GetString()! : throw Invalid($"'{at}.key' needs a string") },
+                    "seconds" => condition with { Seconds = Number(field.Value, $"{at}.seconds", 0, SimulationLimits.MaximumFightDuration, exclusiveMinimum: true) },
+                    "count" => condition with { Count = (int)Whole(field.Value, $"{at}.count", 1, DummyFightOptions.MaximumEnemiesAtOnce) },
+                    _ => throw Invalid($"Unknown field '{at}.{field.Name}'")
+                };
+            }
+            return condition.Problem() is { } problem ? throw Invalid($"'{at}': {problem}") : condition;
+        }
         try
         {
             using var document = JsonDocument.Parse(bytes, new() { MaxDepth = 8 });
@@ -189,31 +210,22 @@ internal static partial class CliApp
                         foreach (var slot in value.EnumerateObject())
                         {
                             if (uses.ContainsKey(slot.Name)) { throw Invalid($"'skillUse' repeats '{slot.Name}'"); }
-                            if (slot.Value.ValueKind != JsonValueKind.Object) { throw Invalid($"'skillUse.{slot.Name}' needs an object with 'when'"); }
-                            if (!slot.Value.TryGetProperty("when", out _)) { throw Invalid($"'skillUse.{slot.Name}' needs an object with 'when'"); }
-                            var condition = new SkillUseCondition();
-                            foreach (var field in slot.Value.EnumerateObject())
-                            {
-                                condition = field.Name switch
-                                {
-                                    "when" => condition with { When = field.Value.ValueKind == JsonValueKind.String ? field.Value.GetString()! : throw Invalid($"'skillUse.{slot.Name}.when' needs a string") },
-                                    "key" => condition with { Key = field.Value.ValueKind == JsonValueKind.String ? field.Value.GetString()! : throw Invalid($"'skillUse.{slot.Name}.key' needs a string") },
-                                    "seconds" => condition with { Seconds = Number(field.Value, $"skillUse.{slot.Name}.seconds", 0, SimulationLimits.MaximumFightDuration, exclusiveMinimum: true) },
-                                    "count" => condition with { Count = (int)Whole(field.Value, $"skillUse.{slot.Name}.count", 1, DummyFightOptions.MaximumEnemiesAtOnce) },
-                                    _ => throw Invalid($"Unknown field 'skillUse.{slot.Name}.{field.Name}'")
-                                };
-                            }
-                            if (condition.Problem() is { } problem) { throw Invalid($"'skillUse.{slot.Name}': {problem}"); }
-                            uses[slot.Name] = condition;
+                            uses[slot.Name] = Condition(slot.Value, $"skillUse.{slot.Name}");
                         }
                         options = options with { SkillUse = uses.ToImmutable() };
                         break;
+                    // ADR 0077: the pack's grenade thrown, and when, with a skill use's condition.
+                    case "grenade":
+                        options = options with { Grenade = value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } grenade ? grenade : throw Invalid("'grenade' needs a grenade id") };
+                        break;
+                    case "grenadeUse": options = options with { GrenadeUse = Condition(value, name) }; break;
                     case "enemySpacing": options = options with { EnemySpacing = Number(value, name, DummyFightOptions.MinimumEnemySpacing, DummyFightOptions.MaximumEnemySpacing) }; break;
                     case "armorKits": options = options with { ArmorKits = (int)Whole(value, name, DummyFightOptions.MinimumArmorKits, DummyFightOptions.MaximumArmorKits) }; break;
                     case "armorKitAtPercent": options = options with { ArmorKitAtPercent = Number(value, name, DummyFightOptions.MinimumArmorKitPercent, DummyFightOptions.MaximumArmorKitPercent) }; break;
                     default: throw Invalid($"Unknown option '{name}'");
                 }
             }
+            if (options.GrenadeUse is not null && options.Grenade is null) { throw Invalid("'grenadeUse' needs 'grenade'"); }
             if (!targets && retargetDelay is not null) { throw Invalid("'retargetDelay' applies only with targets"); }
             if (!targets && options.ClearKills is not null) { throw Invalid("'clearKills' applies only with targets"); }
             if (!targets && !options.TargetSequence.IsDefaultOrEmpty) { throw Invalid("'targetSequence' applies only with targets"); }

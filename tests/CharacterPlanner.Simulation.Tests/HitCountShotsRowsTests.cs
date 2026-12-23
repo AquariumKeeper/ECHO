@@ -13,7 +13,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// Merciless), on builds as the CLI
 /// makes them: the weapon as primary and 5.11 Tactical in the six gear slots.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class HitCountShotsRowsTests : FightTests
 {
     private static DummyFightResult R229Fight(string weapon, double duration, bool targets, int hitRate = 100, int headshots = 0, DummyFightOptions? options = null)
     {
@@ -40,10 +40,14 @@ public sealed partial class DummyWeaponSimulatorTests
         string[] talents = ["weapon_talent_adaptive_instincts", "weapon_talent_binary_trigger"];
         Assert.Equal(
         [
-            "weapon_talent_adaptive_instincts chameleon_bodyshot_buff_active body_hit buff 45 spends:chameleon_bodyshot_count full:True",
-            "weapon_talent_adaptive_instincts chameleon_bodyshot_count body_hit stacks 65 spends: full:False",
+            // R268 (ADR 0074): the body counter, on torso and arm hits.
+            "weapon_talent_adaptive_instincts chameleon_bodyshot_buff_active torso_hit buff 45 spends:chameleon_bodyshot_count full:True",
+            "weapon_talent_adaptive_instincts chameleon_bodyshot_count torso_hit stacks 65 spends: full:False",
             "weapon_talent_adaptive_instincts chameleon_headshot_buff_active headshot buff 45 spends:chameleon_headshot_count full:True",
             "weapon_talent_adaptive_instincts chameleon_headshot_count headshot stacks 30 spends: full:False",
+            // R266 (ADR 0074): the leg counter, on leg hits.
+            "weapon_talent_adaptive_instincts chameleon_legshot_buff_active leg_hit buff 45 spends:chameleon_legshot_count full:True",
+            "weapon_talent_adaptive_instincts chameleon_legshot_count leg_hit stacks 20 spends: full:False",
             "weapon_talent_binary_trigger binary_trigger_empowered_shot hit buff 0 spends: full:False",
             "weapon_talent_binary_trigger binary_trigger_pairs pair_hit stacks 7 spends: full:False",
         ],

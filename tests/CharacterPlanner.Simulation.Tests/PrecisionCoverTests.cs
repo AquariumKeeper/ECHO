@@ -5,11 +5,16 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
+public abstract partial class FightTests
+{
+    private protected static int Reloads(DummyFightResult result) => result.FirstFightEvents.Count(entry => entry.Kind == DummyEventKind.ReloadStarted);
+}
+
 /// <summary>
 /// ADR 0033: the Precision Smart Cover, on the committed rows (R157, r157.candidate.1; the owner's call, 2026-11-22): while its
 /// skill_out buff is on, each swap refills the weapon put away, with no reload event.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class PrecisionCoverTests : FightTests
 {
     private const string PrecisionKey = "precision_cover_active";
 
@@ -45,8 +50,6 @@ public sealed partial class DummyWeaponSimulatorTests
             Rotation = new RotationOptions("sidearm")
         }, cancellationToken: TestContext.Current.CancellationToken);
     }
-
-    private static int Reloads(DummyFightResult result) => result.FirstFightEvents.Count(entry => entry.Kind == DummyEventKind.ReloadStarted);
 
     [Fact]
     public void ThePrecisionRefillsTheWeaponPutAwayOnEachSwap()

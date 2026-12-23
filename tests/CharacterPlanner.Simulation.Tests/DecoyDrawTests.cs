@@ -6,7 +6,7 @@ namespace CharacterPlanner.Simulation.Tests;
 
 /// <summary>ADR 0053: keys for an enemy that isn't targeting the player (Behind You, In Plain Sight), on in driven fights under enemy fire
 /// while a Decoy draws the fire and off otherwise, off from the start without talent triggers, and left to the settings without enemy fire.</summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class DecoyDrawTests : FightTests
 {
     private const string BehindYou = "weapon_talent_behind_you", NotTargeting = "target_not_targeting_player";
 

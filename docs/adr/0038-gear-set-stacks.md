@@ -115,6 +115,7 @@ The owner's calls (2026-11-24), each the recommendation:
   Afterburn) takes it through weapon damage. The pack's text says so from R171.
 - **A skill reads the enemy being shot,** as it deploys unless it reads live. Every enemy its area or targets reach takes that one amount, with a
   status of its own or not.
+- **Corrected 2026-12-22** (ShadeTech's `scorpio-eagle.candidate.1`): Heartstopper gains a stack for each pellet that hits a pulsed enemy, not each shot.
 - **The killing hit** gains a Striker's stack, as `hit_pellet` fires on it, and a Heartstopper's on a pulsed enemy.
 - **Every fall of the state's bonus armor** in a Heartstopper fight under fire takes its difference from what's left, Reactant's or Bloodsucker's end too,
   since fights don't tell one fall from another. With nothing left, a lost stack takes nothing and the stack gained back adds its share.

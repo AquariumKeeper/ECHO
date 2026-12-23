@@ -608,7 +608,7 @@ public sealed class GearSetTalentTests
                 var output = offOutputs[i];
                 if (output.Id.StartsWith("assumed_", StringComparison.Ordinal)) { continue; } // skill DPS rates derive from the damage channels
                 var factor = 1.0;
-                // Leech Hive's damage takes no skill bonuses (R54), but from R145 dealt amplifiers reach its `damage`, as for Gas Bomber,
+                // Leech Hive's damage takes Skill Damage since build 6691917 (no bonus before, R54), and from R145 dealt amplifiers reach its `damage`, as for Gas Bomber,
                 // whose ticks the player deals (R137), so Symptom Aggravator does. Its `overcharge_damage` (R147) is checked below, since
                 // it shows only with the overcharge preview on.
                 if (IsDamageChannel(output.Id)) { factor = 1.3; channels++; }

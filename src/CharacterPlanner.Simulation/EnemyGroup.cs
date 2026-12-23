@@ -85,6 +85,17 @@ internal sealed class EnemyGroup
     /// <summary>The metres between two places on the line, neighbours <paramref name="spacing"/> metres apart (ADR 0013).</summary>
     public double Distance(int from, int to, double spacing) => Math.Abs(slots[to] - slots[from]) * spacing;
 
+    /// <summary>Where a place stands on the line, in metres from the first slot, neighbours <paramref name="spacing"/> metres apart (ADR 0070).</summary>
+    public double Position(int place, double spacing) => slots[place] * spacing;
+
+    /// <summary>
+    /// The living enemies within <paramref name="within"/> metres of a point on the line (ADR 0070), with their distances from it, nearest
+    /// first, then by slot.
+    /// </summary>
+    public (int Place, double Distance)[] Around(double position, double within, double spacing) =>
+        [.. alive.Select(place => (Place: place, Distance: Math.Abs(slots[place] * spacing - position))).Where(entry => entry.Distance <= within + 1e-9)
+            .OrderBy(entry => entry.Distance).ThenBy(entry => slots[entry.Place])];
+
     /// <summary>
     /// The living enemies other than <paramref name="place"/> within <paramref name="within"/> metres of it, with neighbours
     /// <paramref name="spacing"/> metres apart on the line (ADR 0013): nearest first, then by slot.

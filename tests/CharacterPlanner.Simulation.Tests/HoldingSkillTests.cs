@@ -7,7 +7,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// ADR 0032: a skill whose use holds a buff (skill_out), on the committed rows (R154, r154.candidate.1): the Defender Drone's cut on
 /// every enemy hit, the Fortified Smart Cover's bonus armor while in cover (owner's calls, 2026-11-22).
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class HoldingSkillTests : FightTests
 {
     private const string DefenderKey = "defender_drone_active";
     private const string FortifiedKey = "fortified_cover_active";

@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace CharacterPlanner.Core.Packs;
 
 public static partial class PackValidator
@@ -8,9 +10,11 @@ public static partial class PackValidator
         private const string CoverSelector = "in_cover";
         // Full armor follows the player's armor in fights under enemy fire, and is on without it (ADR 0050).
         private const string FullArmorSelector = "full_armor";
-        private static readonly HashSet<string> Events = ["", "shot", "hit", "body_hit", "pair_hit", "headshot", "crit", "kill", "crit_kill", "headshot_kill", "reload", "reload_empty", "reload_end",
-            "reload_empty_end", "unarmored_hit", "swap", "swap_after_kill", "armor_break", "damaged", "swapped", "skill_hit", "status_applied", "shield_break", "shield_hit", "skill_repair", "talent_repair", "revive", "downed", "second", "pickup", "target_death", "crit_pellet", "hit_pellet", "target_changed", "armor_kit", "kit_ability", "skill_kill", "skill_charge", "skill_out", "skill_use",
-            SimAlternation.NearKill, SimAlternation.FarKill, SimAlternation.Full];
+        private static readonly HashSet<string> Events = ["", "shot", "hit", "body_hit", "torso_hit", "arm_hit", "leg_hit", "pair_hit", "headshot", "crit", "kill", "crit_kill", "headshot_kill", "reload", "reload_empty", "reload_end",
+            "reload_empty_end", "unarmored_hit", "swap", "swap_after_kill", "armor_break", "depletion_repair", "damaged", "swapped", "skill_hit", "status_applied", "shield_break", "shield_hit", "skill_repair", "talent_repair", "revive", "downed", "second", "pickup", "target_death", "crit_pellet", "hit_pellet", "target_changed", "armor_kit", "kit_ability", "skill_kill", "skill_charge", "skill_out", "skill_use",
+            "grenade_throw", "grenade_hit", "grenade_effect", "grenade_kill", SimAlternation.NearKill, SimAlternation.FarKill, SimAlternation.Full];
+        // ADR 0077 stage 2: a grenade's events, heard by buff-type rules alone.
+        private static readonly HashSet<string> GrenadeEvents = ["grenade_throw", "grenade_hit", "grenade_effect", "grenade_kill"];
         // Poison is a damage status beside burn and bleed from 2026-11-19 (ADR 0024).
         private static readonly HashSet<string> Statuses = [.. GamePack.FightStatuses];
         private static readonly HashSet<string> TriggerKinds = ["buff", "stacks", "status", "magazine", "distance", "pellets", "ready", "lockout", "cycle", "target", "count", "bonus_armor", "rounds"];
@@ -23,6 +27,8 @@ public static partial class PackValidator
             SharedStackTimers();
             PlayerStatusGates();
             ArmorKit();
+            BodyParts();
+            StatusResistance();
             HeadshotCycles();
             Pools();
             CoverStacks();
@@ -43,8 +49,22 @@ public static partial class PackValidator
             SkillClocks();
             CoverTimers();
             SkillAgents();
+            SkillExplosions();
+            Grenades();
+            GrenadeTalents();
+            GrenadeFireworks();
+            AugmentRows();
+            SkillDamageHeals();
             Alternations();
             NextHitBonuses();
+            HitResistanceCuts();
+            ChargedShots();
+            StatusCopies();
+            Primers();
+            MarkStacks();
+            StatusCycles();
+            DamageDelays();
+            SelfStatuses();
             SkillsAside();
             var talents = pack.Talents.Select(talent => talent.ID).ToHashSet(StringComparer.Ordinal);
             // A rule belongs to a talent, or to a specialization node (R56). Node ids are unique only within their tree, so a rule
@@ -68,8 +88,9 @@ public static partial class PackValidator
             var triggers = pack.Simulation.Triggers;
             var stats = pack.Stats.Select(stat => stat.ID).ToHashSet(StringComparer.Ordinal);
             // Keys a gated status rule may read: driven buff, ready and stacks state.
-            var gateKinds = triggers.Where(rule => rule.Kind is "buff" or "ready" or "stacks" or "rounds").GroupBy(rule => rule.Key, StringComparer.Ordinal)
-                .ToDictionary(group => group.Key, group => group.First().Kind, StringComparer.Ordinal);
+            // ADR 0072: a rounds rule's other kinds are rounds keys too.
+            var gateKinds = triggers.Where(rule => rule.Kind is "buff" or "ready" or "stacks" or "rounds").SelectMany(rule => rule.DrivenKeys.Select(key => (Key: key, rule.Kind)))
+                .GroupBy(pair => pair.Key, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First().Kind, StringComparer.Ordinal);
             // ADR 0061: a count's condition a buff, ready or stacks rule may gate on: counts of the living group alone, with no event, range or status,
             // one of them the gated rule's own talent's, so the count runs wherever the rule does.
             bool CountGate(string key, string talent) => triggers.Where(other => other.Key == key).ToArray() is { Length: > 0 } counts &&
@@ -103,8 +124,26 @@ public static partial class PackValidator
                     triggers.Where(other => other.Key == rule.SpendsStacks).ToArray() is not [var spent] || !rule.CanSpend(spent)))
                 {
                     Error("bad-sim-trigger", path + ".spendsStacks", "spendsStacks needs a timed buff on an event with a key of its own and no also, gate, count, every, chance, refresh, cancel, consume, " +
-                        "target_death, activeAfter or shareCopies, and the key of one stacks rule of its talent with no time, loss, pool, bank, count, requires, purge, consume or startFull, gained on none of its events (with spendsFull, on its event alone, for every weapon type), " +
+                        "target_death, activeAfter or shareCopies, and the key of one stacks rule of its talent with no time, loss, pool, bank, count, requires, purge, consume or startFull, gained on none of its events (with spendsFull, on its event, and any uncounted also, for every weapon type), " +
                         "whose resets are its own, that no other rule spends; both assume without a distance or neither");
+                }
+                // ADR 0074: a stacks rule gaining for each pellet behind a shot's hit-location events.
+                if (!rule.PerPelletFits)
+                {
+                    Error("bad-sim-trigger", path + ".perPellet", "perPellet goes on a stacks rule whose events are distinct hit-location events (headshot, body_hit, torso_hit, " +
+                        "arm_hit, leg_hit), not body_hit with a part's, with no count, chance or cooldown and no firing gains");
+                }
+                // ADR 0076: a rule hearing its statuses and kills on every enemy.
+                if (!rule.AnyEnemyFits)
+                {
+                    Error("bad-sim-trigger", path + ".anyEnemy", "anyEnemy goes on a buff, stacks or status rule on status_applied, skill_kill, kill, skill_hit, grenade_hit or grenade_effect (a status rule on status_applied " +
+                        "only with applyNow, and not on a hit), with no whileNewlyOn, and not reset, consumed, cancelled or refreshed by one of those, or by target_death but on a hit");
+                }
+                // ADR 0076 stage 3: Chemical Agent's stacks a second for each affected enemy in range.
+                if (!rule.PerEnemyWithinFits)
+                {
+                    Error("bad-sim-trigger", path + ".perEnemyWithin", "perEnemyWithin goes on a stacks rule on second with whileStatus and no also, within, beyond, perPellet, anyEnemy, " +
+                        $"count or chance, above 0 up to {SimBlastDefinition.MaximumWithin:G} metres");
                 }
                 // ADR 0062: Adaptive Instincts' buffs wait for full stacks and start on the event that fills them.
                 if (!rule.SpendsFullFits)
@@ -152,7 +191,7 @@ public static partial class PackValidator
                     AgentKey(rule.AnyKey) || SkillStacksKey(rule.AnyKey) || ArmorStacksKey(rule.AnyKey) || RepairStacksKey(rule.AnyKey) || SwapStacksKey(rule.AnyKey) ||
                     SwapCycleKey(rule.AnyKey) || ClockKey(rule.AnyKey) ||
                     pack.Selectors.FirstOrDefault(selector => selector.ID == rule.AnyKey) is not { Values: ["true"] } ||
-                    triggers.Any(other => other.Key == rule.AnyKey || other.WhileKey == rule.AnyKey || other.RequiresContext?.ContainsKey(rule.AnyKey) == true) ||
+                    triggers.Any(other => other.Drives(rule.AnyKey) || other.WhileKey == rule.AnyKey || other.RequiresContext?.ContainsKey(rule.AnyKey) == true) ||
                     triggers.Count(other => other.AnyKey == rule.AnyKey) > 1 || pack.Simulation.Blasts.Any(blast => blast.WhileKeys.Contains(rule.AnyKey)) ||
                     pack.Simulation.Skills.Any(skill => skill.Zones?.Key == rule.AnyKey) || pack.Simulation.TakenFactors.Any(row => row.Key == rule.AnyKey) ||
                     pack.Simulation.StatusDamage.Any(damage => damage.TakenFactor?.Key == rule.AnyKey)))
@@ -164,6 +203,12 @@ public static partial class PackValidator
                 { Error("bad-sim-trigger", path + ".endsWithGate", "endsWithGate needs a buff with a limitStat whose whileKey is a count's condition"); }
                 if (!rule.NoRenewFits)
                 { Error("bad-sim-trigger", path + ".noRenew", "noRenew needs a buff with an event and a duration, and no refreshOn, cooldownFromEnd or gainAtLockoutEnd"); }
+                // ADR 0077: a hit during the cooldown cuts it (Over the top).
+                if (!rule.CutFits || rule.CutOn.Length > 0 && !Events.Contains(rule.CutOn))
+                {
+                    Error("bad-sim-trigger", path + ".cutOn", $"cutOn is a simulator event on a buff with an event, a duration, a longer every of its own and no gate, range, count, chance " +
+                        $"or event that clears, cancels or refreshes it, and cutGap is 0 up to {SimTriggerDefinition.MaximumCutGap:G} seconds with it");
+                }
                 if (!rule.RefillAtEndFits)
                 { Error("bad-sim-trigger", path + ".refillAtEnd", "refillAtEnd needs a buff with an event and a duration, and no cancelOn, lockout or target_death"); }
                 // ADR 0032: a skill_out buff is held for the use, so it takes no duration of its own.
@@ -184,6 +229,8 @@ public static partial class PackValidator
                 if (!double.IsFinite(rule.GainWhileHolstered) || rule.GainWhileHolstered < 0 ||
                     rule.GainWhileHolstered > 0 && (rule.Kind != "stacks" || rule.WeaponTags.IsDefaultOrEmpty))
                 { Error("bad-sim-trigger", path + ".gainWhileHolstered", "gainWhileHolstered needs a stacks rule with weaponTags and a period above 0"); }
+                if (rule.CountLoss is { Skills.IsDefaultOrEmpty: false } countLoss && countLoss.Skills.FirstOrDefault(id => !skillIds.Contains(id)) is { } unknown)
+                { Error("bad-sim-trigger", path + ".countLoss", $"Unknown skill {Q(unknown)}"); }
                 if (GrantError(rule) is { } grantError) { Error("bad-sim-trigger", path + ".grant", grantError); }
                 // ADR 0053: a cooldown grant naming one skill (In Plain Sight's Decoy reset), one a fight rule makes, not a shield. Held
                 // with no delay it lands as the skill's cooldown starts, which must come after its use (from its end, unstocked): a
@@ -266,7 +313,7 @@ public static partial class PackValidator
                     // Nor an idle key (ADR 0056), which follows the skills' uses and cooldowns.
                     foreach (var key in rule.RequiresContext.Keys.Where(key => IdleKey(key) || AgentKey(key)).Order(StringComparer.Ordinal))
                     { Error("bad-sim-trigger", path + ".requires." + key, $"{Q(key)} follows the skills' uses and cooldowns in fights, and a rule's requires is decided at the start"); }
-                    foreach (var key in rule.RequiresContext.Keys.Where(key => triggers.Any(other => other.Key == key) ||
+                    foreach (var key in rule.RequiresContext.Keys.Where(key => triggers.Any(other => other.Drives(key)) ||
                         pack.Simulation.Skills.Any(skill => skill.Zones?.Key == key) || CoverStacksKey(key) || SkillStacksKey(key) || ArmorStacksKey(key) || RepairStacksKey(key) || SwapStacksKey(key) || SwapCycleKey(key) || ClockKey(key)).Order(StringComparer.Ordinal))
                     { Error("bad-sim-trigger", $"{path}.requires.{key}", $"{Q(key)} is driven by a rule, so it can't gate one; use whileKey"); }
                 }
@@ -281,11 +328,28 @@ public static partial class PackValidator
                 { Error("bad-sim-trigger", path + ".on", "target_death reaches buff, stacks, ready, lockout and rounds rules only"); }
                 if ((rule.On == "skill_use" || rule.Also.Any(gain => gain.On == "skill_use") || rule.OtherEvents.Contains("skill_use")) && rule.Kind is not ("buff" or "stacks" or "ready" or "lockout" or "rounds"))
                 { Error("bad-sim-trigger", path + ".on", "skill_use reaches buff, stacks, ready, lockout and rounds rules only (ADR 0044)"); }
+                // ADR 0077 stage 2: a grenade's throw, hit, effect (ADR 0078) and kill reach the same kinds only.
+                if (new[] { rule.On }.Concat(rule.Also.Select(gain => gain.On)).Concat(rule.OtherEvents).Any(GrenadeEvents.Contains) &&
+                    rule.Kind is not ("buff" or "stacks" or "ready" or "lockout" or "rounds"))
+                { Error("bad-sim-trigger", path + ".on", "grenade_throw, grenade_hit, grenade_effect and grenade_kill reach buff, stacks, ready, lockout and rounds rules only (ADR 0077)"); }
                 // A rounds key (ADR 0043) is the rounds' own: on while the weapon in hand has some, so no other kind of rule may drive it.
                 if (rule.MaxMagazines != 0 && rule.Kind != "rounds")
                 { Error("bad-sim-trigger", path + ".maxMagazines", "maxMagazines caps a rounds rule's rounds only"); }
                 if (rule.Kind == "rounds" && triggers.Any(other => other.Key == rule.Key && other.Kind != "rounds"))
                 { Error("bad-sim-trigger", path + ".key", $"{Q(rule.Key)} is a rounds key, so only rounds rules may hold it"); }
+                // ADR 0072: a fixed grant, to a weapon slot, of one kind out of several.
+                if ((rule.GrantRounds != 0 || rule.ToSlot.Length > 0 || !rule.OneOf.IsDefaultOrEmpty) && rule.Kind != "rounds")
+                { Error("bad-sim-trigger", path + (rule.GrantRounds != 0 ? ".grantRounds" : rule.ToSlot.Length > 0 ? ".toSlot" : ".oneOf"), "grantRounds, toSlot and oneOf go on rounds rules only"); }
+                if (rule.Kind == "rounds" && rule.ToSlot.Length > 0 && !pack.Slots.Any(slot => slot.Weapon && slot.ID == rule.ToSlot))
+                { Error("bad-sim-trigger", path + ".toSlot", $"{Q(rule.ToSlot)} is not a weapon slot"); }
+                if (rule.Kind == "rounds" && rule.OneOf.Any(key => !(selectors.TryGetValue(key, out var kind) && kind.Values is ["true"]) ||
+                    triggers.Any(other => other.Key == key && other.Kind != "rounds")))
+                { Error("bad-sim-trigger", path + ".oneOf", "Each oneOf key is a true-only selector that only rounds rules may hold"); }
+                // ADR 0069: a gate shut while rounds are fired, a grant waiting for the reload, and a grant short of the magazine, on rounds rules.
+                if (rule.WhileOff.Length > 0 && (rule.Kind != "rounds" || !triggers.Any(other => other.Kind == "rounds" && other.Drives(rule.WhileOff))))
+                { Error("bad-sim-trigger", path + ".whileOff", "whileOff goes on a rounds rule, and names a rounds key"); }
+                if ((rule.AtReloadEnd || rule.LessRounds != 0) && rule.Kind != "rounds")
+                { Error("bad-sim-trigger", path + (rule.AtReloadEnd ? ".atReloadEnd" : ".lessRounds"), "atReloadEnd and lessRounds go on rounds rules only"); }
                 // ADR 0044: a cooldown from a stat, in place of every; and a gate on another skill cooling, on a skill's use.
                 if (rule.EveryStat.Length > 0 && (rule.Kind is not ("buff" or "ready") || rule.On.Length == 0 || rule.Every != 0 || rule.EveryGroup.Length > 0 || rule.EveryPerType ||
                     rule.CooldownFromEnd || !stats.Contains(rule.EveryStat)))
@@ -296,6 +360,9 @@ public static partial class PackValidator
                 // as the event can come in the middle of a shot, before it spends its round.
                 if ((rule.Grant is "armor_repair" or "missing_armor_repair" || rule.Refill) && (rule.On == "talent_repair" || rule.Also.Any(gain => gain.On == "talent_repair")))
                 { Error("bad-sim-trigger", path + ".grant", "A rule gaining on talent_repair can't grant an armor repair or refill"); }
+                // ADR 0069: gear hears a status's or a blast's kill too, with no shot behind it to put rounds back.
+                if (rule.Grant == "magazine_share" && !weaponTalents.Contains(rule.Talent))
+                { Error("bad-sim-trigger", path + ".grant", $"A magazine_share grant needs a weapon's talent, and {Q(rule.Talent)} isn't one"); }
                 // ADR 0046: a status put on at once when the player's statuses newly go on, each drawing its chance.
                 if (!rule.ApplyNowFits || rule.OnStatuses.Any(status => !Statuses.Contains(status)) || rule.ChanceStat.Length > 0 && !stats.Contains(rule.ChanceStat))
                 { Error("bad-sim-trigger", path + ".applyNow", "applyNow, onStatuses and chanceStat go on a status rule on status_applied with a duration: distinct known statuses, not its own, and a declared stat; no count, every, within, whileKey, also or applyOnHit"); }
@@ -403,7 +470,7 @@ public static partial class PackValidator
                 var skill = pack.ActiveSkills.FirstOrDefault(skill => skill.ID == rule.Skill);
                 if (skill is null) { Error("bad-sim-skill", path, $"Unknown skill {Q(rule.Skill)}"); continue; }
                 if (!seen.Add(rule.Skill)) { Error("bad-sim-skill", path, $"Skill {Q(rule.Skill)} has two rules"); continue; }
-                foreach (var id in new[] { rule.Rate, rule.Window, rule.Cooldown, rule.Impact, rule.Impacts, rule.Shield, rule.Regeneration, rule.Stock, rule.StatusRate, rule.StatusWindow, rule.ImpactInterval, rule.Area, rule.AreaFull, rule.Targets, rule.ImpactRepair, rule.KillChance, rule.Repair, rule.RepairCount, rule.RepairCloud, rule.ChargeFor, rule.Refresh, rule.DecoyHealth })
+                foreach (var id in new[] { rule.Rate, rule.Window, rule.Cooldown, rule.Impact, rule.Impacts, rule.Shield, rule.Regeneration, rule.Stock, rule.StatusRate, rule.StatusWindow, rule.ImpactInterval, rule.Area, rule.AreaFull, rule.ImpactSpacing, rule.ImpactsWithin, rule.Lasts, rule.Capacity, rule.Targets, rule.ImpactRepair, rule.KillChance, rule.Repair, rule.RepairCount, rule.RepairCloud, rule.ChargeFor, rule.Refresh, rule.DecoyHealth })
                 {
                     if (id.Length > 0 && !skill.PreviewOutputs.Any(output => output.ID == id))
                     { Error("bad-sim-skill", path, $"Skill {Q(rule.Skill)} has no preview output {Q(id)}"); }
@@ -426,6 +493,22 @@ public static partial class PackValidator
                 // ADR 0027: one impact on each of several enemies, the Firefly's alone; an area, repeated impacts or a status don't go with it.
                 if (rule.Targets.Length > 0 && (rule.Impact.Length == 0 || rule.Impacts.Length > 0 || rule.Area.Length > 0 || rule.Status.Length > 0 || rule.Rate.Length > 0))
                 { Error("bad-sim-skill", path + ".targets", "targets needs an impact, with no impacts, area, status or rate"); }
+                // ADR 0070: spaced impacts along the line (the Bombardier Drone), and impacts landing on each enemy near the enemy being shot
+                // (the Shrapnel Trap's stuck mines). Each reaches by distance alone, so it carries no status, rate, targets or kill; a stock
+                // or a shield doesn't go with it.
+                if (rule.ImpactSpacing.Length > 0 && (rule.ImpactInterval.Length == 0 || rule.Area.Length == 0 || rule.Status.Length > 0 || rule.Rate.Length > 0 ||
+                    rule.Targets.Length > 0 || rule.KillChance.Length > 0 || rule.Stock.Length > 0 || rule.ImpactsWithin.Length > 0))
+                { Error("bad-sim-skill", path + ".impactSpacing", "impactSpacing needs impacts with an impactInterval and an area, with no status, rate, targets, kill, stock or impactsWithin"); }
+                if (rule.ImpactsWithin.Length > 0 && (rule.Impact.Length == 0 || rule.ImpactInterval.Length > 0 || rule.Status.Length > 0 || rule.Rate.Length > 0 ||
+                    rule.Targets.Length > 0 || rule.KillChance.Length > 0 || rule.Stock.Length > 0))
+                { Error("bad-sim-skill", path + ".impactsWithin", "impactsWithin needs an impact, landing together, with no status, rate, targets, kill or stock"); }
+                // ADR 0070: a use that stays out after its impacts (a trap's duration), its cooldown starting at its end.
+                if (rule.Lasts.Length > 0 && (!rule.CooldownFromEnd || rule.Impact.Length == 0 || rule.Window.Length > 0 || rule.Rate.Length > 0 || rule.Shield.Length > 0))
+                { Error("bad-sim-skill", path + ".lasts", "lasts needs an impact and a cooldown from the use's end, with no window, rate or shield"); }
+                // ADR 0070: a use ending sooner when its impacts on the enemies in reach take its capacity (the Shrapnel Trap's stuck mines).
+                if ((rule.Capacity.Length > 0 || rule.FullEnd != 0) && (rule.Capacity.Length == 0 || rule.ImpactsWithin.Length == 0 || rule.Lasts.Length == 0 ||
+                    !double.IsFinite(rule.FullEnd) || rule.FullEnd <= 0 || rule.FullEnd < rule.ImpactDelay || rule.FullEnd > SimSkillDefinition.MaximumUseDelay))
+                { Error("bad-sim-skill", path + ".capacity", $"capacity and fullEnd go together, beside impactsWithin and lasts; fullEnd is above 0, no sooner than the impactDelay, up to {SimSkillDefinition.MaximumUseDelay:G} s"); }
                 // ADR 0028: a repair to the player at each impact, and the time from a use's last impact to its end.
                 // Impacts without an interval land together as one, which would repair once for them all.
                 if (rule.ImpactRepair.Length > 0 && (rule.Impact.Length == 0 || rule.Impacts.Length > 0 && rule.ImpactInterval.Length == 0))
@@ -472,7 +555,7 @@ public static partial class PackValidator
                     { Error("bad-sim-skill", path + ".zones", $"zones needs a count and a health, and these and its factor are preview outputs of {Q(rule.Skill)}"); }
                     Stat(zones.Share, path + ".zones.share");
                     Stat(zones.Multiplier, path + ".zones.multiplier");
-                    if (zones.Key.Length > 0 && (!selectors.TryGetValue(zones.Key, out var marked) || marked.Values is not ["true"] || zones.Key == CoverSelector || ArmorKey(zones.Key) || triggers.Any(trigger => trigger.Key == zones.Key && !trigger.MarksEnemy || trigger.Bank == zones.Key) ||
+                    if (zones.Key.Length > 0 && (!selectors.TryGetValue(zones.Key, out var marked) || marked.Values is not ["true"] || zones.Key == CoverSelector || ArmorKey(zones.Key) || triggers.Any(trigger => trigger.Drives(zones.Key) && !trigger.MarksEnemy || trigger.Bank == zones.Key) ||
                         pack.Simulation.HeadshotCycles.Any(cycle => cycle.Key == zones.Key) || pack.Simulation.Pools.Any(pool => pool.Key == zones.Key) || CoverStacksKey(zones.Key)))
                     { Error("bad-sim-skill", path + ".zones.key", "A zones key is a selector with only the value true, not the cover, that no headshot cycle and no trigger holds, but a buff on each enemy (target_death)"); }
                 }
@@ -532,9 +615,11 @@ public static partial class PackValidator
                 { Error("bad-sim-skill", path, $"impactDelay, farImpactDelay and cooldownAfter are 0 up to {SimSkillDefinition.MaximumUseDelay:G} s"); }
                 if ((rule.FarImpactDelay != 0 || rule.FarFrom != 0) && (rule.ImpactDelay == 0 || rule.FarImpactDelay == 0 || !double.IsFinite(rule.FarFrom) || rule.FarFrom <= 0 || rule.FarFrom > 100))
                 { Error("bad-sim-skill", path + ".farFrom", "farImpactDelay and farFrom (above 0 up to 100 m) go together, beside an impactDelay"); }
-                // A cooldown from the use's end would start before a delayed use's effects land.
-                if ((rule.ImpactDelay != 0 || rule.CooldownAfter != 0) && (rule.Shield.Length > 0 || rule.Stock.Length > 0 || rule.CooldownFromEnd))
-                { Error("bad-sim-skill", path, "impactDelay and cooldownAfter don't go on a shield, a stocked skill or a cooldown from the use's end"); }
+                // A cooldown from the use's end would start before a delayed use's effects land, unless the use ends at least that long after
+                // its last impact, with no window of its own (ADR 0070: the Bombardier Drone dies after its last bomb lands).
+                if ((rule.ImpactDelay != 0 || rule.CooldownAfter != 0) && (rule.Shield.Length > 0 || rule.Stock.Length > 0 ||
+                    rule.CooldownFromEnd && (rule.CooldownAfter != 0 || rule.FarImpactDelay != 0 || rule.Window.Length > 0 || rule.Impact.Length == 0 || rule.EndDelay < rule.ImpactDelay)))
+                { Error("bad-sim-skill", path, "impactDelay and cooldownAfter don't go on a shield, a stocked skill or a cooldown from the use's end, but for an impactDelay on impacts with no window whose endDelay is no shorter"); }
                 // ADR 0029: an outright kill names its chance, the enemy profiles it reaches, once each, and its delay, beside an impact.
                 var targetProfiles = pack.NumericContextInputs.FirstOrDefault(input => input.ID == "enemy_target")?.Options.Select(option => (int)option.Value).ToHashSet() ?? [];
                 if ((rule.KillChance.Length > 0 || !rule.KillProfiles.IsDefaultOrEmpty || rule.KillDelay != 0) &&
@@ -594,11 +679,11 @@ public static partial class PackValidator
                     { Error("bad-sim-skill", path + ".requires." + GamePack.FightContextSelector, "A fight rule always runs in a fight; fight_context gates modifiers only"); }
                     // The gate is read once, so a key the fight sets as it goes can't be one: a trigger's, a headshot cycle's (ADR 0021),
                     // a pool's (ADR 0048), a cover count's (ADR 0049), a zone mark's (ADR 0036), the cover a cover cycle holds, full armor
-                    // (ADR 0050), a target count's (ADR 0051), a Decoy draw's (ADR 0053), a slot count's (ADR 0054), an idle key (ADR 0056) or a tier
-                    // key (ADR 0063).
-                    foreach (var key in rule.RequiresContext.Keys.Where(key => pack.Simulation.Triggers.Any(other => other.Key == key) ||
+                    // (ADR 0050), a target count's (ADR 0051), a Decoy draw's (ADR 0053), a slot count's (ADR 0054), an idle key (ADR 0056), a tier
+                    // key (ADR 0063) or a status cycle's (ADR 0079).
+                    foreach (var key in rule.RequiresContext.Keys.Where(key => pack.Simulation.Triggers.Any(other => other.Drives(key)) ||
                         pack.Simulation.HeadshotCycles.Any(cycle => cycle.Key == key) || pack.Simulation.Pools.Any(pool => pool.Key == key) || CoverStacksKey(key) || skills.Any(other => other.Zones?.Key == key) || key == CoverSelector || ArmorKey(key) ||
-                        TargetCountKey(key) || DrawKey(key) || IdleKey(key) || TimerKey(key) || AgentKey(key) || SkillStacksKey(key) || ArmorStacksKey(key) || RepairStacksKey(key) || SwapStacksKey(key) || SwapCycleKey(key) || ClockKey(key) || TierKey(key)).Order(StringComparer.Ordinal))
+                        TargetCountKey(key) || DrawKey(key) || IdleKey(key) || TimerKey(key) || AgentKey(key) || SkillStacksKey(key) || ArmorStacksKey(key) || RepairStacksKey(key) || SwapStacksKey(key) || SwapCycleKey(key) || ClockKey(key) || TierKey(key) || StatusCycleKey(key)).Order(StringComparer.Ordinal))
                     { Error("bad-sim-skill", $"{path}.requires.{key}", $"{Q(key)} is driven in fights, so it can't gate a skill"); }
                 }
             }
@@ -634,6 +719,7 @@ public static partial class PackValidator
                 if (!talents.Contains(rule.Talent)) { Error("bad-sim-talent-damage", path + ".talent", $"Unknown talent {Q(rule.Talent)}"); }
                 else if (!damagingTalents.Add(rule.Talent)) { Error("bad-sim-talent-damage", path + ".talent", $"Talent {Q(rule.Talent)} has two damage rules"); }
                 if (rule.On.Length == 0 || !Events.Contains(rule.On)) { Error("bad-sim-talent-damage", path + ".on", "Talent damage needs a simulator event"); }
+                else if (GrenadeEvents.Contains(rule.On)) { Error("bad-sim-talent-damage", path + ".on", "Talent damage doesn't start on a grenade's event (ADR 0077)"); }
                 Stat(rule.Total, path + ".total");
                 var ticks = rule.Duration / rule.Period;
                 if (!(rule.Period >= MinimumTickPeriod && rule.Period <= MaximumTickPeriod) || !(rule.Duration > 0 && rule.Duration <= 600) ||
@@ -641,6 +727,13 @@ public static partial class PackValidator
                 { Error("bad-sim-talent-damage", path + ".period", $"A talent damage period must be from {MinimumTickPeriod} to {MaximumTickPeriod} seconds and divide a duration up to 600"); }
                 if (rule.MaxStacks is < 1 or > MaximumTalentDamageStacks)
                 { Error("bad-sim-talent-damage", path + ".maxStacks", $"A talent debuff's stacks must be from 1 to {MaximumTalentDamageStacks}"); }
+                // ADR 0076 stage 3 (Afterburn): the stacks it detonates on every enemy are held on each enemy and reset by its event.
+                if (rule.EveryEnemy && !pack.Simulation.Triggers.Any(trigger => trigger.Talent == rule.Talent && trigger.Kind == "stacks" &&
+                        (trigger.ResetOn == "target_death" || trigger.ConsumeOn == "target_death") && (trigger.ResetOn == rule.On || trigger.AlsoResetOn == rule.On)))
+                {
+                    Error("bad-sim-talent-damage", path + ".everyEnemy", "everyEnemy needs a stacks rule of the talent held on each enemy (a target_death reset or consume) " +
+                        "that the row's event resets");
+                }
             }
             // A copy of a skill's own burn or bleed ticks as the player's (ADR 0015), so both need their statusDamage rows.
             bool SkillCopiesTick() => pack.Simulation.StatusDamage.Any(damage => damage.Status == "burning") && pack.Simulation.StatusDamage.Any(damage => damage.Status == "bleeding");
@@ -738,7 +831,7 @@ public static partial class PackValidator
                 else if (!sharing.Add(rule.Talent)) { Error("bad-sim-share", path + ".talent", $"Talent {Q(rule.Talent)} has two shares"); }
                 if (rule.On != "crit_pellet") { Error("bad-sim-share", path + ".on", "A share goes on crit_pellet"); }
                 if (!pack.Simulation.Triggers.Any(trigger => trigger.Talent == rule.Talent && trigger.Key == rule.Key && trigger.MarksEnemy) ||
-                    pack.Simulation.Triggers.Any(trigger => trigger.Key == rule.Key && !trigger.MarksEnemy))
+                    pack.Simulation.Triggers.Any(trigger => trigger.Drives(rule.Key) && !trigger.MarksEnemy))
                 { Error("bad-sim-share", path + ".key", "A share's key is its talent's buff held on each enemy, and only such buffs hold it"); }
                 Stat(rule.Share, path + ".share");
             }
@@ -767,10 +860,12 @@ public static partial class PackValidator
                 { Error("bad-sim-blast", path + ".on", "A blast needs an event about an enemy: a hit or a kill, by the weapon or a skill"); }
                 else if (!blasting.Add((rule.Talent, rule.On))) { Error("bad-sim-blast", path + ".on", $"Talent {Q(rule.Talent)} has two blasts on {Q(rule.On)}"); }
                 if (rule.Amount.Length > 0) { Stat(rule.Amount, path + ".amount"); }
-                // ADR 0041: Full Flag's gate on the dead enemy's keys, and its size from the dead enemy's pools.
+                // ADR 0041: Full Flag's gate on the dead enemy's keys, and its size from the dead enemy's pools. ADR 0072: or a rounds key, on while
+                // the weapon in hand fires those rounds (Reassigned's explosive rounds).
                 if (rule.WhileKeys.Distinct(StringComparer.Ordinal).Count() != rule.WhileKeys.Length ||
-                    rule.WhileKeys.Any(key => !pack.Simulation.Triggers.Any(trigger => trigger.Key == key && trigger.Kind is "buff" or "ready" or "stacks")))
-                { Error("bad-sim-blast", path + ".whileKeys", "whileKeys are distinct keys of buff, ready or stacks rules"); }
+                    rule.WhileKeys.Any(key => !pack.Simulation.Triggers.Any(trigger => trigger.Key == key && trigger.Kind is "buff" or "ready" or "stacks" or "rounds" ||
+                        trigger.Kind == "rounds" && trigger.OneOf.Contains(key))))
+                { Error("bad-sim-blast", path + ".whileKeys", "whileKeys are distinct keys of buff, ready, stacks or rounds rules"); }
                 if (rule.AmountFromVictim && rule.Amount.Length > 0) { Error("bad-sim-blast", path + ".amountFromVictim", "A blast takes amount or amountFromVictim, not both"); }
                 if (rule.VictimArmorShare.Length > 0)
                 {
@@ -798,13 +893,17 @@ public static partial class PackValidator
                     if (rule.Within != 0) { Error("bad-sim-blast", path + ".within", "A blast takes within or withinStat, not both"); }
                     Stat(rule.WithinStat, path + ".withinStat");
                 }
-                else if (!double.IsFinite(rule.Within) || rule.Within <= 0 || rule.Within > SimBlastDefinition.MaximumWithin)
-                { Error("bad-sim-blast", path + ".within", $"A blast reaches above 0 up to {SimBlastDefinition.MaximumWithin:G} metres"); }
+                // ADR 0072: one landing on its own enemy may reach nobody else (Reassigned's explosive rounds).
+                else if (!double.IsFinite(rule.Within) || rule.Within < 0 || rule.Within == 0 && !rule.OnTarget || rule.Within > SimBlastDefinition.MaximumWithin)
+                { Error("bad-sim-blast", path + ".within", $"A blast reaches above 0 up to {SimBlastDefinition.MaximumWithin:G} metres, or 0 with onTarget for its own enemy only"); }
                 if (rule.Status.Length > 0 ? !Statuses.Contains(rule.Status) || !double.IsFinite(rule.StatusDuration) || rule.StatusDuration is <= 0 or > 600 : rule.StatusDuration != 0)
                 { Error("bad-sim-blast", path + ".status", "A blast's status needs a known status and a duration above 0 up to 600; without one, no duration"); }
                 else if (DamagingStatuses.Contains(rule.Status) && !pack.Simulation.StatusDamage.Any(damage => damage.Status == rule.Status))
                 { Error("bad-sim-blast", path + ".status", $"A blast's {Q(rule.Status)} needs a statusDamage row to tick"); }
                 if (rule.FixedDuration && rule.Status.Length == 0) { Error("bad-sim-blast", path + ".fixedDuration", "fixedDuration needs a status"); }
+                // ADR 0072: one with no reach lands on its own enemy only, and its status and mark go only to others.
+                if (rule.Within == 0 && rule.WithinStat.Length == 0 && (rule.Status.Length > 0 || rule.Mark.Length > 0))
+                { Error("bad-sim-blast", path + (rule.Status.Length > 0 ? ".status" : ".mark"), "A blast with no reach puts no status or mark on others"); }
                 if (!double.IsFinite(rule.TargetWithin) || rule.TargetWithin < 0 || rule.TargetWithin > SimBlastDefinition.MaximumWithin)
                 { Error("bad-sim-blast", path + ".targetWithin", $"targetWithin is up to {SimBlastDefinition.MaximumWithin:G} metres, or 0 for any"); }
                 // A marked rule's key would read 0 where the blast can't go off, not the user's setting.
@@ -824,7 +923,7 @@ public static partial class PackValidator
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var stats = pack.Stats.Select(stat => stat.ID).ToHashSet(StringComparer.Ordinal);
             var weaponTags = pack.Items.Where(item => pack.Slots.Any(slot => slot.ID == item.Slot && slot.Weapon)).SelectMany(item => item.Tags).ToHashSet(StringComparer.Ordinal);
-            var driven = pack.Simulation.Triggers.Select(rule => rule.Key).ToHashSet(StringComparer.Ordinal);
+            var driven = pack.Simulation.Triggers.SelectMany(rule => rule.DrivenKeys).ToHashSet(StringComparer.Ordinal);
             for (var i = 0; i < cycles.Length; i++)
             {
                 var cycle = cycles[i];
@@ -852,7 +951,7 @@ public static partial class PackValidator
             var stats = pack.Stats.Select(stat => stat.ID).ToHashSet(StringComparer.Ordinal);
             var weaponTags = pack.Items.Where(item => pack.Slots.Any(slot => slot.ID == item.Slot && slot.Weapon)).SelectMany(item => item.Tags).ToHashSet(StringComparer.Ordinal);
             // Keys the fight already drives: triggers' and their banks, headshot cycles', zone marks', the cover and full armor.
-            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+            var taken = pack.Simulation.Triggers.SelectMany(rule => rule.DrivenKeys).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
                 .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0))
                 .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
                 .Append(CoverSelector).Append(FullArmorSelector).Concat(pack.Simulation.ArmorPasses.Select(row => row.Key)).ToHashSet(StringComparer.Ordinal);
@@ -890,7 +989,7 @@ public static partial class PackValidator
         {
             var rows = pack.Simulation.CoverStacks;
             var stats = pack.Stats.Select(stat => stat.ID).ToHashSet(StringComparer.Ordinal);
-            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+            var taken = pack.Simulation.Triggers.SelectMany(rule => rule.DrivenKeys).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
                 .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
                 .Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0)).Append(CoverSelector).Append(FullArmorSelector).Concat(pack.Simulation.ArmorPasses.Select(row => row.Key)).ToHashSet(StringComparer.Ordinal);
             var keys = new HashSet<string>(StringComparer.Ordinal);
@@ -923,7 +1022,7 @@ public static partial class PackValidator
         private void ArmorPasses()
         {
             var rows = pack.Simulation.ArmorPasses;
-            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+            var taken = pack.Simulation.Triggers.SelectMany(rule => rule.DrivenKeys).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
                 .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
                 .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
                 .Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0)).Append(CoverSelector).Append(FullArmorSelector).ToHashSet(StringComparer.Ordinal);
@@ -953,7 +1052,7 @@ public static partial class PackValidator
         private void DecoyDraws()
         {
             var rows = pack.Simulation.DecoyDraws;
-            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+            var taken = pack.Simulation.Triggers.SelectMany(rule => rule.DrivenKeys).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
                 .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
                 .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
                 .Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0))
@@ -980,7 +1079,7 @@ public static partial class PackValidator
         private void SkillClocks()
         {
             var rows = pack.Simulation.SkillClocks;
-            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+            var taken = pack.Simulation.Triggers.SelectMany(rule => rule.DrivenKeys).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
                 .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
                 .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
                 .Concat(pack.Simulation.TargetCounts.SelectMany(row => new[] { row.Key, row.DecoyKey }).Where(key => key.Length > 0))
@@ -1015,7 +1114,7 @@ public static partial class PackValidator
         private void CoverTimers()
         {
             var rows = pack.Simulation.CoverTimers;
-            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+            var taken = pack.Simulation.Triggers.SelectMany(rule => rule.DrivenKeys).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
                 .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
                 .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
                 .Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0))
@@ -1052,7 +1151,7 @@ public static partial class PackValidator
         private void SkillAgents()
         {
             var rows = pack.Simulation.SkillAgents;
-            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+            var taken = pack.Simulation.Triggers.SelectMany(rule => rule.DrivenKeys).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
                 .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
                 .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
                 .Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0))
@@ -1061,7 +1160,6 @@ public static partial class PackValidator
                 .Concat(pack.Simulation.SkillsIdle.Select(row => row.Key)).Concat(pack.Simulation.SkillClocks.Select(row => row.Key))
                 .Concat(pack.Simulation.CoverTimers.Select(row => row.Key)).Append(CoverSelector).Append(FullArmorSelector)
                 .Concat(pack.Simulation.ArmorPasses.Select(row => row.Key)).ToHashSet(StringComparer.Ordinal);
-            var skills = pack.ActiveSkills.Select(skill => skill.ID).ToHashSet(StringComparer.Ordinal);
             var talents = new HashSet<string>(StringComparer.Ordinal);
             for (var i = 0; i < rows.Length; i++)
             {
@@ -1075,16 +1173,277 @@ public static partial class PackValidator
                 { Error("bad-sim-skill-agents", path + ".linger", "An agent key's linger is from 0 up to 60 seconds"); }
                 if (!double.IsFinite(row.Cut) || row.Cut <= 0 || row.Cut > 60)
                 { Error("bad-sim-skill-agents", path + ".cut", "An agent's cut to running cooldowns is above 0 and up to 60 seconds a second"); }
-                if (row.Agents.IsDefaultOrEmpty) { Error("bad-sim-skill-agents", path + ".agents", "Agent rows name at least one skill"); continue; }
-                var seen = new HashSet<string>(StringComparer.Ordinal);
-                for (var j = 0; j < row.Agents.Length; j++)
+                Agents(row.Agents, "bad-sim-skill-agents", path);
+            }
+        }
+
+        // A row's skill agents: at least one, each a known active skill named once, with a life in bounds where it gives one.
+        private void Agents(ImmutableArray<SimSkillAgent> agents, string code, string path)
+        {
+            if (agents.IsDefaultOrEmpty) { Error(code, path + ".agents", "Agent rows name at least one skill"); return; }
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (var j = 0; j < agents.Length; j++)
+            {
+                var agent = agents[j];
+                if (pack.ActiveSkills.All(skill => skill.ID != agent.Skill) || !seen.Add(agent.Skill))
+                { Error(code, $"{path}.agents[{j}].skill", $"{Q(agent.Skill)} isn't a known active skill named once"); }
+                if (agent.Seconds is { } seconds && (!double.IsFinite(seconds) || seconds <= 0 || seconds > 600))
+                { Error(code, $"{path}.agents[{j}].seconds", "An agent's life is above 0 and up to 600 seconds, or none for the use's window"); }
+            }
+        }
+
+        // Explosions from thrown skills (ADR 0067: Explosive Delivery): a known talent's, one row a talent, its amount a known stat, its skills as
+        // an agent row's, its times and reaches in bounds, and any lockout naming some of its skills, each once.
+        private void SkillExplosions()
+        {
+            var rows = pack.Simulation.SkillExplosions;
+            var talents = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.skillExplosions[{i}]";
+                void Wrong(string field, string message) => Error("bad-sim-skill-explosion", $"{path}.{field}", message);
+                static bool Between(double value, double from, double to) => double.IsFinite(value) && value >= from && value <= to;
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Wrong("talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!talents.Add(row.Talent)) { Wrong("talent", $"Talent {Q(row.Talent)} has two explosions from skills"); }
+                if (pack.Stats.All(stat => stat.ID != row.Amount)) { Error("unknown-stat", path + ".amount", $"Unknown stat {Q(row.Amount)}"); }
+                Agents(row.Agents, "bad-sim-skill-explosion", path);
+                if (!Between(row.Delay, 0, 60)) { Wrong("delay", "An explosion comes from 0 up to 60 seconds after its skill's use"); }
+                if (!Between(row.Within, 0, SimBlastDefinition.MaximumWithin) || row.Within == 0) { Wrong("within", $"An explosion reaches above 0 up to {SimBlastDefinition.MaximumWithin:G} metres"); }
+                if (!Between(row.Full, 0, SimBlastDefinition.MaximumWithin) || row.Full > row.Within) { Wrong("full", "An explosion deals its full damage from 0 up to its reach"); }
+                if (!Between(row.Edge, 0, 1)) { Wrong("edge", "An explosion's share at its edge is from 0 to 1"); }
+                if (!Between(row.Beyond, 0, SimBlastDefinition.MaximumWithin)) { Wrong("beyond", $"beyond is up to {SimBlastDefinition.MaximumWithin:G} metres, or none"); }
+                if (row.Every != 0 && !Between(row.Every, 0.5, 60)) { Wrong("every", "An explosion repeats every 0.5 up to 60 seconds, or not at all"); }
+                if (row.LockoutSkills.IsDefaultOrEmpty != (row.Lockout == 0) || !Between(row.Lockout, 0, 60)) { Wrong("lockout", "A lockout is above 0 and up to 60 seconds, with the skills it's among"); }
+                for (var at = 0; at < row.LockoutSkills.Length; at++)
                 {
-                    var agent = row.Agents[j];
-                    if (!skills.Contains(agent.Skill) || !seen.Add(agent.Skill))
-                    { Error("bad-sim-skill-agents", $"{path}.agents[{j}].skill", $"{Q(agent.Skill)} isn't a known active skill named once"); }
-                    if (agent.Seconds is { } seconds && (!double.IsFinite(seconds) || seconds <= 0 || seconds > 600))
-                    { Error("bad-sim-skill-agents", $"{path}.agents[{j}].seconds", "An agent's life is above 0 and up to 600 seconds, or none for the use's window"); }
+                    var skill = row.LockoutSkills[at];
+                    if (row.Agents.All(agent => agent.Skill != skill) || row.LockoutSkills.IndexOf(skill) != at) { Wrong($"lockoutSkills[{at}]", $"A locked skill is one of the row's, named once, not {Q(skill)}"); }
                 }
+            }
+        }
+
+        // ADR 0077: grenades, each a named id once, its damage a known stat, its reach and falloff as an explosion's, its times and count bounded.
+        // ADR 0078: its statuses are the fight's, each once, lasting as a hit's may; one with statuses may have no damage, and then no falloff
+        // or armor factor either. Its mini grenades (stage 7) come down within a blast's farthest reach of where it lands, 1 to their maximum, each
+        // with a delay from 0 up to its maximum, from a grenade with damage and no statuses.
+        private void Grenades()
+        {
+            var rows = pack.Simulation.Grenades;
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.grenades[{i}]";
+                void Wrong(string field, string message) => Error("bad-sim-grenade", $"{path}.{field}", message);
+                static bool Between(double value, double from, double to) => double.IsFinite(value) && value >= from && value <= to;
+                void Stat(string field, string stat, bool optional)
+                {
+                    if (optional && stat.Length == 0) { return; }
+                    if (pack.Stats.All(entry => entry.ID != stat)) { Error("unknown-stat", $"{path}.{field}", $"Unknown stat {Q(stat)}"); }
+                }
+                if (row.Id.Length == 0) { Wrong("id", "A grenade needs an id"); }
+                else if (!ids.Add(row.Id)) { Wrong("id", $"Grenade {Q(row.Id)} is listed twice"); }
+                if (row.Name.Trim().Length == 0) { Wrong("name", "A grenade needs a name"); }
+                Stat("damage", row.Damage, !row.Statuses.IsDefaultOrEmpty);
+                Stat("armorStat", row.ArmorStat, true);
+                if (row.Damage.Length == 0 && (row.Full != 0 || row.Edge != 1 || row.ArmorStat.Length > 0)) { Wrong("damage", "A grenade with no damage has no full, edge or armorStat"); }
+                var put = new HashSet<string>(StringComparer.Ordinal);
+                for (var j = 0; !row.Statuses.IsDefault && j < row.Statuses.Length; j++)
+                {
+                    var entry = row.Statuses[j];
+                    if (!Statuses.Contains(entry.Status)) { Wrong($"statuses[{j}].status", $"Unknown status {Q(entry.Status)}"); }
+                    else if (!put.Add(entry.Status)) { Wrong($"statuses[{j}].status", $"Status {Q(entry.Status)} is listed twice"); }
+                    if (!Between(entry.Duration, 0, SimHitStatus.MaximumDuration) || entry.Duration == 0) { Wrong($"statuses[{j}].duration", $"A grenade's status lasts above 0 up to {SimHitStatus.MaximumDuration:G} seconds"); }
+                }
+                Stat("radiusStat", row.RadiusStat, true);
+                Stat("capacityStat", row.CapacityStat, true);
+                if (!Between(row.Within, 0, SimBlastDefinition.MaximumWithin) || row.Within == 0) { Wrong("within", $"A grenade reaches above 0 up to {SimBlastDefinition.MaximumWithin:G} metres"); }
+                if (!Between(row.Full, 0, SimBlastDefinition.MaximumWithin) || row.Full > row.Within) { Wrong("full", "A grenade deals its full damage from 0 up to its reach"); }
+                if (!Between(row.Edge, 0, 1)) { Wrong("edge", "A grenade's share at its edge is from 0 to 1"); }
+                if (!Between(row.Fuse, 0, 60)) { Wrong("fuse", "A grenade bursts from 0 up to 60 seconds after its throw"); }
+                if (!Between(row.Throw, 0, SimGrenade.MaximumThrow) || row.Throw == 0) { Wrong("throw", $"A throw takes above 0 up to {SimGrenade.MaximumThrow:G} seconds"); }
+                if (!Between(row.Ready, row.Throw, 60)) { Wrong("ready", "The next throw starts no sooner than the throw takes, and up to 60 seconds after the last"); }
+                if (row.Scatter is { } scatter)
+                {
+                    static bool Spot(double from, double to) => Between(from, -SimBlastDefinition.MaximumWithin, SimBlastDefinition.MaximumWithin) && Between(to, from, SimBlastDefinition.MaximumWithin);
+                    if (row.Damage.Length == 0 || !row.Statuses.IsDefaultOrEmpty) { Wrong("scatter", "Mini grenades come from a grenade with damage and no statuses"); }
+                    if (!Between(scatter.Off, 0, SimBlastDefinition.MaximumWithin)) { Wrong("scatter.off", $"A grenade lands 0 up to {SimBlastDefinition.MaximumWithin:G} metres off its enemy"); }
+                    if (scatter.Pieces.IsDefault || scatter.Pieces.Length is < 1 or > SimGrenadeScatter.MaximumPieces) { Wrong("scatter.pieces", $"A grenade scatters 1 to {SimGrenadeScatter.MaximumPieces} mini grenades"); }
+                    else if (scatter.Pieces.Any(piece => !Spot(piece.XFrom, piece.XTo) || !Spot(piece.YFrom, piece.YTo)))
+                    { Wrong("scatter.pieces", $"A mini grenade's ranges run upward, within {SimBlastDefinition.MaximumWithin:G} metres of the landing point"); }
+                    if (scatter.Delays.IsDefault || scatter.Delays.Length != (scatter.Pieces.IsDefault ? 0 : scatter.Pieces.Length) || scatter.Delays.Any(delay => !Between(delay, 0, SimGrenadeScatter.MaximumDelay)))
+                    { Wrong("scatter.delays", $"Each mini grenade has one delay, from 0 up to {SimGrenadeScatter.MaximumDelay:G} seconds"); }
+                }
+                if (row.Capacity is < 1 or > SimGrenade.MaximumCapacity) { Wrong("capacity", $"A grenade's capacity is 1 to {SimGrenade.MaximumCapacity}"); }
+            }
+        }
+
+        // Talents' grenades back and second hits (ADR 0077 stage 3): each a known talent's, one row a talent in each list. A refill comes on
+        // time (every 0.1 s up to its maximum, while below 1 to 20), or on a throw or a grenade's kill (no every or below), its lockout from 0
+        // up to the maximum. A second hit's share is above 0 up to its maximum for each other enemy, after 0 up to its maximum delay, counting
+        // 0 (any) to 50 others; its key, if any, a numeric input from 0 that no trigger rule drives, one a row.
+        private void GrenadeTalents()
+        {
+            var refills = pack.Simulation.GrenadeRefills;
+            var talents = new HashSet<string>(StringComparer.Ordinal);
+            static bool Between(double value, double from, double to) => double.IsFinite(value) && value >= from && value <= to;
+            for (var i = 0; i < refills.Length; i++)
+            {
+                var row = refills[i];
+                var path = $"simulation.grenadeRefills[{i}]";
+                void Wrong(string field, string message) => Error("bad-sim-grenade-refill", $"{path}.{field}", message);
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Wrong("talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!talents.Add(row.Talent)) { Wrong("talent", $"Talent {Q(row.Talent)} has two grenade refills"); }
+                if (row.On == SimGrenadeRefill.Time)
+                {
+                    if (!Between(row.Every, SimGrenadeRefill.MinimumEvery, SimGrenadeRefill.MaximumSeconds)) { Wrong("every", $"A refill on time comes every {SimGrenadeRefill.MinimumEvery:G} up to {SimGrenadeRefill.MaximumSeconds:G} seconds"); }
+                    if (row.Below is < 1 or > SimGrenade.MaximumCapacity) { Wrong("below", $"A refill on time comes while fewer than 1 to {SimGrenade.MaximumCapacity} grenades are left"); }
+                }
+                else if (row.On is SimGrenadeRefill.Throw or SimGrenadeRefill.Kill)
+                {
+                    if (row.Every != 0 || row.Below != 0) { Wrong("on", "Only a refill on time has every and below"); }
+                }
+                else { Wrong("on", "A grenade refill comes on time, grenade_throw or grenade_kill"); }
+                if (!Between(row.Lockout, 0, SimGrenadeRefill.MaximumSeconds)) { Wrong("lockout", $"A refill's lockout is from 0 up to {SimGrenadeRefill.MaximumSeconds:G} seconds"); }
+                else if (row.Lockout > 0 && row.On == SimGrenadeRefill.Time) { Wrong("lockout", "A refill on time has no lockout"); }
+            }
+            var hits = pack.Simulation.GrenadeExtraHits;
+            var (hitTalents, keys) = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
+            var driven = pack.Simulation.Triggers.SelectMany(rule => rule.DrivenKeys).ToHashSet(StringComparer.Ordinal);
+            for (var i = 0; i < hits.Length; i++)
+            {
+                var row = hits[i];
+                var path = $"simulation.grenadeExtraHits[{i}]";
+                void Wrong(string field, string message) => Error("bad-sim-grenade-extra-hit", $"{path}.{field}", message);
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Wrong("talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!hitTalents.Add(row.Talent)) { Wrong("talent", $"Talent {Q(row.Talent)} has two second hits"); }
+                if (!Between(row.Share, 0, SimGrenadeExtraHit.MaximumShare) || row.Share == 0) { Wrong("share", $"A second hit's share for each other enemy is above 0 up to {SimGrenadeExtraHit.MaximumShare:G}"); }
+                if (!Between(row.Delay, 0, SimGrenadeExtraHit.MaximumDelay)) { Wrong("delay", $"A second hit comes 0 up to {SimGrenadeExtraHit.MaximumDelay:G} seconds after its burst"); }
+                if (row.Most is < 0 or > 50) { Wrong("most", "A second hit counts 0 (any number) to 50 other enemies"); }
+                if (row.Key.Length > 0 && (pack.NumericContextInputs.FirstOrDefault(entry => entry.ID == row.Key) is not { Min: 0 } || driven.Contains(row.Key) || !keys.Add(row.Key)))
+                { Wrong("key", "A second hit's key needs a numeric input from 0 that no trigger rule drives, and one of its own"); }
+            }
+        }
+
+        // Talents' blasts around other enemies from grenade bursts (ADR 0077 stage 4): each a known talent's, one row a talent, naming known
+        // grenades, each once; counting 1 to its maximum enemies caught and others around each, within above 0 up to a blast's reach, after a
+        // delay drawn from 0 up to its maximum, the end no sooner than the start.
+        private void GrenadeFireworks()
+        {
+            var rows = pack.Simulation.GrenadeFireworks;
+            var talents = new HashSet<string>(StringComparer.Ordinal);
+            var grenades = pack.Simulation.Grenades.Select(row => row.Id).ToHashSet(StringComparer.Ordinal);
+            static bool Between(double value, double from, double to) => double.IsFinite(value) && value >= from && value <= to;
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.grenadeFireworks[{i}]";
+                void Wrong(string field, string message) => Error("bad-sim-grenade-fireworks", $"{path}.{field}", message);
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Wrong("talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!talents.Add(row.Talent)) { Wrong("talent", $"Talent {Q(row.Talent)} has two rows of blasts around other enemies"); }
+                if (row.Grenades.IsDefaultOrEmpty) { Wrong("grenades", "Blasts around other enemies name the grenades they come from"); }
+                else if (row.Grenades.Any(id => !grenades.Contains(id)) || row.Grenades.Distinct(StringComparer.Ordinal).Count() != row.Grenades.Length)
+                { Wrong("grenades", "Blasts around other enemies name known grenades, each once"); }
+                else if (row.Grenades.Any(id => pack.Simulation.Grenades.Any(grenade => grenade.Id == id && (grenade.Damage.Length == 0 || grenade.Scatter is not null))))
+                { Wrong("grenades", "Blasts around other enemies come from grenades that hit: with damage, and no scatter"); }
+                if (row.Hits is < 1 or > SimGrenadeFireworks.MaximumHits) { Wrong("hits", $"Blasts come from 1 to {SimGrenadeFireworks.MaximumHits} enemies a burst catches"); }
+                if (row.Others is < 1 or > SimGrenadeFireworks.MaximumOthers) { Wrong("others", $"Blasts go to 1 to {SimGrenadeFireworks.MaximumOthers} others around each"); }
+                if (!Between(row.Within, 0, SimBlastDefinition.MaximumWithin) || row.Within == 0) { Wrong("within", $"Blasts reach others above 0 up to {SimBlastDefinition.MaximumWithin:G} metres away"); }
+                if (!Between(row.DelayFrom, 0, SimGrenadeFireworks.MaximumDelay)) { Wrong("delayFrom", $"Blasts come from 0 up to {SimGrenadeFireworks.MaximumDelay:G} seconds after the burst"); }
+                if (!Between(row.DelayTo, row.DelayFrom, SimGrenadeFireworks.MaximumDelay)) { Wrong("delayTo", $"Blasts come no sooner than delayFrom, up to {SimGrenadeFireworks.MaximumDelay:G} seconds after the burst"); }
+            }
+        }
+
+        // Prototype augments' second hits and rounds back (ADR 0068: Echo, Paradox): each a known augment's, one row an augment in each, its chance a
+        // known stat, and a refill's rounds whole, from 1 up to its maximum. A cut to damage taken (Quantum) is a factor from 0 to 1, for above 0
+        // up to its maximum seconds, its waits from 0 up to that.
+        private void AugmentRows()
+        {
+            var augments = pack.Prototype?.Augments.Select(augment => augment.ID).ToHashSet(StringComparer.Ordinal) ?? [];
+            void Rows(string name, string code, IReadOnlyList<(string Augment, string Chance)> rows)
+            {
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                for (var i = 0; i < rows.Count; i++)
+                {
+                    var path = $"simulation.{name}[{i}]";
+                    if (!augments.Contains(rows[i].Augment)) { Error(code, path + ".augment", $"Unknown Prototype augment {Q(rows[i].Augment)}"); }
+                    else if (!seen.Add(rows[i].Augment)) { Error(code, path + ".augment", $"Augment {Q(rows[i].Augment)} has two rows"); }
+                    if (pack.Stats.All(stat => stat.ID != rows[i].Chance)) { Error("unknown-stat", path + ".chanceStat", $"Unknown stat {Q(rows[i].Chance)}"); }
+                }
+            }
+            Rows("hitEchoes", "bad-sim-hit-echo", [.. pack.Simulation.HitEchoes.Select(row => (row.Augment, row.ChanceStat))]);
+            Rows("shotRefills", "bad-sim-shot-refill", [.. pack.Simulation.ShotRefills.Select(row => (row.Augment, row.ChanceStat))]);
+            for (var i = 0; i < pack.Simulation.ShotRefills.Length; i++)
+            {
+                if (pack.Simulation.ShotRefills[i].Rounds is < 1 or > SimShotRefill.MaximumRounds)
+                { Error("bad-sim-shot-refill", $"simulation.shotRefills[{i}].rounds", $"A refill puts back 1 up to {SimShotRefill.MaximumRounds} rounds"); }
+            }
+            Rows("hitCooldownCuts", "bad-sim-hit-cooldown-cut", [.. pack.Simulation.HitCooldownCuts.Select(row => (row.Augment, row.ChanceStat))]);
+            for (var i = 0; i < pack.Simulation.HitCooldownCuts.Length; i++)
+            {
+                if (!(double.IsFinite(pack.Simulation.HitCooldownCuts[i].Seconds) && pack.Simulation.HitCooldownCuts[i].Seconds is > 0 and <= SimHitCooldownCut.MaximumSeconds))
+                { Error("bad-sim-hit-cooldown-cut", $"simulation.hitCooldownCuts[{i}].seconds", $"A cut takes above 0 up to {SimHitCooldownCut.MaximumSeconds} seconds"); }
+            }
+            Rows("takenCuts", "bad-sim-taken-cut", [.. pack.Simulation.TakenCuts.Select(row => (row.Augment, row.ChanceStat))]);
+            for (var i = 0; i < pack.Simulation.TakenCuts.Length; i++)
+            {
+                var row = pack.Simulation.TakenCuts[i];
+                var path = $"simulation.takenCuts[{i}]";
+                if (!(double.IsFinite(row.Factor) && row.Factor is >= 0 and <= 1)) { Error("bad-sim-taken-cut", path + ".factor", "A cut to damage taken is a factor from 0 to 1"); }
+                if (row.FactorStat.Length > 0 && pack.Stats.All(stat => stat.ID != row.FactorStat)) { Error("unknown-stat", path + ".factorStat", $"Unknown stat {Q(row.FactorStat)}"); }
+                if (!(double.IsFinite(row.Duration) && row.Duration is > 0 and <= SimTakenCut.MaximumSeconds))
+                { Error("bad-sim-taken-cut", path + ".duration", $"A cut to damage taken lasts above 0 up to {SimTakenCut.MaximumSeconds} seconds"); }
+                foreach (var (value, field) in new[] { (row.Every, "every"), (row.Lockout, "lockout") })
+                {
+                    if (!(double.IsFinite(value) && value is >= 0 and <= SimTakenCut.MaximumSeconds))
+                    { Error("bad-sim-taken-cut", $"{path}.{field}", $"A cut to damage taken waits from 0 up to {SimTakenCut.MaximumSeconds} seconds"); }
+                }
+            }
+            Rows("hitStatuses", "bad-sim-hit-status", [.. pack.Simulation.HitStatuses.Select(row => (row.Augment, row.ChanceStat))]);
+            for (var i = 0; i < pack.Simulation.HitStatuses.Length; i++)
+            {
+                var row = pack.Simulation.HitStatuses[i];
+                var path = $"simulation.hitStatuses[{i}]";
+                if (!(double.IsFinite(row.Every) && row.Every is > 0 and <= SimHitStatus.MaximumEvery))
+                { Error("bad-sim-hit-status", path + ".every", $"A status on a hit waits above 0 up to {SimHitStatus.MaximumEvery} seconds"); }
+                if (row.Statuses.IsDefaultOrEmpty) { Error("bad-sim-hit-status", path + ".statuses", "A status on a hit needs one status or more"); continue; }
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                for (var j = 0; j < row.Statuses.Length; j++)
+                {
+                    var entry = row.Statuses[j];
+                    if (!Statuses.Contains(entry.Status)) { Error("bad-sim-hit-status", $"{path}.statuses[{j}].status", $"Unknown status {Q(entry.Status)}"); }
+                    else if (!seen.Add(entry.Status)) { Error("bad-sim-hit-status", $"{path}.statuses[{j}].status", $"Status {Q(entry.Status)} is listed twice"); }
+                    if (!(double.IsFinite(entry.Duration) && entry.Duration is > 0 and <= SimHitStatus.MaximumDuration))
+                    { Error("bad-sim-hit-status", $"{path}.statuses[{j}].duration", $"A status on a hit lasts above 0 up to {SimHitStatus.MaximumDuration} seconds"); }
+                }
+            }
+        }
+
+        // Heals from skill damage (ADR 0068: Anomaly): a known augment's, one row an augment, its share a known stat, the skills left out and
+        // the agents' skills known, each once and in one list, and a delay for agents from 0 up to its maximum, none without agents.
+        private void SkillDamageHeals()
+        {
+            var augments = pack.Prototype?.Augments.Select(augment => augment.ID).ToHashSet(StringComparer.Ordinal) ?? [];
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < pack.Simulation.SkillDamageHeals.Length; i++)
+            {
+                var row = pack.Simulation.SkillDamageHeals[i];
+                var path = $"simulation.skillDamageHeals[{i}]";
+                if (!augments.Contains(row.Augment)) { Error("bad-sim-skill-damage-heal", path + ".augment", $"Unknown Prototype augment {Q(row.Augment)}"); }
+                else if (!seen.Add(row.Augment)) { Error("bad-sim-skill-damage-heal", path + ".augment", $"Augment {Q(row.Augment)} has two rows"); }
+                if (pack.Stats.All(stat => stat.ID != row.Share)) { Error("unknown-stat", path + ".share", $"Unknown stat {Q(row.Share)}"); }
+                foreach (var (list, field) in new[] { (row.Except, "except"), (row.Agents, "agents") })
+                {
+                    for (var at = 0; at < list.Length; at++)
+                    {
+                        var skill = list[at];
+                        if (pack.ActiveSkills.All(entry => entry.ID != skill) || list.IndexOf(skill) != at || field == "agents" && row.Except.Contains(skill))
+                        { Error("bad-sim-skill-damage-heal", $"{path}.{field}[{at}]", $"A skill here is a known one, named once in one list, not {Q(skill)}"); }
+                    }
+                }
+                if (!(double.IsFinite(row.AgentDelay) && row.AgentDelay is >= 0 and <= SimSkillDamageHeal.MaximumAgentDelay) || row.Agents.IsDefaultOrEmpty && row.AgentDelay != 0)
+                { Error("bad-sim-skill-damage-heal", path + ".agentDelay", $"Agents heal from 0 up to {SimSkillDamageHeal.MaximumAgentDelay} seconds after a use; no delay without agents"); }
             }
         }
 
@@ -1097,7 +1456,7 @@ public static partial class PackValidator
         private void SkillsIdle()
         {
             var rows = pack.Simulation.SkillsIdle;
-            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+            var taken = pack.Simulation.Triggers.SelectMany(rule => rule.DrivenKeys).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
                 .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
                 .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
                 .Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0))
@@ -1126,7 +1485,7 @@ public static partial class PackValidator
         private void TargetCounts()
         {
             var rows = pack.Simulation.TargetCounts;
-            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+            var taken = pack.Simulation.Triggers.SelectMany(rule => rule.DrivenKeys).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
                 .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0)).ToHashSet(StringComparer.Ordinal);
             var (keys, talents) = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
             for (var i = 0; i < rows.Length; i++)
@@ -1161,7 +1520,7 @@ public static partial class PackValidator
         private void SkillStacks()
         {
             var rows = pack.Simulation.SkillStacks;
-            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+            var taken = pack.Simulation.Triggers.SelectMany(rule => rule.DrivenKeys).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
                 .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
                 .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0)).ToHashSet(StringComparer.Ordinal);
             var (slots, keys) = (new HashSet<(string, string)>(), new HashSet<(string, string)>());
@@ -1195,7 +1554,7 @@ public static partial class PackValidator
         private void BonusArmorStacks()
         {
             var rows = pack.Simulation.BonusArmorStacks;
-            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+            var taken = pack.Simulation.Triggers.SelectMany(rule => rule.DrivenKeys).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
                 .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
                 .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
                 .Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0))
@@ -1230,7 +1589,7 @@ public static partial class PackValidator
         private void RepairStacks()
         {
             var rows = pack.Simulation.RepairStacks;
-            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+            var taken = pack.Simulation.Triggers.SelectMany(rule => rule.DrivenKeys).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
                 .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
                 .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
                 .Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0))
@@ -1294,7 +1653,7 @@ public static partial class PackValidator
         private void SwapStacks()
         {
             var rows = pack.Simulation.SwapStacks;
-            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+            var taken = pack.Simulation.Triggers.SelectMany(rule => rule.DrivenKeys).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
                 .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
                 .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
                 .Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0))
@@ -1343,14 +1702,14 @@ public static partial class PackValidator
             {
                 var path = $"simulation.takenFactors[{i}]";
                 Stat(rows[i].Stat, path + ".stat");
-                if (!(HiddenFactorKey(rows[i].Key) || TierFactorKey(rows[i].Key)) || !keys.Add(rows[i].Key) || pack.Simulation.StatusDamage.Any(damage => damage.TakenFactor?.Key == rows[i].Key))
-                { Error("bad-sim-taken-factor", path + ".key", "A taken factor's key needs a true-only selector held only by buffs reset on target_death (not forSkillUsed), or a tier key no rule holds, that no rule, blast or requires gates on, no zone mark sets, and no other factor names"); }
+                if (!(HiddenFactorKey(rows[i].Key) || TierFactorKey(rows[i].Key) || StatusCycleKey(rows[i].Key)) || !keys.Add(rows[i].Key) || pack.Simulation.StatusDamage.Any(damage => damage.TakenFactor?.Key == rows[i].Key))
+                { Error("bad-sim-taken-factor", path + ".key", "A taken factor's key needs a true-only selector held only by buffs reset on target_death (not forSkillUsed), or a tier key no rule holds, or a status cycle's key, that no rule, blast or requires gates on, no zone mark sets, and no other factor names"); }
             }
         }
 
         // A tier key (ADR 0063: Weakest Link) a taken factor may name: no rule holds it or gates on it, no blast and no zone mark.
         private bool TierFactorKey(string key) => TierKey(key) &&
-            !pack.Simulation.Triggers.Any(rule => rule.Key == key || rule.WhileKey == key || rule.RequiresContext?.ContainsKey(key) == true) &&
+            !pack.Simulation.Triggers.Any(rule => rule.Drives(key) || rule.WhileKey == key || rule.RequiresContext?.ContainsKey(key) == true) &&
             !pack.Simulation.Blasts.Any(blast => blast.WhileKeys.Contains(key)) && !pack.Simulation.Skills.Any(skill => skill.Zones?.Key == key);
 
         // A tier key (ADR 0063): the fight sets it from the tiers of the enemies present.
@@ -1390,13 +1749,13 @@ public static partial class PackValidator
                 var path = $"simulation.tierKeys[{i}]";
                 if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-tier-key", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
                 else if (!talents.Add(row.Talent)) { Error("bad-sim-tier-key", path + ".talent", $"Talent {Q(row.Talent)} has two tier keys"); }
-                var elsewhere = pack.Simulation.Triggers.Any(rule => rule.Key == row.Key || rule.AnyKey == row.Key || rule.Bank == row.Key) ||
+                var elsewhere = pack.Simulation.Triggers.Any(rule => rule.Drives(row.Key) || rule.AnyKey == row.Key || rule.Bank == row.Key) ||
                     pack.Simulation.HeadshotCycles.Any(cycle => cycle.Key == row.Key) || pack.Simulation.Pools.Any(pool => pool.Key == row.Key) || row.Key == CoverSelector ||
                     row.Key == FullArmorSelector || CoverStacksKey(row.Key) || ArmorKey(row.Key) || TargetCountKey(row.Key) || DrawKey(row.Key) || IdleKey(row.Key) ||
                     TimerKey(row.Key) || AgentKey(row.Key) || SkillStacksKey(row.Key) || ArmorStacksKey(row.Key) || RepairStacksKey(row.Key) || SwapStacksKey(row.Key) ||
                     SwapCycleKey(row.Key) || ClockKey(row.Key) || pack.Simulation.Skills.Any(skill => skill.Zones?.Key == row.Key) ||
                     pack.Simulation.RoamingMarks.Any(mark => mark.Key == row.Key || mark.CritKey == row.Key) ||
-                    pack.Simulation.StatusDamage.Any(damage => damage.TakenFactor?.Key == row.Key);
+                    pack.Simulation.StatusDamage.Any(damage => damage.TakenFactor?.Key == row.Key) || StatusCycleKey(row.Key);
                 if (pack.Selectors.FirstOrDefault(entry => entry.ID == row.Key) is not { Values: ["true"] } || elsewhere)
                 { Error("bad-sim-tier-key", path + ".key", "A tier key needs a selector with only the value true that nothing else drives"); }
                 if (row.Pick is not (SimTierKey.Highest or SimTierKey.Lowest))
@@ -1407,12 +1766,14 @@ public static partial class PackValidator
         }
 
         // A key some fight row or rule drives, or a factor reads: a roaming mark's keys may be none of them (ADR 0061 stage 3c).
-        private bool DrivenElsewhere(string key) => pack.Simulation.Triggers.Any(rule => rule.Key == key || rule.AnyKey == key || rule.Bank == key || rule.WhileKey == key ||
+        private bool DrivenElsewhere(string key) => DrivenByRow(key) || StatusCycleKey(key) || pack.Simulation.TakenFactors.Any(row => row.Key == key);
+
+        private bool DrivenByRow(string key) => pack.Simulation.Triggers.Any(rule => rule.Drives(key) || rule.AnyKey == key || rule.Bank == key || rule.WhileKey == key ||
                 rule.RequiresContext?.ContainsKey(key) == true) ||
             pack.Simulation.HeadshotCycles.Any(cycle => cycle.Key == key) || pack.Simulation.Pools.Any(pool => pool.Key == key) || key == CoverSelector || CoverStacksKey(key) ||
             ArmorKey(key) || TargetCountKey(key) || DrawKey(key) || IdleKey(key) || TimerKey(key) || AgentKey(key) || SkillStacksKey(key) || ArmorStacksKey(key) ||
             RepairStacksKey(key) || SwapStacksKey(key) || SwapCycleKey(key) || ClockKey(key) || TierKey(key) || pack.Simulation.Skills.Any(skill => skill.Zones?.Key == key) ||
-            pack.Simulation.Blasts.Any(blast => blast.WhileKeys.Contains(key)) || pack.Simulation.TakenFactors.Any(row => row.Key == key) ||
+            pack.Simulation.Blasts.Any(blast => blast.WhileKeys.Contains(key)) ||
             pack.Simulation.StatusDamage.Any(damage => damage.TakenFactor?.Key == key);
 
         // Marks a talent puts on an enemy in reach (ADR 0061 stage 3c: Agonizing Bite): a known talent's, one row a talent, two true-only selectors
@@ -1456,7 +1817,7 @@ public static partial class PackValidator
         private void SwapCycles()
         {
             var rows = pack.Simulation.SwapCycles;
-            var taken = pack.Simulation.Triggers.Select(rule => rule.Key).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
+            var taken = pack.Simulation.Triggers.SelectMany(rule => rule.DrivenKeys).Concat(pack.Simulation.Triggers.Select(rule => rule.Bank).Where(bank => bank.Length > 0))
                 .Concat(pack.Simulation.HeadshotCycles.Select(cycle => cycle.Key)).Concat(pack.Simulation.Pools.Select(pool => pool.Key))
                 .Concat(pack.Simulation.CoverStacks.SelectMany(row => new[] { row.Key, row.OpenKey }).Where(key => key.Length > 0))
                 .Concat(pack.Simulation.Skills.Select(skill => skill.Zones?.Key ?? "").Where(key => key.Length > 0))
@@ -1551,6 +1912,214 @@ public static partial class PackValidator
             }
         }
 
+        // Cuts to a status's resistance on a hit (ADR 0071: Primer Rounds): a known talent's, one row a talent and one a status, a fight status,
+        // its cut a known stat, and above 0 up to the maximum seconds. An enemy holds one cut a status, so two rows can't share one.
+        private void HitResistanceCuts()
+        {
+            var rows = pack.Simulation.HitResistanceCuts;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var statuses = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.hitResistanceCuts[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-hit-resistance-cut", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!seen.Add(row.Talent)) { Error("bad-sim-hit-resistance-cut", path + ".talent", $"Talent {Q(row.Talent)} has two resistance cuts"); }
+                if (!Statuses.Contains(row.Status)) { Error("bad-sim-hit-resistance-cut", path + ".status", $"Unknown status {Q(row.Status)}"); }
+                else if (!statuses.Add(row.Status)) { Error("bad-sim-hit-resistance-cut", path + ".status", $"Status {Q(row.Status)} has two resistance cuts"); }
+                if (pack.Stats.All(stat => stat.ID != row.Cut)) { Error("unknown-stat", path + ".cut", $"Unknown stat {Q(row.Cut)}"); }
+                if (!(double.IsFinite(row.Seconds) && row.Seconds is > 0 and <= SimHitResistanceCut.MaximumSeconds))
+                { Error("bad-sim-hit-resistance-cut", path + ".seconds", $"A resistance cut lasts above 0 up to {SimHitResistanceCut.MaximumSeconds} seconds"); }
+            }
+        }
+
+        // Stacks from hits spent by a deploy (ADR 0071: Disruptor Rounds): a known talent's, one row a talent, its active stat known, 1 to the
+        // maximum stacks, its seconds above 0 up to the maximum, at least one tier, each from 1 up to the stacks, rising, with a fight status;
+        // reachAt 0 or 1 up to the stacks, and within 0 up to the maximum metres, above 0 with a reachAt.
+        private void MarkStacks()
+        {
+            var rows = pack.Simulation.MarkStacks;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.markStacks[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-mark-stack", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!seen.Add(row.Talent)) { Error("bad-sim-mark-stack", path + ".talent", $"Talent {Q(row.Talent)} has two stack rows"); }
+                if (pack.Stats.All(stat => stat.ID != row.Active)) { Error("unknown-stat", path + ".active", $"Unknown stat {Q(row.Active)}"); }
+                if (row.Max is < 1 or > SimMarkStack.MaximumMax) { Error("bad-sim-mark-stack", path + ".max", $"Stacks hold 1 to {SimMarkStack.MaximumMax}"); }
+                if (!(double.IsFinite(row.Seconds) && row.Seconds is > 0 and <= SimMarkStack.MaximumSeconds))
+                { Error("bad-sim-mark-stack", path + ".seconds", $"A spend's statuses last above 0 up to {SimMarkStack.MaximumSeconds} seconds"); }
+                if (row.Tiers.IsDefaultOrEmpty) { Error("bad-sim-mark-stack", path + ".tiers", "Stacks need at least one tier"); }
+                var from = 0;
+                for (var j = 0; j < (row.Tiers.IsDefault ? 0 : row.Tiers.Length); j++)
+                {
+                    var tier = row.Tiers[j];
+                    if (tier.From <= from || tier.From > Math.Max(1, row.Max)) { Error("bad-sim-mark-stack", $"{path}.tiers[{j}].from", "Tiers start from 1 up to the stacks, each above the last"); }
+                    from = Math.Max(from, tier.From);
+                    if (!Statuses.Contains(tier.Status)) { Error("bad-sim-mark-stack", $"{path}.tiers[{j}].status", $"Unknown status {Q(tier.Status)}"); }
+                }
+                if (row.ReachAt < 0 || row.ReachAt > Math.Max(1, row.Max)) { Error("bad-sim-mark-stack", path + ".reachAt", "A reach starts from 1 up to the stacks, or 0 for none"); }
+                if (!(double.IsFinite(row.Within) && row.Within >= 0 && row.Within <= SimMarkStack.MaximumWithin) || row.ReachAt > 0 != row.Within > 0)
+                { Error("bad-sim-mark-stack", path + ".within", $"A reach needs above 0 up to {SimMarkStack.MaximumWithin} metres, and only a reach has one"); }
+            }
+        }
+
+        // A status cycle's key (ADR 0079): the fight sets it on each enemy from its count.
+        private bool StatusCycleKey(string key) => key.Length > 0 && pack.Simulation.StatusCycles.Any(row => row.Key == key);
+
+        // Statuses a talent puts on the player (ADR 0080: Payment in Kind): a known talent's, one row a talent; the key of one of its own stacks
+        // rules; a fight status; and times and a share within bounds, the period up to the whole length.
+        private void SelfStatuses()
+        {
+            var rows = pack.Simulation.SelfStatuses;
+            var talents = new HashSet<string>(StringComparer.Ordinal);
+            static bool Within(double value, double most) => double.IsFinite(value) && value > 0 && value <= most;
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.selfStatuses[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-self-status", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!talents.Add(row.Talent)) { Error("bad-sim-self-status", path + ".talent", $"Talent {Q(row.Talent)} has two statuses on the player"); }
+                if (!pack.Simulation.Triggers.Any(rule => rule.Kind == "stacks" && rule.Key == row.Stacks && rule.Talent == row.Talent))
+                { Error("bad-sim-self-status", path + ".stacks", $"{Q(row.Stacks)} isn't the key of a stacks rule of the talent"); }
+                if (!Statuses.Contains(row.Status)) { Error("bad-sim-self-status", path + ".status", $"Unknown status {Q(row.Status)}"); }
+                if (!(row.Delay == 0 || Within(row.Delay, SimSelfStatus.MaximumSeconds))) { Error("bad-sim-self-status", path + ".delay", $"The status comes 0 to {SimSelfStatus.MaximumSeconds} seconds after the reload"); }
+                if (!Within(row.Seconds, SimSelfStatus.MaximumSeconds)) { Error("bad-sim-self-status", path + ".seconds", $"The status lasts above 0 up to {SimSelfStatus.MaximumSeconds} seconds"); }
+                else if (!(row.Period >= 0.05 && row.Period <= row.Seconds)) { Error("bad-sim-self-status", path + ".period", "It ticks every 0.05 s or more, up to its whole length"); }
+                if (!Within(row.Share, 1)) { Error("bad-sim-self-status", path + ".share", "A tick takes above 0 up to 1 of maximum armor a stack"); }
+            }
+        }
+
+        // Delayed damage (ADR 0079: Tenacity): a known talent's, one row a talent; seconds, shares and kills within bounds, the base up to the most.
+        private void DamageDelays()
+        {
+            var rows = pack.Simulation.DamageDelays;
+            var talents = new HashSet<string>(StringComparer.Ordinal);
+            static bool Share(double value) => double.IsFinite(value) && value is >= 0 and <= 1;
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.damageDelays[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-damage-delay", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!talents.Add(row.Talent)) { Error("bad-sim-damage-delay", path + ".talent", $"Talent {Q(row.Talent)} has two damage delays"); }
+                if (!(double.IsFinite(row.Seconds) && row.Seconds is > 0 and <= SimDamageDelay.MaximumSeconds))
+                { Error("bad-sim-damage-delay", path + ".seconds", $"Damage is held back above 0 up to {SimDamageDelay.MaximumSeconds} seconds"); }
+                if (!(Share(row.Max) && row.Max > 0)) { Error("bad-sim-damage-delay", path + ".max", "The largest share held back is above 0 up to 1"); }
+                else if (!(Share(row.Base) && row.Base <= row.Max)) { Error("bad-sim-damage-delay", path + ".base", "The base share held back is from 0 up to the largest"); }
+                if (!Share(row.BodyShot)) { Error("bad-sim-damage-delay", path + ".bodyShot", "A body shot adds a share from 0 to 1"); }
+                if (!Share(row.Headshot)) { Error("bad-sim-damage-delay", path + ".headshot", "A headshot adds a share from 0 to 1"); }
+                if (row.Kills is < 1 or > SimDamageDelay.MaximumKills) { Error("bad-sim-damage-delay", path + ".kills", $"1 to {SimDamageDelay.MaximumKills} kills remove what's held back"); }
+                if (!Share(row.ReloadCut)) { Error("bad-sim-damage-delay", path + ".reloadCut", "A reload takes 0 to 1 of the share"); }
+            }
+        }
+
+        // Cycles of statuses on each enemy (ADR 0079: Septic Shock): a known talent's, one row a talent; pellets from 1; at least one step, their
+        // hits rising from 1 up to the last hit, each a fight status (one that ticks needs its statusDamage row), its two lengths 0 or more and together above 0 up to the maximum; a key of its
+        // own, a true-only selector a taken factor names and nothing else drives or reads, from a hit up to the last; and seconds within bounds.
+        private void StatusCycles()
+        {
+            var rows = pack.Simulation.StatusCycles;
+            var talents = new HashSet<string>(StringComparer.Ordinal);
+            var keys = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.statusCycles[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-status-cycle", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!talents.Add(row.Talent)) { Error("bad-sim-status-cycle", path + ".talent", $"Talent {Q(row.Talent)} has two status cycles"); }
+                if (row.Pellets is < 1 or > SimStatusCycle.MaximumPellets) { Error("bad-sim-status-cycle", path + ".pellets", $"A cycle's full shot has 1 to {SimStatusCycle.MaximumPellets} pellets"); }
+                if (row.LastHit is < 1 or > SimStatusCycle.MaximumHits) { Error("bad-sim-status-cycle", path + ".lastHit", $"A cycle counts 1 to {SimStatusCycle.MaximumHits} shots"); }
+                if (!(double.IsFinite(row.Seconds) && row.Seconds is > 0 and <= SimStatusCycle.MaximumSeconds))
+                { Error("bad-sim-status-cycle", path + ".seconds", $"A cycle ends above 0 up to {SimStatusCycle.MaximumSeconds} seconds after its last counted shot"); }
+                if (row.Steps.IsDefaultOrEmpty) { Error("bad-sim-status-cycle", path + ".steps", "A cycle needs at least one step"); }
+                var last = 0;
+                for (var j = 0; j < (row.Steps.IsDefault ? 0 : row.Steps.Length); j++)
+                {
+                    var step = row.Steps[j];
+                    if (step.Hit <= last || step.Hit > Math.Max(1, row.LastHit)) { Error("bad-sim-status-cycle", $"{path}.steps[{j}].hit", "Steps come from the first shot up to the last, each after the one before"); }
+                    last = Math.Max(last, step.Hit);
+                    if (!Statuses.Contains(step.Status)) { Error("bad-sim-status-cycle", $"{path}.steps[{j}].status", $"Unknown status {Q(step.Status)}"); }
+                    else if (DamagingStatuses.Contains(step.Status) && !pack.Simulation.StatusDamage.Any(damage => damage.Status == step.Status))
+                    { Error("bad-sim-status-cycle", $"{path}.steps[{j}].status", $"A cycle's {Q(step.Status)} needs a statusDamage row to tick"); }
+                    if (!(double.IsFinite(step.Base) && step.Base >= 0 && double.IsFinite(step.Scaled) && step.Scaled >= 0 && step.Base + step.Scaled is > 0 and <= SimStatusCycle.MaximumSeconds))
+                    { Error("bad-sim-status-cycle", $"{path}.steps[{j}].base", $"A step's base and scaled seconds are 0 or more, and together above 0 up to {SimStatusCycle.MaximumSeconds}"); }
+                }
+                if (row.KeyHit < 1 || row.KeyHit > Math.Max(1, row.LastHit)) { Error("bad-sim-status-cycle", path + ".keyHit", "A cycle's key is held from the first shot up to the last"); }
+                if (pack.Selectors.FirstOrDefault(entry => entry.ID == row.Key) is not { Values: ["true"] } || !keys.Add(row.Key) || DrivenByRow(row.Key) ||
+                    pack.Simulation.RoamingMarks.Any(mark => mark.Key == row.Key || mark.CritKey == row.Key) || pack.Simulation.TakenFactors.All(factor => factor.Key != row.Key))
+                { Error("bad-sim-status-cycle", path + ".key", "A cycle's key needs a true-only selector of its own that a taken factor names and nothing else drives or reads"); }
+            }
+        }
+
+        // Primers (ADR 0071: Geri and Freki): a known talent's, one row a talent, its three stats known, at most 1 to the maximum primers, doubling
+        // at 1 up to that, and its seconds above 0 up to the maximum.
+        private void Primers()
+        {
+            var rows = pack.Simulation.Primers;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.primers[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-primer", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!seen.Add(row.Talent)) { Error("bad-sim-primer", path + ".talent", $"Talent {Q(row.Talent)} has two primer rows"); }
+                foreach (var (field, stat) in new[] { ("damage", row.Damage), ("armorShare", row.ArmorShare), ("armorDamage", row.ArmorDamage) })
+                {
+                    if (pack.Stats.All(entry => entry.ID != stat)) { Error("unknown-stat", $"{path}.{field}", $"Unknown stat {Q(stat)}"); }
+                }
+                if (row.Max is < 1 or > SimPrimer.MaximumMax) { Error("bad-sim-primer", path + ".max", $"Primers hold 1 to {SimPrimer.MaximumMax}"); }
+                else if (row.DoubleAt < 1 || row.DoubleAt > row.Max) { Error("bad-sim-primer", path + ".doubleAt", "Primers double at 1 up to their maximum"); }
+                if (!(double.IsFinite(row.Seconds) && row.Seconds is > 0 and <= SimPrimer.MaximumSeconds))
+                { Error("bad-sim-primer", path + ".seconds", $"A defensive detonation lasts above 0 up to {SimPrimer.MaximumSeconds} seconds"); }
+            }
+        }
+
+        // Copies of a status on the player to the next magazine (ADR 0071: Rule Them All): a known talent's, one row a talent, its share a known
+        // stat, its seconds above 0 up to the maximum, and at least one status, each a fight status and listed once.
+        private void StatusCopies()
+        {
+            var rows = pack.Simulation.StatusCopies;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.statusCopies[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-status-copy", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!seen.Add(row.Talent)) { Error("bad-sim-status-copy", path + ".talent", $"Talent {Q(row.Talent)} has two status copies"); }
+                if (pack.Stats.All(stat => stat.ID != row.Share)) { Error("unknown-stat", path + ".share", $"Unknown stat {Q(row.Share)}"); }
+                if (!(double.IsFinite(row.Seconds) && row.Seconds is > 0 and <= SimStatusCopy.MaximumSeconds))
+                { Error("bad-sim-status-copy", path + ".seconds", $"A copied status lasts above 0 up to {SimStatusCopy.MaximumSeconds} seconds"); }
+                if (row.Statuses.IsDefaultOrEmpty) { Error("bad-sim-status-copy", path + ".statuses", "A status copy needs at least one status"); continue; }
+                var listed = new HashSet<string>(StringComparer.Ordinal);
+                for (var j = 0; j < row.Statuses.Length; j++)
+                {
+                    if (!Statuses.Contains(row.Statuses[j])) { Error("bad-sim-status-copy", $"{path}.statuses[{j}]", $"Unknown status {Q(row.Statuses[j])}"); }
+                    else if (!listed.Add(row.Statuses[j])) { Error("bad-sim-status-copy", $"{path}.statuses[{j}]", $"Status {Q(row.Statuses[j])} is listed twice"); }
+                }
+            }
+        }
+
+        // Charged shots (ADR 0071: Electromagnetic Accelerator): a known talent's, one row a talent, its bonus a known stat and one row's only (two rows
+        // reading one stat would both charge every shot it's above 0 for), and its hold above 0 up to the maximum seconds.
+        private void ChargedShots()
+        {
+            var rows = pack.Simulation.ChargedShots;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var bonuses = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.chargedShots[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-charged-shot", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!seen.Add(row.Talent)) { Error("bad-sim-charged-shot", path + ".talent", $"Talent {Q(row.Talent)} has two charged shots"); }
+                if (pack.Stats.All(stat => stat.ID != row.Bonus)) { Error("unknown-stat", path + ".bonus", $"Unknown stat {Q(row.Bonus)}"); }
+                else if (!bonuses.Add(row.Bonus)) { Error("bad-sim-charged-shot", path + ".bonus", $"Stat {Q(row.Bonus)} is two charged shots' bonus"); }
+                if (!(double.IsFinite(row.Seconds) && row.Seconds is > 0 and <= SimChargedShot.MaximumSeconds))
+                { Error("bad-sim-charged-shot", path + ".seconds", $"A charge is held above 0 up to {SimChargedShot.MaximumSeconds} seconds"); }
+            }
+        }
+
         // A rule's lists and its requires, emptied. Lists read from a file aren't the default instance, which a record compares by reference
         // (R127), so a check that a rule sets no other field compares this, and checks the lists apart with ListsEmpty.
         private static SimTriggerDefinition WithoutLists(SimTriggerDefinition r) =>
@@ -1576,6 +2145,34 @@ public static partial class PackValidator
                 { Error("bad-sim-skill-aside", path + ".skill", $"Skill {Q(aside.Skill)} has a fight rule, so it doesn't step aside"); }
                 if (string.IsNullOrWhiteSpace(aside.Why) || aside.Why.Length > 200 || aside.Why.Any(char.IsControl))
                 { Error("bad-sim-skill-aside", path + ".why", "A reason is one line of up to 200 characters"); }
+            }
+        }
+
+        // The parts of an enemy's body a body pellet lands on (ADR 0074): four known stats, each named once.
+        private void BodyParts()
+        {
+            if (pack.Simulation.BodyParts is not { } parts) { return; }
+            const string path = "simulation.bodyParts";
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var (field, id) in new[] { ("armShare", parts.ArmShare), ("legShare", parts.LegShare), ("armDamage", parts.ArmDamage), ("legDamage", parts.LegDamage) })
+            {
+                if (!stats.Contains(id)) { Error("unknown-stat", $"{path}.{field}", $"Unknown stat {Q(id)}"); }
+                else if (!seen.Add(id)) { Error("bad-sim-body-parts", $"{path}.{field}", $"Each body part stat is its own: {Q(id)} is named twice"); }
+            }
+        }
+
+        // Enemies' resistances to the player's statuses (ADR 0075): each a fight status once, with a known stat.
+        private void StatusResistance()
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < pack.Simulation.StatusResistance.Length; i++)
+            {
+                var row = pack.Simulation.StatusResistance[i];
+                var path = $"simulation.statusResistance[{i}]";
+                if (!GamePack.FightStatuses.Contains(row.Status))
+                { Error("bad-sim-status-resistance", path + ".status", $"A resistance is to a fight status ({string.Join(", ", GamePack.FightStatuses)}), not {Q(row.Status)}"); }
+                else if (!seen.Add(row.Status)) { Error("bad-sim-status-resistance", path + ".status", $"Each status has one resistance row: {Q(row.Status)} has two"); }
+                if (!stats.Contains(row.Stat)) { Error("unknown-stat", path + ".stat", $"Unknown stat {Q(row.Stat)}"); }
             }
         }
 
@@ -1617,7 +2214,7 @@ public static partial class PackValidator
             var inputs = new Dictionary<string, NumericContextInputDefinition>(StringComparer.Ordinal);
             foreach (var input in pack.NumericContextInputs) { inputs.TryAdd(input.ID, input); }
             // A trigger's key is driven in fights, which would override a distance default.
-            var driven = pack.Simulation.Triggers.Select(rule => rule.Key).ToHashSet(StringComparer.Ordinal);
+            var driven = pack.Simulation.Triggers.SelectMany(rule => rule.DrivenKeys).ToHashSet(StringComparer.Ordinal);
             var seen = new HashSet<string>(StringComparer.Ordinal);
             for (var i = 0; i < entries.Length; i++)
             {
@@ -1662,7 +2259,7 @@ public static partial class PackValidator
             if (entries.IsDefaultOrEmpty) { return; }
             var inputs = new Dictionary<string, NumericContextInputDefinition>(StringComparer.Ordinal);
             foreach (var input in pack.NumericContextInputs) { inputs.TryAdd(input.ID, input); }
-            var driven = pack.Simulation.Triggers.Select(rule => rule.Key).ToHashSet(StringComparer.Ordinal);
+            var driven = pack.Simulation.Triggers.SelectMany(rule => rule.DrivenKeys).ToHashSet(StringComparer.Ordinal);
             var byDistance = pack.Simulation.DistanceDefaults.Select(entry => entry.Input).ToHashSet(StringComparer.Ordinal);
             var seen = new HashSet<string>(StringComparer.Ordinal);
             for (var i = 0; i < entries.Length; i++)
@@ -1703,17 +2300,17 @@ public static partial class PackValidator
             }
         }
 
-        // A rule gated on a status on the player that no enemyStatuses row puts on can never open: worth a warning, not a refusal.
+        // A rule gated on a status on the player that no enemyStatuses or selfStatuses row puts on can never open: worth a warning, not a refusal.
         private void PlayerStatusGates()
         {
-            var applied = pack.Simulation.EnemyStatuses.Select(entry => entry.Status).ToHashSet(StringComparer.Ordinal);
+            var applied = pack.Simulation.EnemyStatuses.Select(entry => entry.Status).Concat(pack.Simulation.SelfStatuses.Select(row => row.Status)).ToHashSet(StringComparer.Ordinal);
             var triggers = pack.Simulation.Triggers;
             for (var i = 0; i < triggers.Length; i++)
             {
                 var gate = triggers[i].WhilePlayerStatus;
                 var except = triggers[i].AnyStatusExcept;
                 if (gate.Length > 0 && (gate == "any" ? applied.All(status => except.Contains(status)) : !applied.Contains(gate)))
-                { Warning("sim-player-status-unapplied", $"simulation.triggers[{i}].whilePlayerStatus", $"No enemyStatuses row puts {(gate == "any" ? except.IsDefaultOrEmpty ? "any status" : "any status it counts" : Q(gate))} on the player, so the rule never gains"); }
+                { Warning("sim-player-status-unapplied", $"simulation.triggers[{i}].whilePlayerStatus", $"No enemyStatuses or selfStatuses row puts {(gate == "any" ? except.IsDefaultOrEmpty ? "any status" : "any status it counts" : Q(gate))} on the player, so the rule never gains"); }
             }
         }
 
@@ -1764,7 +2361,7 @@ public static partial class PackValidator
         private const int MaximumTalentDamageStacks = 100;
         // The events a blast centres on an enemy for (ADR 0013): its hit or its death.
         private static readonly HashSet<string> BlastEvents = new(StringComparer.Ordinal)
-        { "hit", "hit_pellet", "crit", "crit_pellet", "headshot", "body_hit", "unarmored_hit", "kill", "crit_kill", "headshot_kill", "skill_hit", "skill_kill" };
+        { "hit", "hit_pellet", "crit", "crit_pellet", "headshot", "body_hit", "torso_hit", "arm_hit", "leg_hit", "unarmored_hit", "kill", "crit_kill", "headshot_kill", "skill_hit", "skill_kill" };
         private const double MaximumTickPeriod = 60;
 
         // A grant on firing (Ablative Nano-Plating's temporary armor) uses clearGrant's kinds and limits.
@@ -1774,6 +2371,9 @@ public static partial class PackValidator
             if (r.Grant == "magazine_round" && !(r.Kind == "buff" && r.On is "hit" or "crit" && r.Also.IsDefaultOrEmpty && r.GrantAmount == 1 && r.GrantAmountStat.Length == 0 &&
                 r.GrantDuration == 0 && r.GrantInstances.Length == 0))
             { return "magazine_round is one round on a buff on hit or crit, with no also: grantAmount 1, no grantAmountStat, duration or grantInstances"; }
+            // ADR 0069: Incessant Chatter's half magazine, on a buff heard at the shot's own kill.
+            if (!r.MagazineShareFits)
+            { return "magazine_share is a share of the magazine on a buff on kill, headshot_kill or crit_kill, with no also: grantAmount above 0 up to 1, no grantAmountStat, duration or grantInstances"; }
             // A stat's value stands in for the amount; it's checked against the grant's limits as the fight starts.
             if (r.GrantAmountStat.Length > 0)
             {
@@ -1800,8 +2400,8 @@ public static partial class PackValidator
                 // Spread over time, each firing is its own repair (the only stacking the source shows, R41); instant takes none.
                 "armor_repair" => (r.GrantDuration > 0) == (r.GrantInstances == "independent") && r.GrantInstances is "" or "independent" ? null
                     : "armor_repair over a duration needs grantInstances \"independent\"; an instant one takes none",
-                "magazine_round" => null,
-                _ => "grant must be temporary_armor, shield_repair, armor_repair, missing_armor_repair, skill_cooldown, skill_cooldown_seconds, armor_kit_refund or magazine_round"
+                "magazine_round" or "magazine_share" => null,
+                _ => "grant must be temporary_armor, shield_repair, armor_repair, missing_armor_repair, skill_cooldown, skill_cooldown_seconds, armor_kit_refund, magazine_round or magazine_share"
             };
         }
 
@@ -1816,9 +2416,9 @@ public static partial class PackValidator
             if (r.Kind == "rounds")
             {
                 return !r.RoundsFits || !Events.Contains(r.On) || !(selectors.TryGetValue(r.Key, out var key) && key.Values is ["true"]) || !double.IsFinite(r.Every) || r.Every < 0 || !double.IsFinite(r.Chance) || r.Chance is <= 0 or > 1 ||
-                    r.WhileKey == r.Key || r.WhileStatus.Length > 0 && r.WhileStatus != "any" && !GamePack.FightStatuses.Contains(r.WhileStatus) ||
+                    r.WhileKey == r.Key || r.WhileKey.Length > 0 && r.OneOf.Contains(r.WhileKey) || r.Count == 1 || r.WhileStatus.Length > 0 && r.WhileStatus != "any" && !GamePack.FightStatuses.Contains(r.WhileStatus) ||
                     !r.AnyStatusExceptFits(GamePack.FightStatuses.Contains, GamePack.FightStatuses.Length)
-                    ? "A rounds rule needs a simulator event and a selector key, and takes only whileKey (not its own key), whileStatus, anyStatusExcept, every, chance and maxMagazines (1 to 100)"
+                    ? "A rounds rule needs a simulator event and a selector key, and takes only whileKey (not its own key), whileOff, whileStatus, anyStatusExcept, every, count, chance, maxMagazines (1 to 100), atReloadEnd and lessRounds (0 to 100), or grantRounds (1 to 100) with toSlot, and oneOf (up to 10 other keys)"
                     : null;
             }
             if (!(double.IsFinite(r.Duration) && double.IsFinite(r.Every) && double.IsFinite(r.Within) && double.IsFinite(r.Beyond) && double.IsFinite(r.Decay) && double.IsFinite(r.CancelFor)))
@@ -1884,6 +2484,8 @@ public static partial class PackValidator
             if (r.Count < 0 || r.Count == 1) { return "A count needs two or more events"; }
             if (!double.IsFinite(r.CountWindow) || r.CountWindow < 0 || r.CountWindow > 0 && (r.Count == 0 || r.Kind is not ("buff" or "stacks")))
             { return "countWindow needs a counted buff or stacks rule and a time above 0"; }
+            if (r.CountLoss is { } loss && (!loss.Fits || r.Count == 0 || r.CountWindow > 0 || r.Kind is not ("buff" or "stacks")))
+            { return "countLoss needs a counted buff or stacks rule without a countWindow, an amount from 1, an every of 0.1 to 600 s, a withTwo up to the amount with two skills or more, a pause up to 600 s with a skill, and skills only for those"; }
             // A counted status rule's also adds more events to its one count (Ignited: weapon and skill kills toward the fourth, R85).
             var statusAlso = r.Kind == "status" && r.Also.Length > 0;
             if (statusAlso && !(SimTriggerDefinition.StatusAlsoAllowed(r) && r.Also.All(gain => Events.Contains(gain.On))))
@@ -1931,8 +2533,8 @@ public static partial class PackValidator
             { return "whilePlayerStatus needs a known status or any, on a buff or stacks rule with an event, no whileStatus and no gainWhileHolstered"; }
             if (!r.AnyStatusExceptFits(Statuses.Contains, Statuses.Count))
             { return "anyStatusExcept needs whileStatus or whilePlayerStatus any, and distinct known statuses that leave at least one"; }
-            if (r.ApplyOnHit && (r.Kind != "status" || r.On is not ("hit" or "hit_pellet" or "crit" or "crit_pellet" or "headshot" or "body_hit" or "unarmored_hit")))
-            { return "applyOnHit needs a status rule on hit, hit_pellet, crit, crit_pellet, headshot, body_hit or unarmored_hit"; }
+            if (r.ApplyOnHit && (r.Kind != "status" || r.On is not ("hit" or "hit_pellet" or "crit" or "crit_pellet" or "headshot" or "body_hit" or "torso_hit" or "arm_hit" or "leg_hit" or "unarmored_hit")))
+            { return "applyOnHit needs a status rule on hit, hit_pellet, crit, crit_pellet, headshot, body_hit, torso_hit, arm_hit, leg_hit or unarmored_hit"; }
             // Only a skill's own burn or bleed is held as the skill's (R61); its fight row must apply this status.
             if (r.FromSkill.Length > 0 && (r.Kind != "status" || r.On.Length > 0 || r.Status is not ("burning" or "bleeding") ||
                 !pack.Simulation.Skills.Any(skill => skill.Skill == r.FromSkill && skill.Status == r.Status)))

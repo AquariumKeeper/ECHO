@@ -9,7 +9,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// its cooldown runs, and throughout with a shield; on with no skills, or while a held skill waits. Driven fights without skills keep the
 /// setting. The committed pack carries Streamline's rows since r216.candidate.1 (R216); these tests put the ordinary one in or take them out.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class SkillsIdleTests : FightTests
 {
     private const string Streamline = "weapon_talent_streamline", StreamlineKey = "streamline_active";
 

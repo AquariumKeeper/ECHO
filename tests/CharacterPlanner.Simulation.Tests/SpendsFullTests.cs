@@ -82,7 +82,7 @@ public sealed class SpendsFullStateTests
     }
 }
 
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class SpendsFullTests : FightTests
 {
     private const string InstinctsTalent = "weapon_talent_adaptive_instincts", InstinctsBody = "chameleon_bodyshot_buff_active", InstinctsBodyCount = "test_body_count";
 

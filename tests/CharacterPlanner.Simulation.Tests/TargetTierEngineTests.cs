@@ -73,11 +73,14 @@ public sealed class TargetTierStateTests
     }
 }
 
-public sealed partial class DummyWeaponSimulatorTests
+public abstract partial class FightTests
 {
-    private const string TopKey = "high_priority_target_active", TopTalent = "weapon_talent_high_priority_target";
-    private const string BottomKey = "weakest_link_target_active", BottomTalent = "gear_talent_weakest_link", BottomStat = "weakest_link_damage_taken_factor";
+    private protected const string TopKey = "high_priority_target_active", TopTalent = "weapon_talent_high_priority_target";
+    private protected const string BottomKey = "weakest_link_target_active", BottomTalent = "gear_talent_weakest_link", BottomStat = "weakest_link_damage_taken_factor";
+}
 
+public sealed class TargetTierEngineTests : FightTests
+{
     // The committed pack with a table of these tests' own in place of its tiers (5 Tier 1, 7 Tier 2, 3 mixed, the rest Tier 3), High Priority
     // Target's key on the highest and Weakest Link's on the lowest, with Weakest Link's x1.3 as a factor on what its enemy takes. Without
     // rows, the pack with none of these, as it was before r236. Enemies are too strong to die, but profile 5's with frail set, which one

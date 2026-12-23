@@ -63,12 +63,16 @@ public static class EffectCoverage
     /// <summary>A talent's own damage over time (pack <c>simulation.talentDamage</c>, Toxic Delivery).</summary>
     public const string TalentDamage = "talent-damage";
     public const string TalentBlast = "talent-blast";
+    public const string TalentExplosion = "talent-explosion";
     public const string TalentSpread = "talent-spread";
     public const string TalentRedirect = "talent-redirect";
     public const string TalentShare = "talent-share";
     public const string TalentTrap = "talent-trap";
     public const string TalentPassOn = "talent-pass-on";
     public const string TalentHeadshotCycle = "talent-headshot-cycle";
+    public const string TalentStatusCycle = "talent-status-cycle";
+    public const string TalentDamageDelay = "talent-damage-delay";
+    public const string TalentSelfStatus = "talent-self-status";
     public const string TalentNextHitBonus = "talent-next-hit-bonus";
 
     /// <summary>The producer's source audit of the talent's mechanic (pack <c>coverage</c>, R35).</summary>
@@ -149,6 +153,10 @@ public static class EffectCoverage
             .SelectMany(rule => new[] { rule.Amount, rule.AmountFromVictim ? "amountFromVictim" : "", rule.Status, rule.Mark }.Where(value => value.Length > 0)).ToImmutableArray();
         if (!blast.IsEmpty)
         { channels.Add(new(TalentBlast, blast, "Pack blast on other enemies exists; driven simulations with several enemies and an enemy spacing apply it. Static comparisons don't include it.")); }
+        // An explosion from a thrown skill (ADR 0067, Explosive Delivery), in driven fights with skills.
+        var explosion = pack.Simulation.SkillExplosions.Where(rule => rule.Talent == talent.ID).Select(rule => rule.Amount).ToImmutableArray();
+        if (!explosion.IsEmpty)
+        { channels.Add(new(TalentExplosion, explosion, "Pack explosion from thrown skills exists; driven simulations with skills apply it. Static comparisons don't include it.")); }
         // A trap on the enemies the player tagged (ADR 0013, The Trap), in fights with several enemies.
         if (pack.Simulation.Traps.Any(rule => rule.Talent == talent.ID))
         { channels.Add(new(TalentTrap, [talent.ID], "Pack trap on tagged enemies exists; driven simulations with several enemies apply it. Static comparisons don't include it.")); }
@@ -167,6 +175,15 @@ public static class EffectCoverage
         // A consecutive-headshot cycle (ADR 0021, Headache), in driven fights.
         if (pack.Simulation.HeadshotCycles.Any(rule => rule.Talent == talent.ID))
         { channels.Add(new(TalentHeadshotCycle, [talent.ID], "Pack consecutive-headshot cycle exists; driven simulations count the weapon's headshots and apply its next-headshot bonus, repair and refill. Static comparisons don't include it.")); }
+        // A cycle of statuses on each enemy (ADR 0079, Septic Shock), in driven fights.
+        if (pack.Simulation.StatusCycles.Any(rule => rule.Talent == talent.ID))
+        { channels.Add(new(TalentStatusCycle, [talent.ID], "Pack cycle of statuses on each enemy exists; driven simulations count the weapon's shots landing on it, put the statuses on and multiply the damage it takes. Static comparisons don't include it.")); }
+        // Damage taken held back after a headshot kill (ADR 0079, Tenacity), in driven fights under enemy fire.
+        if (pack.Simulation.DamageDelays.Any(rule => rule.Talent == talent.ID))
+        { channels.Add(new(TalentDamageDelay, [talent.ID], "Pack delay of part of the damage taken exists; driven simulations with enemy fire hold it back after a headshot kill, take off what kills remove, and land the rest. Static comparisons don't include it.")); }
+        // A status it puts on the player (ADR 0080, Payment in Kind), in driven fights under enemy fire.
+        if (pack.Simulation.SelfStatuses.Any(rule => rule.Talent == talent.ID))
+        { channels.Add(new(TalentSelfStatus, [talent.ID], "Pack status on yourself after a reload exists; driven simulations with enemy fire put it on you for its stacks. Static comparisons don't include it.")); }
         // A bonus on the hit after a headshot kill (ADR 0023, Headhunter), in driven fights.
         if (pack.Simulation.NextHitBonuses.Any(rule => rule.Talent == talent.ID))
         { channels.Add(new(TalentNextHitBonus, [talent.ID], "Pack next-hit bonus exists; driven simulations add a share of a headshot kill's damage to the next landed hit. Static comparisons use the talent's own estimate.")); }
@@ -187,6 +204,8 @@ public static class EffectCoverage
         // A headshot cycle drives its key as a rule does (ADR 0021).
         driven.UnionWith(pack.Simulation.HeadshotCycles.Where(rule => rule.Talent == talent.ID || PackIndex.Of(pack).RuledSetTalents.Any(ruled => ruled.ID == rule.Talent))
             .Select(rule => rule.Key));
+        // So does a status cycle (ADR 0079).
+        driven.UnionWith(pack.Simulation.StatusCycles.Where(rule => rule.Talent == talent.ID).Select(rule => rule.Key));
         var required = new Dictionary<string, string>(StringComparer.Ordinal);
         var read = new HashSet<string>(StringComparer.Ordinal);
         var unconditional = 0;
@@ -249,7 +268,7 @@ public static class EffectCoverage
         string State(IEnumerable<string> names) => string.Join(", ", names.Select(key =>
         {
             var name = pack.Selectors.FirstOrDefault(input => input.ID == key)?.Name ?? pack.NumericContextInputs.FirstOrDefault(input => input.ID == key)?.Name ?? key;
-            var now = inputs.TryGetValue(key, out var value) ? value : "unset";
+            var now = inputs.GetValueOrDefault(key) is { Length: > 0 } value ? value : "unset";
             return required.TryGetValue(key, out var needed) ? $"{name} (needs {needed}, now {now})" : $"{name} (now {now})";
         }));
     }

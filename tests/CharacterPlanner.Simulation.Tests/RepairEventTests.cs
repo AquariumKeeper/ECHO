@@ -106,7 +106,7 @@ public sealed partial class IncomingFightTests
     }
 }
 
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class RepairEventTests : FightTests
 {
     private static DummyFightResult SkillRepairFight(double whileArmorBelow, int hitRate)
     {

@@ -4,25 +4,13 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
-/// <summary>
-/// ADR 0038: gear sets' stacks in fights, from R169's readings, on the committed rules: Striker's Gamble and Symptom Aggravator (R170),
-/// Throttle Control (R171) and Heartstopper (R172).
-/// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public abstract partial class FightTests
 {
-    private const string StrikerKey = "striker_stacks";
-    private const string ThrottleKey = "tipping_scales_stacks";
-    private const string StrikerSet = "gear_set_striker_s_battlegear";
-
-    private static CompiledPackExpressions WithSetRule(SimTriggerDefinition rule)
-    {
-        var committed = CommittedPack();
-        return Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(committed.Pack with
-        { Simulation = committed.Pack.Simulation with { Triggers = [.. committed.Pack.Simulation.Triggers.Where(entry => entry.Key != rule.Key), rule] } }).Compiled);
-    }
+    private protected const string StrikerKey = "striker_stacks";
+    private protected const string ThrottleKey = "tipping_scales_stacks";
 
     // The committed pack without the set rules a driven fight now has, as fights were before them.
-    private static CompiledPackExpressions UndrivenSetsPack()
+    private protected static CompiledPackExpressions UndrivenSetsPack()
     {
         var committed = CommittedPack();
         return Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(committed.Pack with
@@ -30,6 +18,22 @@ public sealed partial class DummyWeaponSimulatorTests
             Simulation = committed.Pack.Simulation with
             { Triggers = [.. committed.Pack.Simulation.Triggers.Where(rule => rule.Key is not (StrikerKey or ThrottleKey) && rule.Talent is not ("gear_talent_symptom_aggravator" or "gear_talent_heartstopper" or "gear_talent_on_point"))] }
         }).Compiled);
+    }
+}
+
+/// <summary>
+/// ADR 0038: gear sets' stacks in fights, from R169's readings, on the committed rules: Striker's Gamble and Symptom Aggravator (R170),
+/// Throttle Control (R171) and Heartstopper (R172).
+/// </summary>
+public sealed class SetStackTests : FightTests
+{
+    private const string StrikerSet = "gear_set_striker_s_battlegear";
+
+    private static CompiledPackExpressions WithSetRule(SimTriggerDefinition rule)
+    {
+        var committed = CommittedPack();
+        return Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(committed.Pack with
+        { Simulation = committed.Pack.Simulation with { Triggers = [.. committed.Pack.Simulation.Triggers.Where(entry => entry.Key != rule.Key), rule] } }).Compiled);
     }
 
     [Fact]
@@ -258,12 +262,12 @@ public sealed partial class DummyWeaponSimulatorTests
     [Fact]
     public void TheCommittedHeartstopperRulesAreR169sWithBuild6644249sLoss()
     {
-        // R169's shape; build 6644249 loses 1 stack a second (2 before).
+        // R169's shape; build 6644249 loses 1 stack a second (2 before), and a stack comes with each pellet (scorpio-eagle.candidate.1).
         var rules = CommittedPack().Pack.Simulation.Triggers.Where(rule => rule.Talent == "gear_talent_heartstopper").ToDictionary(rule => rule.Kind);
         Assert.Equal(["buff", "stacks"], rules.Keys.Order());
         Assert.Equal(("target_pulsed", "headshot", 5d, "target_death"), (rules["buff"].Key, rules["buff"].On, rules["buff"].Duration, rules["buff"].ResetOn));
         var stacks = rules["stacks"];
-        Assert.Equal((HeartKey, "hit", 50L, "target_pulsed", 1d), (stacks.Key, stacks.On, stacks.Max, stacks.WhileKey, stacks.LossEvery));
+        Assert.Equal((HeartKey, "hit_pellet", 50L, "target_pulsed", 1d), (stacks.Key, stacks.On, stacks.Max, stacks.WhileKey, stacks.LossEvery));
         Assert.Equal(new SimStackMax { Talent = "gear_talent_max_bpm", Max = 100 }, stacks.MaxWith);
         Assert.Equal([(0, 1)], stacks.Loss.Select(row => (row.Above, row.Amount)));
         // The Achilles Pulse's zones hold the same key.

@@ -920,7 +920,7 @@ public sealed partial class IncomingFightTests
         // With one enemy at a time, nobody else is tagged, and the result names the talent.
         var alone = Run(TrapFixture(), Options with { Duration = 3, DriveSimpleBuffs = true });
         Assert.Empty(Times(alone, DummyEventKind.TrapSprung));
-        Assert.Contains(alone.Limitations, note => note.StartsWith("These traps find nobody, since the fight has no several enemies at once", StringComparison.Ordinal));
+        Assert.Contains(alone.Limitations, note => note.StartsWith("These traps find nobody, since the fight has one enemy at a time", StringComparison.Ordinal));
     }
 
     // Bewildered's shape (ADR 0013): `share` of each weapon hit goes to a random enemy within `within` metres of the one shot. A shot
@@ -1194,7 +1194,7 @@ public sealed partial class IncomingFightTests
         Assert.Contains(unspaced.Limitations, note => note.StartsWith("These effects on other enemies find nobody, since the fight has no enemy spacing", StringComparison.Ordinal));
         var alone = Run(BlastFixture(50), Options with { Duration = 3, DriveSimpleBuffs = true });
         Assert.Empty(Times(alone, DummyEventKind.TalentBlast));
-        Assert.Contains(alone.Limitations, note => note.StartsWith("These effects on other enemies find nobody, since the fight has no several enemies at once", StringComparison.Ordinal));
+        Assert.Contains(alone.Limitations, note => note.StartsWith("These effects on other enemies find nobody, since the fight has one enemy at a time", StringComparison.Ordinal));
         Assert.Equal("enemy-spacing-unsupported", Assert.Throws<SimulationException>(() => Run(BlastFixture(5), Options with { Duration = 3, DriveSimpleBuffs = true, EnemySpacing = 4 })).Code);
         Assert.Throws<ArgumentOutOfRangeException>(() => Run(BlastFixture(5), Group(3, 3) with { EnemySpacing = 0.1 }));
     }

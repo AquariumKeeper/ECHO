@@ -7,7 +7,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// ADR 0039: Virtuoso's Symphony in fights, on the committed rows (R176): kills by the distance to them, each side's bonus for 15 s, and after
 /// enough alternating kills both at once, with kills ignored meanwhile.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class VirtuosoTests : FightTests
 {
     private const string VirtuosoSet = "gear_set_virtuoso";
     private const string SymphonyTalent = "gear_talent_symphony";

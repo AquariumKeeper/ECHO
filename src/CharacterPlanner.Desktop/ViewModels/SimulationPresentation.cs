@@ -31,6 +31,7 @@ public static class SimulationPresentation
         if (fight.StatusDps is { } status) { text += $"\n{SimulationMetricLabels.Status}: {status.Mean:N0}"; }
         if (fight.TalentDps is { } talent) { text += $"\n{SimulationMetricLabels.Talent}: {talent.Mean:N0}"; }
         if (fight.ZoneHits is { } zoneHits) { text += $"\nHits on marked zones/fight: {zoneHits:N1}"; }
+        if (fight.GrenadeDps is { } grenadeDps) { text += $"\n{SimulationMetricLabels.Grenade}: {grenadeDps.Mean:N0} ({fight.GrenadeThrows ?? 0:N1} thrown/fight)"; }
         if (fight.KilledFraction is { } killed)
         {
             // Each fight's average, weighted by fight; fights without a kill are left out, so their share is shown.

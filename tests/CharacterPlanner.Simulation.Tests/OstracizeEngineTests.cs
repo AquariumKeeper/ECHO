@@ -4,17 +4,20 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
+public abstract partial class FightTests
+{
+    private protected static ImmutableDictionary<string, string> Requires(string key) => ImmutableDictionary<string, string>.Empty.Add(key, "true");
+}
+
 /// <summary>
 /// ADR 0061 stage 3b in fights, on Ostracize's likely rows: with two or more living enemies, the first hit while nobody is marked marks that
 /// enemy for 15 s, not renewed; while a mark exists the player's damage is x1.3 (a key on the player, <c>anyKey</c>), x1/1.3 on the marked
 /// enemy (a 3a factor), and the marked enemy's fire is x7 (its hidden key, which only its own fire reads). With one enemy at a time nothing marks.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class OstracizeEngineTests : FightTests
 {
     private const string OstracizeTalent = "gear_talent_ostracize", OstracizeMark = "test_ostracize_marked", OstracizeAny = "test_ostracize_mark_exists",
         OstracizeCrowd = "test_ostracize_crowd", OstracizeFactor = "test_ostracize_marked_factor", OstracizeLimit = "test_ostracize_limit";
-
-    private static ImmutableDictionary<string, string> Requires(string key) => ImmutableDictionary<string, string>.Empty.Add(key, "true");
 
     // The committed pack with Ostracize's 30% keyed on a mark existing, and with rows driving it, or without them (the key then the user's).
     // The committed rows and modifiers (r226) give way to these: the weapon 30% alone, as the pack had it before.
@@ -40,7 +43,8 @@ public sealed partial class DummyWeaponSimulatorTests
                     new SimTriggerDefinition { Talent = OstracizeTalent, Key = OstracizeCrowd, Kind = "count", AtLeast = 2 },
                     new SimTriggerDefinition { Talent = OstracizeTalent, Key = OstracizeMark, On = "hit", Kind = "buff", Duration = 15, NoRenew = true, ResetOn = "target_death",
                         LimitStat = OstracizeLimit, LimitBlocks = true, WhileKey = OstracizeCrowd, EndsWithGate = true, AnyKey = OstracizeAny }] : Array.Empty<SimTriggerDefinition>()],
-                TakenFactors = rows ? [new SimTakenFactor { Key = OstracizeMark, Stat = OstracizeFactor }] : []
+                TakenFactors = rows ? [new SimTakenFactor { Key = OstracizeMark, Stat = OstracizeFactor }] : [],
+                StatusCycles = []
             }
         };
         Assert.DoesNotContain(PackValidator.Validate(changed).Diagnostics, d => d.Code.StartsWith("bad-sim", StringComparison.Ordinal));

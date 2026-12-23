@@ -349,7 +349,7 @@ public sealed class SkillDamageTests
     }
 
     /// <summary>
-    /// G402: Hoarder fills the grenade reference stats, with its per-enemy damage from an input, and Transference
+    /// G402: Hoarder fills the grenade stats, its extra enemies adding nothing to them (R276), and Transference
     /// Overclock gives Hive Skill Haste per tier.
     /// </summary>
     [Fact]
@@ -360,10 +360,10 @@ public sealed class SkillDamageTests
             .WithTalentSelection("chest", "talent", "gear_talent_hoarder")
             .WithEquipment("gloves", "gloves_btsu_datagloves")
             .WithTalentSelection("gloves", "talent", "gear_talent_transference_overclock");
-        var s = Stats(b, Context(("hoarder_extra_enemies", "2")));
+        var s = Stats(b, Context());
         CloseTo(s.Of("grenade_capacity"), 3, 1e-12);
         CloseTo(s.Of("grenade_radius"), 0.5, 1e-12);
-        CloseTo(s.Of("grenade_damage"), 0.35 + 0.5, 1e-12);
+        CloseTo(s.Of("grenade_damage"), 0.35, 1e-12);
         CloseTo(s.Of("hive_skill_haste"), 0.15 * Math.Min(Math.Max(s.Of("skill_tier"), 0), 6), 1e-12);
     }
 }

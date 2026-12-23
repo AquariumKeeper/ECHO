@@ -304,6 +304,9 @@ public static class PackWriter
             RefillOnSwap = Optional(trigger.RefillOnSwap),
             SpendsStacks = Optional(trigger.SpendsStacks),
             SpendsFull = Optional(trigger.SpendsFull),
+            PerPellet = Optional(trigger.PerPellet),
+            AnyEnemy = Optional(trigger.AnyEnemy),
+            PerEnemyWithin = Optional(trigger.PerEnemyWithin),
             ClearsOnConsume = Optional(trigger.ClearsOnConsume),
             ClearPause = Optional(trigger.ClearPause),
             StartFull = Optional(trigger.StartFull),
@@ -357,6 +360,8 @@ public static class PackWriter
             CancelOn = Optional(trigger.CancelOn),
             CancelFor = Optional(trigger.CancelFor),
             RefreshOn = Optional(trigger.RefreshOn),
+            CutOn = Optional(trigger.CutOn),
+            CutGap = Optional(trigger.CutGap),
             Bank = Optional(trigger.Bank),
             ClearGrant = Optional(trigger.ClearGrant),
             ClearAmount = Optional(trigger.ClearAmount),
@@ -374,12 +379,19 @@ public static class PackWriter
             GrantAmountStat = Optional(trigger.GrantAmountStat),
             ActiveAfter = Optional(trigger.ActiveAfter),
             CountWindow = Optional(trigger.CountWindow),
+            CountLoss = trigger.CountLoss is { } lost ? new CountLossWire { Amount = lost.Amount, Every = lost.Every, Skills = NullIfEmpty(lost.Skills), WithTwo = lost.WithTwo, Pause = Optional(lost.Pause) } : null,
             MaxMagazine = Optional(trigger.MaxMagazine),
             MaxWith = trigger.MaxWith is { } raised ? new StackMaxWire { Talent = raised.Talent, Max = raised.Max } : null,
             Loss = NullIfEmpty(trigger.Loss.Select(row => new StackLossWire { Above = row.Above, Amount = row.Amount })),
             LossEvery = Optional(trigger.LossEvery),
             FiringEvery = Optional(trigger.FiringEvery),
             MaxMagazines = Optional(trigger.MaxMagazines),
+            WhileOff = Optional(trigger.WhileOff),
+            AtReloadEnd = Optional(trigger.AtReloadEnd),
+            LessRounds = Optional(trigger.LessRounds),
+            GrantRounds = Optional(trigger.GrantRounds),
+            ToSlot = Optional(trigger.ToSlot),
+            OneOf = Optional(trigger.OneOf),
             WhileKey = Optional(trigger.WhileKey),
             WhileFull = Optional(trigger.WhileFull),
             WhileValue = Optional(trigger.WhileValue),
@@ -412,6 +424,11 @@ public static class PackWriter
             Area = Optional(skill.Area),
             AreaFull = Optional(skill.AreaFull),
             AreaEdge = Optional(skill.AreaEdge),
+            ImpactSpacing = Optional(skill.ImpactSpacing),
+            ImpactsWithin = Optional(skill.ImpactsWithin),
+            Lasts = Optional(skill.Lasts),
+            Capacity = Optional(skill.Capacity),
+            FullEnd = Optional(skill.FullEnd),
             ControlStatus = Optional(skill.ControlStatus),
             AreaFromPlayer = Optional(skill.AreaFromPlayer),
             Shield = Optional(skill.Shield),
@@ -485,7 +502,8 @@ public static class PackWriter
             Total = damage.Total,
             Duration = damage.Duration,
             Period = damage.Period,
-            MaxStacks = damage.MaxStacks == 1 ? null : damage.MaxStacks
+            MaxStacks = damage.MaxStacks == 1 ? null : damage.MaxStacks,
+            EveryEnemy = Optional(damage.EveryEnemy)
         })),
         PassOns = NullIfEmpty(simulation.PassOns.Select(passOn => new PassOnWire { Talent = passOn.Talent, Within = Optional(passOn.Within), WithinStat = Optional(passOn.WithinStat), Status = Optional(passOn.Status), Share = Optional(passOn.Share), ShareStat = Optional(passOn.ShareStat), To = Optional(passOn.To), SkillStatuses = Optional(passOn.SkillStatuses) })),
         Spreads = NullIfEmpty(simulation.Spreads.Select(spread => new SpreadWire
@@ -501,6 +519,66 @@ public static class PackWriter
         Shares = NullIfEmpty(simulation.Shares.Select(share => new ShareWire { Talent = share.Talent, On = share.On, Key = share.Key, Share = share.Share })),
         Redirects = NullIfEmpty(simulation.Redirects.Select(redirect => new RedirectWire { Talent = redirect.Talent, Share = redirect.Share, Within = redirect.Within })),
         SkillsAside = NullIfEmpty(simulation.SkillsAside.Select(aside => new SkillAsideWire { Skill = aside.Skill, Why = aside.Why })),
+        ChargedShots = NullIfEmpty(simulation.ChargedShots.Select(row => new ChargedShotWire { Talent = row.Talent, Bonus = row.Bonus, Seconds = row.Seconds })),
+        MarkStacks = NullIfEmpty(simulation.MarkStacks.Select(row => new MarkStackWire
+        {
+            Talent = row.Talent,
+            Active = row.Active,
+            Max = row.Max,
+            Seconds = row.Seconds,
+            Tiers = [.. row.Tiers.Select(tier => new MarkStackTierWire { From = tier.From, Status = tier.Status })],
+            ReachAt = row.ReachAt == 0 ? null : row.ReachAt,
+            Within = Optional(row.Within)
+        })),
+        SelfStatuses = NullIfEmpty(simulation.SelfStatuses.Select(row => new SelfStatusWire
+        {
+            Talent = row.Talent,
+            Stacks = row.Stacks,
+            Status = row.Status,
+            Delay = row.Delay,
+            Seconds = row.Seconds,
+            Period = row.Period,
+            Share = row.Share
+        })),
+        DamageDelays = NullIfEmpty(simulation.DamageDelays.Select(row => new DamageDelayWire
+        {
+            Talent = row.Talent,
+            Seconds = row.Seconds,
+            Base = row.Base,
+            BodyShot = row.BodyShot,
+            Headshot = row.Headshot,
+            Max = row.Max,
+            Kills = row.Kills,
+            ReloadCut = row.ReloadCut
+        })),
+        StatusCycles = NullIfEmpty(simulation.StatusCycles.Select(row => new StatusCycleWire
+        {
+            Talent = row.Talent,
+            Pellets = row.Pellets,
+            Steps = [.. row.Steps.Select(step => new StatusCycleStepWire { Hit = step.Hit, Status = step.Status, Base = step.Base, Scaled = step.Scaled })],
+            Key = row.Key,
+            KeyHit = row.KeyHit,
+            LastHit = row.LastHit,
+            Seconds = row.Seconds
+        })),
+        Primers = NullIfEmpty(simulation.Primers.Select(row => new PrimerWire
+        {
+            Talent = row.Talent,
+            Damage = row.Damage,
+            ArmorShare = row.ArmorShare,
+            ArmorDamage = row.ArmorDamage,
+            Max = row.Max,
+            DoubleAt = row.DoubleAt,
+            Seconds = row.Seconds
+        })),
+        StatusCopies = NullIfEmpty(simulation.StatusCopies.Select(row => new StatusCopyWire { Talent = row.Talent, Share = row.Share, Seconds = row.Seconds, Statuses = [.. row.Statuses] })),
+        HitResistanceCuts = NullIfEmpty(simulation.HitResistanceCuts.Select(row => new HitResistanceCutWire
+        {
+            Talent = row.Talent,
+            Status = row.Status,
+            Cut = row.Cut,
+            Seconds = row.Seconds
+        })),
         NextHitBonuses = NullIfEmpty(simulation.NextHitBonuses.Select(bonus => new NextHitBonusWire
         {
             Talent = bonus.Talent,
@@ -588,6 +666,98 @@ public static class PackWriter
             Cut = row.Cut,
             Agents = [.. row.Agents.Select(agent => new SkillAgentWire { Skill = agent.Skill, Seconds = agent.Seconds })]
         })),
+        SkillExplosions = NullIfEmpty(simulation.SkillExplosions.Select(row => new SkillExplosionWire
+        {
+            Talent = row.Talent,
+            Agents = [.. row.Agents.Select(agent => new SkillAgentWire { Skill = agent.Skill, Seconds = agent.Seconds })],
+            Amount = row.Amount,
+            Delay = row.Delay,
+            Within = row.Within,
+            Full = row.Full == 0 ? null : row.Full,
+            Edge = row.Edge == 1 ? null : row.Edge,
+            Beyond = row.Beyond == 0 ? null : row.Beyond,
+            Every = row.Every == 0 ? null : row.Every,
+            LockoutSkills = NullIfEmpty(row.LockoutSkills),
+            Lockout = row.Lockout == 0 ? null : row.Lockout
+        })),
+        Grenades = NullIfEmpty(simulation.Grenades.Select(row => new GrenadeWire
+        {
+            Id = row.Id,
+            Name = row.Name,
+            Damage = Optional(row.Damage),
+            ArmorStat = row.ArmorStat.Length == 0 ? null : row.ArmorStat,
+            Within = row.Within,
+            Full = row.Full == 0 ? null : row.Full,
+            Edge = row.Edge == 1 ? null : row.Edge,
+            RadiusStat = row.RadiusStat.Length == 0 ? null : row.RadiusStat,
+            Fuse = row.Fuse,
+            Throw = row.Throw,
+            Ready = row.Ready,
+            Capacity = row.Capacity,
+            CapacityStat = row.CapacityStat.Length == 0 ? null : row.CapacityStat,
+            Statuses = NullIfEmpty(row.Statuses.Select(entry => new HitStatusEntryWire { Status = entry.Status, Duration = entry.Duration })),
+            LeavesOut = Optional(row.LeavesOut),
+            Scatter = row.Scatter is { } scatter ? new GrenadeScatterWire
+            {
+                Off = scatter.Off == 0 ? null : scatter.Off,
+                Pieces = [.. scatter.Pieces.Select(piece => new GrenadePieceWire { XFrom = piece.XFrom, XTo = piece.XTo, YFrom = piece.YFrom, YTo = piece.YTo })],
+                Delays = [.. scatter.Delays]
+            } : null
+        })),
+        GrenadeRefills = NullIfEmpty(simulation.GrenadeRefills.Select(row => new GrenadeRefillWire
+        {
+            Talent = row.Talent,
+            On = row.On,
+            Every = row.Every == 0 ? null : row.Every,
+            Below = row.Below == 0 ? null : row.Below,
+            Lockout = row.Lockout == 0 ? null : row.Lockout
+        })),
+        GrenadeFireworks = NullIfEmpty(simulation.GrenadeFireworks.Select(row => new GrenadeFireworksWire
+        {
+            Talent = row.Talent,
+            Grenades = [.. row.Grenades],
+            Hits = row.Hits,
+            Others = row.Others,
+            Within = row.Within,
+            DelayFrom = row.DelayFrom,
+            DelayTo = row.DelayTo
+        })),
+        GrenadeExtraHits = NullIfEmpty(simulation.GrenadeExtraHits.Select(row => new GrenadeExtraHitWire
+        {
+            Talent = row.Talent,
+            Share = row.Share,
+            Delay = row.Delay,
+            Most = row.Most == 0 ? null : row.Most,
+            Key = row.Key.Length == 0 ? null : row.Key
+        })),
+        HitEchoes = NullIfEmpty(simulation.HitEchoes.Select(row => new HitEchoWire { Augment = row.Augment, ChanceStat = row.ChanceStat })),
+        ShotRefills = NullIfEmpty(simulation.ShotRefills.Select(row => new ShotRefillWire { Augment = row.Augment, ChanceStat = row.ChanceStat, Rounds = row.Rounds })),
+        HitCooldownCuts = NullIfEmpty(simulation.HitCooldownCuts.Select(row => new HitCooldownCutWire { Augment = row.Augment, ChanceStat = row.ChanceStat, Seconds = row.Seconds })),
+        HitStatuses = NullIfEmpty(simulation.HitStatuses.Select(row => new HitStatusWire
+        {
+            Augment = row.Augment,
+            ChanceStat = row.ChanceStat,
+            Every = row.Every,
+            Statuses = [.. row.Statuses.Select(entry => new HitStatusEntryWire { Status = entry.Status, Duration = entry.Duration })]
+        })),
+        TakenCuts = NullIfEmpty(simulation.TakenCuts.Select(row => new TakenCutWire
+        {
+            Augment = row.Augment,
+            ChanceStat = row.ChanceStat,
+            Factor = row.Factor,
+            FactorStat = Optional(row.FactorStat),
+            Duration = row.Duration,
+            Every = row.Every == 0 ? null : row.Every,
+            Lockout = row.Lockout == 0 ? null : row.Lockout
+        })),
+        SkillDamageHeals = NullIfEmpty(simulation.SkillDamageHeals.Select(row => new SkillDamageHealWire
+        {
+            Augment = row.Augment,
+            Share = row.Share,
+            Except = NullIfEmpty(row.Except),
+            Agents = NullIfEmpty(row.Agents),
+            AgentDelay = row.AgentDelay == 0 ? null : row.AgentDelay
+        })),
         SkillClocks = NullIfEmpty(simulation.SkillClocks.Select(row => new SkillClockWire { Talent = row.Talent, Key = row.Key, Every = row.Every, Max = row.Max, Hold = row.Hold, Slots = [.. row.Slots] })),
         Traps = NullIfEmpty(simulation.Traps.Select(trap => new TrapWire
         {
@@ -627,7 +797,11 @@ public static class PackWriter
             ReplacedByTalents = Optional(kit.ReplacedByTalents),
             Abilities = kit.Abilities.IsDefaultOrEmpty ? null : [.. kit.Abilities.Select(ability => new KitAbilityWire { Talent = ability.Talent, Cooldown = ability.Cooldown })],
             Instant = kit.Instant is { } instant ? new InstantKitWire { Repair = instant.Repair, Cooldown = instant.Cooldown } : null
-        } : null
+        } : null,
+        BodyParts = simulation.BodyParts is { } parts
+            ? new BodyPartsWire { ArmShare = parts.ArmShare, LegShare = parts.LegShare, ArmDamage = parts.ArmDamage, LegDamage = parts.LegDamage }
+            : null,
+        StatusResistance = NullIfEmpty(simulation.StatusResistance.Select(row => new StatusResistanceWire { Status = row.Status, Stat = row.Stat }))
     };
 
     // Icon groups outside PresentationIcons.Groups have no place in the file; validation rejects them.

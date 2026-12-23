@@ -440,10 +440,58 @@ public sealed record SimTriggerDefinition
     public string SpendsStacks { get; init; } = "";
     /// <summary>
     /// With <see cref="SpendsStacks"/> (ADR 0062: Adaptive Instincts): the buff waits for the stacks' cap, read after each event's gains, so
-    /// its event is the stacks' only one: it starts on the event that fills them, or, if its own gates shut it out then, on the first of its
-    /// events after. It starts from off, for its fixed duration; the stacks then stay and go with it, as for any spending buff.
+    /// its event is the stacks' own: it starts on the event that fills them, or, if its own gates shut it out then, on the first of its
+    /// events after. The stacks may gain on more events by <see cref="Also"/>, uncounted (ADR 0074, the owner's call of 2026-12-19); the buff
+    /// hears those too, so it starts on whichever fills them. It starts from off, for its fixed duration; the stacks then stay and go with it, as for any spending buff.
     /// </summary>
     public bool SpendsFull { get; init; }
+    /// <summary>
+    /// ADR 0074 (the owner's call, 2026-12-19): on a stacks rule whose events are all a shot's hit-location events (<see cref="PelletEvents"/>),
+    /// each of its events gains once for every landed pellet behind it, not once a shot. <c>body_hit</c> shares its pellets with the part
+    /// events, so a rule names it or parts, never both, and no pellet counts twice. No count, chance, cooldown or firing gains.
+    /// </summary>
+    public bool PerPellet { get; init; }
+    /// <summary>The events a <see cref="PerPellet"/> rule may hear: a shot's hit locations, each sent once a shot for its pellets.</summary>
+    public static readonly ImmutableHashSet<string> PelletEvents = ImmutableHashSet.Create(StringComparer.Ordinal, "headshot", "body_hit", "torso_hit", "arm_hit", "leg_hit");
+    /// <summary>Whether <see cref="PerPellet"/> fits: unset, or as it says. The validator and the fight both ask this.</summary>
+    public bool PerPelletFits
+    {
+        get
+        {
+            if (!PerPellet) { return true; }
+            var events = Also.Select(gain => gain.On).Append(On).ToArray();
+            return Kind == "stacks" && On.Length > 0 && events.All(PelletEvents.Contains) && events.Distinct(StringComparer.Ordinal).Count() == events.Length &&
+                !(events.Contains("body_hit") && events.Any(name => name is "torso_hit" or "arm_hit" or "leg_hit")) && Count == 0 && Also.All(gain => gain.Count == 0) &&
+                Chance >= 1 && Every == 0 && EveryStat.Length == 0 && EveryGroup.Length == 0 && FiringEvery == 0;
+        }
+    }
+    /// <summary>
+    /// ADR 0076: the rule also hears its <c>status_applied</c>, <c>skill_kill</c> and <c>kill</c> events where fights otherwise send it none: a status
+    /// newly on any enemy, a skill's impact killing any enemy, and, for a weapon's talent, a kill by a blast, a detonation, a redirected share or a
+    /// status tick, on any enemy. Each is heard once for each enemy, at that enemy's distance. A skill's or a grenade's hit on another enemy
+    /// (<c>skill_hit</c>, <c>grenade_hit</c>, ADR 0077; <c>grenade_effect</c>, ADR 0078) is heard there too.
+    /// </summary>
+    public bool AnyEnemy { get; init; }
+    /// <summary>The events <see cref="AnyEnemy"/> widens.</summary>
+    public static readonly ImmutableHashSet<string> AnyEnemyEvents = ImmutableHashSet.Create(StringComparer.Ordinal, "status_applied", "skill_kill", "kill", "skill_hit", "grenade_hit", "grenade_effect");
+    /// <summary>Whether <see cref="AnyEnemy"/> fits: unset, or on a buff, stacks or status rule on one of its events (a status rule on status_applied only
+    /// with <see cref="ApplyNow"/>, ADR 0076 stage 2, and never on a hit) that heeds only the bullet's own statuses, or is cleared, cancelled or
+    /// refreshed by one of them; held on each enemy (a target_death reset or consume, and no other target_death) only on a hit, skill_hit, grenade_hit or grenade_effect
+    /// (stage 3: Veer Override's mark; ADR 0077: Sledgehammer's).</summary>
+    public bool AnyEnemyFits => !AnyEnemy || Kind is "buff" or "stacks" or "status" && AnyEnemyEvents.Contains(On) &&
+        !(Kind == "status" && (On == "status_applied" && !ApplyNow || On is "skill_hit" or "grenade_hit" or "grenade_effect")) &&
+        WhileNewlyOn.Length == 0 && !StateEvents.Any(AnyEnemyEvents.Contains) &&
+        !(On is "skill_hit" or "grenade_hit" or "grenade_effect" ? AlsoResetOn == "target_death" || CancelOn == "target_death" || RefreshOn == "target_death" : StateEvents.Contains("target_death"));
+    /// <summary>
+    /// ADR 0076 stage 3 (Chemical Agent): on a stacks rule on <c>second</c> with <see cref="WhileStatus"/>, the rule gains its gain once for each
+    /// living enemy no farther than this, in metres, up to 50, with a status its <see cref="WhileStatus"/> and <see cref="AnyStatusExcept"/> take,
+    /// rather than once while the enemy being shot has one. An enemy of unknown distance counts. 0 is none.
+    /// </summary>
+    public double PerEnemyWithin { get; init; }
+    /// <summary>Whether <see cref="PerEnemyWithin"/> fits: unset, or as it says. The validator and the fight both ask this.</summary>
+    public bool PerEnemyWithinFits => PerEnemyWithin == 0 || double.IsFinite(PerEnemyWithin) && PerEnemyWithin > 0 && PerEnemyWithin <= SimBlastDefinition.MaximumWithin &&
+        Kind == "stacks" && On == "second" && Also.IsDefaultOrEmpty && WhileStatus.Length > 0 && Within == 0 && Beyond == 0 && !PerPellet && !AnyEnemy && Count == 0 &&
+        Chance >= 1;
     /// <summary>
     /// On a buff spent by an event (<see cref="ConsumeOn"/>; ADR 0062: Binary Trigger's empowered shot): the key of a stacks rule of its talent
     /// that is emptied as the buff is spent while on. Empty for none.
@@ -480,7 +528,7 @@ public sealed record SimTriggerDefinition
     /// nothing but their resets to take them, which end the buff too, and gained by none of the buff's events, or, with <see cref="SpendsFull"/>,
     /// by the buff's event alone, held by every weapon type. Either may have a range (ADR 0059:
     /// Precision Strike), and both step aside without a distance or neither does.</summary>
-    public bool CanSpend(SimTriggerDefinition stacks) => (!SpendsFull || stacks.On == On && stacks.Also.IsDefaultOrEmpty && !stacks.DifferentTypes && !stacks.EveryPerType) && stacks.Kind == "stacks" && stacks.Key == SpendsStacks && stacks.Talent == Talent && stacks.On.Length > 0 &&
+    public bool CanSpend(SimTriggerDefinition stacks) => (!SpendsFull || stacks.On == On && stacks.Also.All(gain => gain.Count == 0) && !stacks.DifferentTypes && !stacks.EveryPerType) && stacks.Kind == "stacks" && stacks.Key == SpendsStacks && stacks.Talent == Talent && stacks.On.Length > 0 &&
         stacks.Duration == 0 && stacks.DurationStat.Length == 0 && !stacks.Refresh && stacks.Decay == 0 && !stacks.FromFirstGain && stacks.RefreshOn.Length == 0 &&
         stacks.Pool.Length == 0 && stacks.Bank.Length == 0 && stacks.Loss.IsDefaultOrEmpty && stacks.GainWhileHolstered == 0 && !stacks.Purge && stacks.ConsumeOn.Length == 0 &&
         !stacks.StartFull && stacks.ClearGrant.Length == 0 && stacks.Count == 0 && stacks.RequiresContext is null && stacks.AssumeWithoutDistance == AssumeWithoutDistance && !stacks.ShareCopies && !stacks.EndsWithAnEnemy &&
@@ -728,8 +776,31 @@ public sealed record SimTriggerDefinition
     /// </summary>
     public string RefreshOn { get; init; } = "";
 
-    /// <summary>The events that clear, spend, cancel or refresh the rule, set or not; its gains are <see cref="On"/> and <see cref="Also"/>.</summary>
-    public IEnumerable<string> OtherEvents => [ResetOn, AlsoResetOn, ConsumeOn, CancelOn, RefreshOn];
+    /// <summary>
+    /// On a timed buff with a cooldown longer than it (<see cref="Every"/>; ADR 0077: Over the top): this event, while the buff is off and cooling
+    /// down, ends the cooldown and starts nothing, and no event starts the buff for <see cref="CutGap"/> seconds after. While the buff is on it does
+    /// nothing. It may be the rule's own event, and with <see cref="AnyEnemy"/> one of <see cref="AnyEnemyEvents"/> is heard on any enemy.
+    /// </summary>
+    public string CutOn { get; init; } = "";
+    /// <summary>With <see cref="CutOn"/>: how many seconds after a cut the buff can't start, from 0 (Over the top's hits count once a second).</summary>
+    public double CutGap { get; init; }
+    /// <summary>The longest <see cref="CutGap"/>, in seconds.</summary>
+    public const double MaximumCutGap = 600;
+    /// <summary>Whether <see cref="CutOn"/> and <see cref="CutGap"/> fit: unset, or on a buff with an event, a duration and a longer cooldown of its
+    /// own, that no event clears, cancels or refreshes and no gate, range, count or chance holds, since a cut passes none. The validator and the
+    /// fight both ask this.</summary>
+    public bool CutFits => CutOn.Length == 0 ? CutGap == 0 :
+        Kind == "buff" && On.Length > 0 && On is not ("skill_out" or "skill_charge") && Duration > 0 && Every > Duration && double.IsFinite(CutGap) && CutGap is >= 0 and <= MaximumCutGap &&
+        EveryGroup.Length == 0 && EveryStat.Length == 0 && !EveryPerType && !DifferentTypes && !CooldownFromEnd && Count == 0 && Chance >= 1 && ActiveAfter == 0 && !ShareCopies && !ForSkillUsed &&
+        ResetOn.Length == 0 && AlsoResetOn.Length == 0 && ConsumeOn.Length == 0 && CancelOn.Length == 0 && RefreshOn.Length == 0 && SpendsStacks.Length == 0 &&
+        Within == 0 && Beyond == 0 && WhileKey.Length == 0 && WhileStatus.Length == 0 && WhilePlayerStatus.Length == 0 && WhileAnyNewlyOn.IsDefaultOrEmpty && WhileNewlyOn.Length == 0 &&
+        WhileArmorBelow == 0 && !HasStatGate && !WhileOtherSkillCooling;
+
+    /// <summary>The events that clear, spend, cancel, refresh or cut the cooldown of the rule, set or not; its gains are <see cref="On"/> and
+    /// <see cref="Also"/>.</summary>
+    public IEnumerable<string> OtherEvents => [.. StateEvents, CutOn];
+    // Those that change a buff or stacks held, as a cut, which touches only the player's cooldown, doesn't.
+    private IEnumerable<string> StateEvents => [ResetOn, AlsoResetOn, ConsumeOn, CancelOn, RefreshOn];
     /// <summary>A pooled stacks rule's lasting key: when the pool reaches its cap, the rule's live stacks move here, replacing the previous value.</summary>
     public string Bank { get; init; } = "";
     /// <summary>
@@ -766,9 +837,16 @@ public sealed record SimTriggerDefinition
     /// "armor_kit_refund", only on the armor_kit event, gives back the kit just spent (<see cref="GrantAmount"/> 1), so the use
     /// that fired it costs none (Efficient, P13). "magazine_round", only on a buff on hit or crit, gives the shot's round back to its
     /// weapon's magazine (<see cref="GrantAmount"/> 1) before the fight decides on a reload, never above the magazine as loaded (ADR 0065:
-    /// Boomerang).
+    /// Boomerang). "magazine_share", only on a weapon talent's buff that <see cref="MagazineShareFits"/>, puts that share of the magazine's
+    /// rounds, in whole rounds, back the same way (ADR 0069: Incessant Chatter).
     /// </summary>
     public string Grant { get; init; } = "";
+    /// <summary>
+    /// Whether a "magazine_share" grant has its shape: a buff on a kill of the weapon's own (kill, headshot_kill or crit_kill), with no also,
+    /// and a share of its own with no stat, duration or instances. The validator and the fight both ask this.
+    /// </summary>
+    public bool MagazineShareFits => Grant != "magazine_share" || Kind == "buff" && On is "kill" or "headshot_kill" or "crit_kill" && Also.IsDefaultOrEmpty &&
+        double.IsFinite(GrantAmount) && GrantAmount is > 0 and <= 1 && GrantAmountStat.Length == 0 && GrantDuration == 0 && GrantInstances.Length == 0;
     public double GrantAmount { get; init; }
     public double GrantDuration { get; init; }
     /// <summary>
@@ -821,6 +899,8 @@ public sealed record SimTriggerDefinition
     /// the last one (Pummel's 20 s drop-off). Completing the count clears it as before.
     /// </summary>
     public double CountWindow { get; init; }
+    /// <summary>On a counted buff or stacks rule without <see cref="CountWindow"/> (ADR 0080: Apex Engine): what the partial count loses with time.</summary>
+    public SimCountLoss? CountLoss { get; init; }
     /// <summary>
     /// On a stacks rule: the cap is this share of the owning weapon's magazine, rounded down, from 1 up to <see cref="Max"/>
     /// (Ardent's heat meter holds half the magazine).
@@ -863,12 +943,64 @@ public sealed record SimTriggerDefinition
 
     /// <summary>
     /// Whether a <c>rounds</c> rule (ADR 0043: Hollow-Point) has its shape: an event, and nothing but the gates and cooldown a gain reads
-    /// (whileKey, whileStatus, anyStatusExcept, every, chance). Each firing adds the weapon in hand's full magazine to that weapon's rounds,
-    /// apart from its magazine; while the weapon in hand has some, its key is on, and each shot spends one in place of a magazine round.
+    /// (whileKey, whileOff, whileStatus, anyStatusExcept, every, count, chance). Each firing adds the weapon in hand's full magazine, less
+    /// <see cref="LessRounds"/>, to that weapon's rounds, apart from its magazine, at once or at the next completed reload
+    /// (<see cref="AtReloadEnd"/>); while the weapon in hand fires them, its key is on, and each shot spends one in place of a magazine round.
     /// Reloads, swaps and refills leave them.
     /// </summary>
-    public bool RoundsFits => Kind != "rounds" || On.Length > 0 && MaxMagazines is >= 0 and <= 100 &&
-        this with { Talent = "", Key = "", On = "", Kind = "", WhileKey = "", WhileStatus = "", AnyStatusExcept = [], Every = 0, Chance = 1, MaxMagazines = 0 } == new SimTriggerDefinition();
+    public bool RoundsFits => Kind != "rounds" || On.Length > 0 && MaxMagazines is >= 0 and <= 100 && LessRounds is >= 0 and <= MaximumLessRounds && Count >= 0 &&
+        GrantRounds is >= 0 and <= MaximumGrantRounds && (GrantRounds == 0 || MaxMagazines == 0 && LessRounds == 0 && !AtReloadEnd) &&
+        (ToSlot.Length == 0 || GrantRounds > 0) && OneOfFits &&
+        this with { Talent = "", Key = "", On = "", Kind = "", WhileKey = "", WhileOff = "", WhileStatus = "", AnyStatusExcept = [], Every = 0, Count = 0, Chance = 1, MaxMagazines = 0, LessRounds = 0, AtReloadEnd = false, GrantRounds = 0, ToSlot = "", OneOf = [] } ==
+        new SimTriggerDefinition();
+
+    /// <summary>The keys the rule drives in fights: its own, and a rounds rule's other kinds (ADR 0072).</summary>
+    public IEnumerable<string> DrivenKeys => OneOf.IsDefaultOrEmpty ? [Key] : OneOf.Prepend(Key);
+
+    /// <summary>Whether the rule drives <paramref name="key"/> in fights: its own key, or one of a rounds rule's other kinds (ADR 0072).</summary>
+    public bool Drives(string key) => Key == key || !OneOf.IsDefaultOrEmpty && OneOf.Contains(key);
+
+    /// <summary>Whether <see cref="OneOf"/> fits: none, or up to <see cref="MaximumOneOf"/> distinct keys, none the rule's own.</summary>
+    public bool OneOfFits => OneOf.IsDefaultOrEmpty || OneOf.Length <= MaximumOneOf && OneOf.Distinct(StringComparer.Ordinal).Count() == OneOf.Length && !OneOf.Contains(Key);
+
+    /// <summary>
+    /// On a <c>rounds</c> rule (ADR 0072: Reassigned's 1 round): a firing grants this many rounds in place of a magazine; 0 grants the magazine.
+    /// Not with <see cref="LessRounds"/>, <see cref="MaxMagazines"/> or <see cref="AtReloadEnd"/>.
+    /// </summary>
+    public long GrantRounds { get; init; }
+    /// <summary>The most <see cref="GrantRounds"/>.</summary>
+    public const long MaximumGrantRounds = 100;
+
+    /// <summary>
+    /// On a <c>rounds</c> rule with <see cref="GrantRounds"/> (ADR 0072: Reassigned's sidearm): the weapon slot whose weapon gets the rounds,
+    /// whatever is in hand; empty for the weapon in hand. A fight that never holds that slot's weapon never fires them.
+    /// </summary>
+    public string ToSlot { get; init; } = "";
+
+    /// <summary>
+    /// On a <c>rounds</c> rule (ADR 0072: Reassigned's random kind): more rounds keys. Each firing grants the rounds of one of the rule's own
+    /// key and these, picked at random, each equally likely. Each is a rounds key as the rule's own is.
+    /// </summary>
+    public ImmutableArray<string> OneOf { get; init; } = [];
+    /// <summary>The most <see cref="OneOf"/> keys.</summary>
+    public const int MaximumOneOf = 10;
+
+    /// <summary>
+    /// On a <c>rounds</c> rule (ADR 0069: St. Elmo's Engine): a rounds key of the pack, which shuts the rule's gate while it's on. The rule
+    /// hears nothing while the weapon in hand fires those rounds (the shock rounds' hits add no stacks), and such an event doesn't count.
+    /// </summary>
+    public string WhileOff { get; init; } = "";
+
+    /// <summary>
+    /// On a <c>rounds</c> rule (ADR 0069): a firing's rounds wait for the next completed reload, and go to the weapon in hand then, unless
+    /// the magazine is empty as it fires (the shot's own round spent), when they come at once. A firing while some wait is lost.
+    /// </summary>
+    public bool AtReloadEnd { get; init; }
+
+    /// <summary>On a <c>rounds</c> rule (ADR 0069): rounds fewer than the full magazine that a firing grants (St. Elmo's Engine's 29 of 30).</summary>
+    public long LessRounds { get; init; }
+    /// <summary>The most <see cref="LessRounds"/>.</summary>
+    public const long MaximumLessRounds = 100;
 
     /// <summary>
     /// On a <c>rounds</c> rule (the owner's call of 2026-11-28 on Hollow-Point): the most rounds a weapon holds, in its full magazines as the grant resolves
@@ -993,6 +1125,25 @@ public sealed record SimStackMax
     public long Max { get; init; }
 }
 
+/// <summary>
+/// What a counted rule's partial count loses (ADR 0080: Apex Engine): <see cref="Amount"/> every <see cref="Every"/> seconds of the fight, gains or
+/// not, down to 0; <see cref="WithTwo"/> instead in a build with two of <see cref="Skills"/>; and nothing for <see cref="Pause"/> seconds
+/// after each use of one of them. The stacks or buff it earned keep their own time.
+/// </summary>
+public sealed record SimCountLoss
+{
+    public long Amount { get; init; }
+    public double Every { get; init; }
+    public ImmutableArray<string> Skills { get; init; } = [];
+    public long? WithTwo { get; init; }
+    public double Pause { get; init; }
+
+    /// <summary>Whether the amounts and times fit. The validator and the fight both ask this; the validator also knows the skills.</summary>
+    public bool Fits => Amount is >= 1 and <= 10000 && double.IsFinite(Every) && Every is >= 0.1 and <= 600 && !Skills.IsDefault &&
+        (WithTwo is null || WithTwo >= 0 && WithTwo <= Amount && Skills.Length > 1) && double.IsFinite(Pause) && Pause is >= 0 and <= 600 && (Pause == 0 || Skills.Length > 0) &&
+        (Skills.Length == 0 || WithTwo is not null || Pause > 0) && Skills.Distinct(StringComparer.Ordinal).Count() == Skills.Length;
+}
+
 /// <summary>What a stacks rule loses at each tick of its loss while it has more than <see cref="Above"/> stacks.</summary>
 public sealed record SimStackLoss
 {
@@ -1025,6 +1176,32 @@ public sealed record SimSkillDefinition
     public double AreaEdge { get; init; }
     /// <summary>The widest skill area, in metres.</summary>
     public const double MaximumArea = 50;
+    /// <summary>
+    /// The output with the metres between a use's spaced impacts along the enemy line (ADR 0070: the Bombardier Drone's bombs). The run
+    /// is centred on the enemy being shot as its first impact lands, its middle impact (the earlier of two) on that enemy's place, and
+    /// each impact reaches the enemy being shot and others by their distance from where it lands, within the <see cref="Area"/>. Empty
+    /// for impacts landing on the enemy being shot.
+    /// </summary>
+    public string ImpactSpacing { get; init; } = "";
+    /// <summary>
+    /// The output with a radius in metres (ADR 0070: the Shrapnel Trap's stuck mines): a use's impacts land, whole, on each other living
+    /// enemy within it of the enemy being shot too, each with its own <see cref="Area"/>. Empty for the enemy being shot alone.
+    /// </summary>
+    public string ImpactsWithin { get; init; } = "";
+    /// <summary>
+    /// The output with the seconds a use stays out after it, with a cooldown from its end (ADR 0070: a trap's duration): the use ends
+    /// <see cref="EndDelay"/> after the later of this and its last impact, so its cooldown starts then. Empty for a use that ends with
+    /// its last impact or its window.
+    /// </summary>
+    public string Lasts { get; init; } = "";
+    /// <summary>
+    /// The output with a use's capacity (ADR 0070: the Shrapnel Trap's mines), with <see cref="ImpactsWithin"/> and <see cref="Lasts"/>:
+    /// when a use's impacts, counted on each enemy they land on, reach it, the use ends <see cref="FullEnd"/> seconds after it instead,
+    /// if that's sooner. Empty for none.
+    /// </summary>
+    public string Capacity { get; init; } = "";
+    /// <summary>Seconds from a use to its end when its <see cref="Capacity"/> is taken (ADR 0070: about 2.6 s for the Shrapnel Trap).</summary>
+    public double FullEnd { get; init; }
     /// <summary>
     /// Whether a control skill's <see cref="Status"/> (shocked, disoriented, ensnared, blinded or disrupted) goes on the enemy being shot as the
     /// skill is used, for the duration its <see cref="Window"/> output gives, and with an <see cref="Area"/> on those in it (ADR 0017).
@@ -1269,6 +1446,11 @@ public sealed record SimTalentDamageDefinition
     public double Period { get; init; }
     /// <summary>How many of this debuff can run on one target at once, each on its own schedule (Plague of the Outcasts' 50); 1 by default.</summary>
     public int MaxStacks { get; init; } = 1;
+    /// <summary>
+    /// ADR 0076 stage 3 (Afterburn): the event also starts the debuff on every other living enemy holding stacks of the talent's rule held on
+    /// each enemy that the event resets, its total read from that enemy's stacks, and those stacks go, as the enemy being shot's do. No range.
+    /// </summary>
+    public bool EveryEnemy { get; init; }
 }
 
 /// <summary>
@@ -1485,6 +1667,34 @@ public sealed record SimDistanceBand
 {
     public double? UpTo { get; init; }
     public double Value { get; init; }
+}
+
+/// <summary>
+/// The parts of an enemy's body a body pellet lands on (ADR 0074): four stats, read from the weapon in hand. <see cref="ArmShare"/>
+/// and <see cref="LegShare"/> are the shares of body pellets landing on the arms and the legs, each 0 to 1 and together at most 1;
+/// the torso takes the rest. <see cref="ArmDamage"/> and <see cref="LegDamage"/> are the weapon's arms and legs multipliers of body
+/// damage. Without the row every body pellet lands on the torso.
+/// </summary>
+public sealed record SimBodyParts
+{
+    public required string ArmShare { get; init; }
+    public required string LegShare { get; init; }
+    public required string ArmDamage { get; init; }
+    public required string LegDamage { get; init; }
+}
+
+/// <summary>
+/// An enemy's resistance to a status the player puts on it (ADR 0075): a stat, read with that enemy's target profile. With the row,
+/// a status lasts its length × (1 − resistance) on that enemy: 1 or more is immunity, and below 0 lengthens it. A status named by no
+/// row resists nothing. Either way, with any row a status that would last under <see cref="MinimumSeconds"/> isn't put on.
+/// </summary>
+public sealed record SimStatusResistance
+{
+    /// <summary>The source's floor: a status shorter than this isn't put on (R267).</summary>
+    public const double MinimumSeconds = 0.5;
+    /// <summary>A fight status (<see cref="GamePack.FightStatuses"/>).</summary>
+    public required string Status { get; init; }
+    public required string Stat { get; init; }
 }
 
 /// <summary>
@@ -1788,12 +1998,264 @@ public sealed record SimSkillAgents
 
 /// <summary>
 /// A skill whose uses set an agent (ADR 0056). The agent runs from the use's effects' start for <see cref="Seconds"/>, where the fight
-/// can't time it, or, without, for the use's window (a turret's time out).
+/// can't time it, or, without, for the use's window (a turret's time out), or to the use's end for one with no window whose cooldown
+/// runs from its end (ADR 0070: the Bombardier Drone's run).
 /// </summary>
 public sealed record SimSkillAgent
 {
     public string Skill { get; init; } = "";
     public double? Seconds { get; init; }
+}
+
+/// <summary>
+/// A Prototype augment's second hit (ADR 0068: Echo). In driven fights, each pellet that lands on a living enemy, or the dummy, draws once on its
+/// own stream against <see cref="ChanceStat"/>, read from the weapon in hand's state; a success deals what the pellet dealt again to the same
+/// enemy, as the player's talent damage, not a bullet: it fires no hit, and its kill is a kill elsewhere, as a blast's (ADR 0013). One row an
+/// augment.
+/// </summary>
+public sealed record SimHitEcho
+{
+    public string Augment { get; init; } = "";
+    public string ChanceStat { get; init; } = "";
+}
+
+/// <summary>
+/// A Prototype augment's rounds back (ADR 0068: Paradox). In driven fights, each shot fired, hit or miss, draws once on its own stream against
+/// <see cref="ChanceStat"/>, read from the weapon in hand's state; a success puts <see cref="Rounds"/> back as Boomerang's round comes back (ADR
+/// 0065): before a reload is decided, never above the magazine as loaded. One row an augment.
+/// </summary>
+public sealed record SimShotRefill
+{
+    public string Augment { get; init; } = "";
+    public string ChanceStat { get; init; } = "";
+    public int Rounds { get; init; }
+    public const int MaximumRounds = 100;
+}
+
+/// <summary>
+/// A Prototype augment's cooldown cut on a hit (ADR 0068: Synesthesia). In driven fights, each pellet that lands on a living enemy, or the dummy,
+/// draws once on its own stream against <see cref="ChanceStat"/>, read from the weapon in hand's state; a success takes <see cref="Seconds"/> off
+/// every skill cooldown running, the shield's included, as a <c>skill_cooldown_seconds</c> grant does. One row an augment.
+/// </summary>
+public sealed record SimHitCooldownCut
+{
+    public string Augment { get; init; } = "";
+    public string ChanceStat { get; init; } = "";
+    public double Seconds { get; init; }
+    public const double MaximumSeconds = 60;
+}
+
+/// <summary>
+/// A Prototype augment's status on a hit (ADR 0068: Amalgam). In driven fights, each pellet that lands on a living enemy, or the dummy, while
+/// the row's cooldown isn't running draws once on its own stream against <see cref="ChanceStat"/>, read from the weapon in hand's state. A
+/// success starts <see cref="Every"/> seconds without draws and puts one of <see cref="Statuses"/>, picked evenly, on the enemy as the player's
+/// status, for its duration scaled as the player's statuses are; burn and bleed tick the pack's status damage. One row an augment.
+/// </summary>
+public sealed record SimHitStatus
+{
+    public string Augment { get; init; } = "";
+    public string ChanceStat { get; init; } = "";
+    public double Every { get; init; }
+    public ImmutableArray<SimHitStatusEntry> Statuses { get; init; } = [];
+    public const double MaximumEvery = 60;
+    public const double MaximumDuration = 60;
+}
+
+/// <summary>
+/// A Prototype augment's heal from skill damage (ADR 0068: Anomaly). In driven fights with skills under enemy fire, the damage the player's
+/// skills deal as they hit (an impact's on every enemy it reaches, and continuous damage, each cut to what the enemy has left) heals the player
+/// at once by <see cref="Share"/>, a stat read from the weapon in hand's state then: armor first, then health, and what's past full is lost. A
+/// status's ticks don't heal, nor does the damage of a skill in <see cref="Except"/>. A skill in <see cref="Agents"/> heals only from
+/// <see cref="AgentDelay"/> seconds after a use of either skill made while its agent is out or up to that long before it came out. Nothing
+/// heals a downed player. One row an augment.
+/// </summary>
+public sealed record SimSkillDamageHeal
+{
+    public string Augment { get; init; } = "";
+    public string Share { get; init; } = "";
+    public ImmutableArray<string> Except { get; init; } = [];
+    public ImmutableArray<string> Agents { get; init; } = [];
+    public double AgentDelay { get; init; }
+    public const double MaximumAgentDelay = 60;
+}
+
+/// <summary>
+/// A Prototype augment's cut to the damage the player takes (ADR 0068: Quantum). In driven fights under enemy fire, each enemy hit or status
+/// tick on the player that isn't down draws once, after it lands, on its own stream against <see cref="ChanceStat"/>, read from the weapon in
+/// hand's state, unless the row drew less than <see cref="Every"/> seconds before, or its cut is on or ended less than <see cref="Lockout"/>
+/// seconds before. A success multiplies the damage the player takes by <see cref="Factor"/> for <see cref="Duration"/> seconds, after the
+/// player's other factors; the damage that drew it lands in full. With <see cref="FactorStat"/> the factor is that stat instead, read from
+/// the weapon in hand's state at the draw (Quantum's resistance by armor core since build 6691917). One row an augment.
+/// </summary>
+public sealed record SimTakenCut
+{
+    public string Augment { get; init; } = "";
+    public string ChanceStat { get; init; } = "";
+    public double Factor { get; init; }
+    public string FactorStat { get; init; } = "";
+    public double Duration { get; init; }
+    public double Every { get; init; }
+    public double Lockout { get; init; }
+    public const double MaximumSeconds = 60;
+}
+
+/// <summary>One status an augment's hit (<see cref="SimHitStatus"/>) or a grenade's burst (<see cref="SimGrenade"/>) can put on, and its unscaled duration.</summary>
+public sealed record SimHitStatusEntry
+{
+    public string Status { get; init; } = "";
+    public double Duration { get; init; }
+}
+
+/// <summary>
+/// A talent's explosion from the skills the player throws (ADR 0067: Explosive Delivery). In driven fights with skills, each use of a skill in
+/// <see cref="Agents"/> explodes <see cref="Delay"/> seconds later around the enemy being shot then, for <see cref="Amount"/>, a stat read as
+/// the skill is used, as the player's own damage: in full on that enemy and within <see cref="Full"/> metres of it, then falling in a straight
+/// line to <see cref="Edge"/> of it at <see cref="Within"/>. A use with that enemy no more than <see cref="Beyond"/> metres from the player sets
+/// off nothing, nor does one of <see cref="LockoutSkills"/> within <see cref="Lockout"/> seconds of the last that did. With
+/// <see cref="Every"/> it explodes again that often, at the same amount, while the use's agent runs. One row a talent.
+/// </summary>
+public sealed record SimSkillExplosion
+{
+    public string Talent { get; init; } = "";
+    public ImmutableArray<SimSkillAgent> Agents { get; init; } = [];
+    public string Amount { get; init; } = "";
+    public double Delay { get; init; }
+    public double Within { get; init; }
+    public double Full { get; init; }
+    public double Edge { get; init; } = 1;
+    public double Beyond { get; init; }
+    public double Every { get; init; }
+    public ImmutableArray<string> LockoutSkills { get; init; } = [];
+    public double Lockout { get; init; }
+
+    /// <summary>The share of the damage an enemy this far from the explosion takes.</summary>
+    public double Share(double distance) => distance <= Full || Within <= Full ? 1 : Math.Max(Edge, 1 - (1 - Edge) * (distance - Full) / (Within - Full));
+}
+
+/// <summary>
+/// A grenade the player can throw (ADR 0077). In driven fights that choose it, a throw takes the weapon out of action for <see cref="Throw"/>
+/// seconds, and <see cref="Fuse"/> seconds after the throw ends the grenade bursts around the enemy it was thrown at, for <see cref="Damage"/>,
+/// a stat read as the throw ends, as the player's own damage: in full within <see cref="Full"/> metres, then falling in a straight line to
+/// <see cref="Edge"/> of it at <see cref="Within"/> metres, which <see cref="RadiusStat"/> widens by (1 + its value). <see cref="ArmorStat"/>
+/// adds to the burst's armor factor. A throw starts no sooner than <see cref="Ready"/> seconds after the last one started, while any of the
+/// <see cref="Capacity"/> grenades, plus <see cref="CapacityStat"/>'s, are left. Each of <see cref="Statuses"/> goes on every living enemy the
+/// burst reaches, whole at any distance, as the player's own status (ADR 0078); a grenade with statuses may have no damage, and then its burst
+/// is no hit. With <see cref="Scatter"/> it bursts as several mini grenades instead, each with this damage and reach. <see cref="LeavesOut"/> names what the row leaves out of fights, for the result. One row a grenade.
+/// </summary>
+public sealed record SimGrenade
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Damage { get; init; } = "";
+    public string ArmorStat { get; init; } = "";
+    public double Within { get; init; }
+    public double Full { get; init; }
+    public double Edge { get; init; } = 1;
+    public string RadiusStat { get; init; } = "";
+    public double Fuse { get; init; }
+    public double Throw { get; init; }
+    public double Ready { get; init; }
+    public int Capacity { get; init; }
+    public string CapacityStat { get; init; } = "";
+    public ImmutableArray<SimHitStatusEntry> Statuses { get; init; } = [];
+    public string LeavesOut { get; init; } = "";
+    public SimGrenadeScatter? Scatter { get; init; }
+
+    /// <summary>The most grenades a row or a fight holds.</summary>
+    public const int MaximumCapacity = 20;
+    /// <summary>The longest throw, in seconds.</summary>
+    public const double MaximumThrow = 10;
+
+    /// <summary>The share of the damage an enemy this far from the burst takes, with the burst reaching this far.</summary>
+    public double Share(double distance, double within) =>
+        distance <= Full || within <= Full ? 1 : Math.Max(Edge, 1 - (1 - Edge) * (distance - Full) / (within - Full));
+}
+
+/// <summary>
+/// The mini grenades a grenade bursts into (ADR 0078 stage 7: the cluster grenade). It lands <see cref="Off"/> metres from the enemy it was
+/// thrown at, square to the enemies' line. Each of <see cref="Pieces"/> comes down at a spot drawn from its ranges around there, the whole pattern
+/// turned at random, and bursts one of <see cref="Delays"/> seconds after the fuse, dealt out at random: the grenade's damage, by its falloff, on
+/// every living enemy it reaches. The minis are the player's own damage, no grenade's hit or effect, and a kill by
+/// one is a kill but no grenade's.
+/// </summary>
+public sealed record SimGrenadeScatter
+{
+    public double Off { get; init; }
+    public ImmutableArray<SimGrenadePiece> Pieces { get; init; } = [];
+    public ImmutableArray<double> Delays { get; init; } = [];
+    public const int MaximumPieces = 20;
+    /// <summary>The longest delay, in seconds.</summary>
+    public const double MaximumDelay = 10;
+}
+
+/// <summary>Where one mini grenade comes down around the landing point, in metres: a spot even over each range.</summary>
+public sealed record SimGrenadePiece(double XFrom, double XTo, double YFrom, double YTo);
+
+/// <summary>
+/// A talent's grenades back in a fight (ADR 0077 stage 3: Hoarder, Mad Bomber, One in the Hand). In driven fights throwing a grenade, with the
+/// talent selected, one grenade comes back, up to the fight's capacity: on <see cref="Time"/>, <see cref="Every"/> seconds after the count
+/// falls below <see cref="Below"/>, again each <see cref="Every"/> seconds while it stays below; on <see cref="Throw"/>, as each throw ends
+/// (its own grenade back); on <see cref="Kill"/>, for each enemy a grenade kills. With <see cref="Lockout"/>, a throw's or a kill's comes
+/// no sooner than that many seconds after the last did. One row a talent.
+/// </summary>
+public sealed record SimGrenadeRefill
+{
+    public string Talent { get; init; } = "";
+    public string On { get; init; } = "";
+    public double Every { get; init; }
+    public int Below { get; init; }
+    public double Lockout { get; init; }
+
+    public const string Time = "time", Throw = "grenade_throw", Kill = "grenade_kill";
+    /// <summary>The longest wait, in seconds.</summary>
+    public const double MaximumSeconds = 600;
+    /// <summary>The shortest time between refills on time, in seconds.</summary>
+    public const double MinimumEvery = 0.1;
+}
+
+/// <summary>
+/// A talent's second hit from each grenade burst damaging several enemies (ADR 0077 stage 3: Hoarder). In driven fights throwing a grenade,
+/// with the talent selected, <see cref="Delay"/> seconds after a burst that hit more than one enemy, each enemy it hit that's still alive takes
+/// <see cref="Share"/> of what the burst brought it (before armor and the enemy's damage-taken factors) for each other enemy it hit, up to
+/// <see cref="Most"/> of them (0: no limit), as the grenade's damage. It's no grenade hit, nor its kill a grenade's. With <see cref="Key"/>, the setting it takes the
+/// place of reads 0 in those fights. One row a talent.
+/// </summary>
+public sealed record SimGrenadeExtraHit
+{
+    public string Talent { get; init; } = "";
+    public double Share { get; init; }
+    public double Delay { get; init; }
+    public int Most { get; init; }
+    public string Key { get; init; } = "";
+
+    /// <summary>The largest share for each other enemy.</summary>
+    public const double MaximumShare = 10;
+    /// <summary>The longest delay, in seconds.</summary>
+    public const double MaximumDelay = 10;
+}
+
+/// <summary>
+/// A talent's blasts around other enemies from a grenade's burst (ADR 0077 stage 4: Fireworks Show). In driven fights throwing one of
+/// <see cref="Grenades"/>, with the talent selected and several enemies along a line, for each of the first <see cref="Hits"/> enemies a
+/// burst catches, up to <see cref="Others"/> living enemies within <see cref="Within"/> metres of it that the burst didn't catch, drawn at
+/// random and none twice, each explode from <see cref="DelayFrom"/> to <see cref="DelayTo"/> seconds later (drawn), and not if
+/// dead by then: a blast of the grenade's own damage and reach where they stand, on every enemy near, with its damage-taken factors then. It's no
+/// grenade hit, nor a grenade's kill, and sets off no blast of its own. One row a talent.
+/// </summary>
+public sealed record SimGrenadeFireworks
+{
+    public string Talent { get; init; } = "";
+    public ImmutableArray<string> Grenades { get; init; } = [];
+    public int Hits { get; init; }
+    public int Others { get; init; }
+    public double Within { get; init; }
+    public double DelayFrom { get; init; }
+    public double DelayTo { get; init; }
+
+    /// <summary>The most enemies caught, and others around each, a row counts.</summary>
+    public const int MaximumHits = 20, MaximumOthers = 10;
+    /// <summary>The longest delay, in seconds.</summary>
+    public const double MaximumDelay = 10;
 }
 
 /// <summary>One outcome of a pool's roll: its weight, from 0 to 1, and the stat of shots it adds.</summary>
@@ -1820,6 +2282,178 @@ public sealed record SimAlternation
     /// <summary>The events, which only a talent with an alternation hears.</summary>
     public static bool IsEvent(string name) => name is NearKill or FarKill or Full;
     public const double MaximumRange = 100;
+}
+
+/// <summary>
+/// A talent's cut to its enemies' resistance to a status, on a hit (ADR 0071: Primer Rounds). In driven fights, each pellet that lands on a
+/// living enemy, or the dummy, with the weapon in hand's <see cref="Cut"/> stat above 0, puts the cut on that enemy for <see cref="Seconds"/>
+/// from then, or renews it, after the bullet's own statuses. While it's on, a <see cref="Status"/> the player starts on that enemy lasts
+/// (1 + cut) times as long, and so do its refreshes (R61): fights give enemies no resistance of their own (ADR 0068), so the cut takes it
+/// below 0. A status already running isn't lengthened, nor is a copy of one spread from another enemy, nor a skill's own. One row a talent,
+/// and one a status.
+/// </summary>
+public sealed record SimHitResistanceCut
+{
+    public string Talent { get; init; } = "";
+    public string Status { get; init; } = "";
+    public string Cut { get; init; } = "";
+    public double Seconds { get; init; }
+    public const double MaximumSeconds = 60;
+    public const double MaximumCut = 10;
+}
+
+/// <summary>
+/// A talent's stacks from hits, spent by a skill's deploy (ADR 0071: Disruptor Rounds). In driven fights, each bullet from a weapon whose
+/// <see cref="Active"/> stat is above 0 landing on a living enemy adds a stack, up to <see cref="Max"/>, and marks that enemy. Each deploy of a
+/// skill the fight plays spends them: every marked living enemy takes each tier's status whose <see cref="SimMarkStackTier.From"/> the stacks
+/// reach, for <see cref="Seconds"/>, and from <see cref="ReachAt"/> stacks so does every living enemy within <see cref="Within"/> metres of a
+/// marked one on the spacing line. A marked enemy's death spends them only from <see cref="ReachAt"/>. Spending clears the stacks and marks.
+/// One row a talent.
+/// </summary>
+public sealed record SimMarkStack
+{
+    public string Talent { get; init; } = "";
+    public string Active { get; init; } = "";
+    public int Max { get; init; }
+    public double Seconds { get; init; }
+    public ImmutableArray<SimMarkStackTier> Tiers { get; init; } = [];
+    /// <summary>The stacks from which a spend reaches the enemies near a marked one, and a marked enemy's death spends them; 0 for never.</summary>
+    public int ReachAt { get; init; }
+    public double Within { get; init; }
+    public const int MaximumMax = 1000;
+    public const double MaximumSeconds = 60, MaximumWithin = 100;
+}
+
+/// <summary>A tier of a talent's stacks (ADR 0071): a spend of at least <see cref="From"/> stacks puts <see cref="Status"/> on.</summary>
+public sealed record SimMarkStackTier
+{
+    public int From { get; init; }
+    public string Status { get; init; } = "";
+}
+
+/// <summary>
+/// A talent's cycle of statuses on each enemy (ADR 0079: Septic Shock). In driven fights, each shot of the talent's weapon landing at least one
+/// pellet on a living enemy, or the dummy, counts one on that enemy. The count reaching a step's <see cref="SimStatusCycleStep.Hit"/> puts its
+/// status on, as the player's, for its base plus its scaled seconds times the share of <see cref="Pellets"/> that the cycle's first counted shot
+/// landed. From <see cref="KeyHit"/> the enemy holds <see cref="Key"/>, which a taken factor reads. Each count up to <see cref="LastHit"/> puts the
+/// cycle's end <see cref="Seconds"/> after it; later shots change nothing, and the first after the end starts a new cycle. A swap doesn't end it.
+/// One row a talent.
+/// </summary>
+public sealed record SimStatusCycle
+{
+    public string Talent { get; init; } = "";
+    /// <summary>The pellets that count as all of a shot's.</summary>
+    public int Pellets { get; init; }
+    public ImmutableArray<SimStatusCycleStep> Steps { get; init; } = [];
+    /// <summary>A true-only selector a taken factor names (<see cref="SimulationRules.TakenFactors"/>), kept off in the player's state.</summary>
+    public string Key { get; init; } = "";
+    public int KeyHit { get; init; }
+    public int LastHit { get; init; }
+    public double Seconds { get; init; }
+    public const int MaximumHits = 1000, MaximumPellets = 100;
+    public const double MaximumSeconds = 60;
+}
+
+/// <summary>
+/// A status a talent puts on the player as its weapon finishes a reload (ADR 0080: Payment in Kind). In driven fights under enemy fire, a finished
+/// reload with stacks on <see cref="Stacks"/>, unless as many as at the last one that did this, takes <see cref="Status"/> off the player, and
+/// <see cref="Delay"/> later puts it on for <see cref="Seconds"/>, ticking at once and every <see cref="Period"/> for <see cref="Share"/> of maximum
+/// armor a stack. The number is forgotten once the stacks run out. Of rules on damage taken, only lockouts hear its ticks. One row a talent.
+/// </summary>
+public sealed record SimSelfStatus
+{
+    public string Talent { get; init; } = "";
+    /// <summary>The key of a stacks rule of the same talent.</summary>
+    public string Stacks { get; init; } = "";
+    public string Status { get; init; } = "";
+    public double Delay { get; init; }
+    public double Seconds { get; init; }
+    public double Period { get; init; }
+    /// <summary>The share of maximum armor one tick takes for each stack.</summary>
+    public double Share { get; init; }
+    public const double MaximumSeconds = 60;
+}
+
+/// <summary>
+/// A talent that holds back part of the damage the player takes (ADR 0079: Tenacity). In driven fights under enemy fire, a headshot kill with the
+/// talent's weapon starts <see cref="Seconds"/>, unless it's running. While it runs, the current share of each enemy hit's and status tick's damage
+/// is held back. The share starts at <see cref="Base"/>, gains with each of the weapon's bullets landing on a living enemy, up to
+/// <see cref="Max"/>, running or not, and loses <see cref="ReloadCut"/> of itself as the weapon's reload starts, down to the base. As the time ends,
+/// what was held, less 1 / <see cref="Kills"/> of it for each kill meanwhile, lands at once, and the share is the base again. One row a talent.
+/// </summary>
+public sealed record SimDamageDelay
+{
+    public string Talent { get; init; } = "";
+    public double Seconds { get; init; }
+    public double Base { get; init; }
+    public double BodyShot { get; init; }
+    public double Headshot { get; init; }
+    public double Max { get; init; }
+    public int Kills { get; init; }
+    public double ReloadCut { get; init; }
+    public const int MaximumKills = 100;
+    public const double MaximumSeconds = 60;
+}
+
+/// <summary>One status of a talent's cycle (ADR 0079): the count that puts it on, and its seconds at no pellets and added at all of them.</summary>
+public sealed record SimStatusCycleStep
+{
+    public int Hit { get; init; }
+    public string Status { get; init; } = "";
+    public double Base { get; init; }
+    public double Scaled { get; init; }
+}
+
+/// <summary>
+/// A talent's primers (ADR 0071: Geri and Freki). In driven fights, a weapon whose <see cref="Damage"/> stat is above 0 fires its first
+/// magazine from the offensive shoulder, and each of its reloads swaps the shoulder (the owner's call). Each of its bullets landing on a living
+/// enemy adds a primer of the magazine's shoulder to that enemy, up to <see cref="Max"/>; one of the other shoulder first detonates the
+/// primers there. Offensive primers deal the damage stat each, as talent damage; defensive ones give the player bonus armor of
+/// <see cref="ArmorShare"/> of their armor each, and raise the player's bullet damage to armor by <see cref="ArmorDamage"/> each, for
+/// <see cref="Seconds"/>. Either doubles at <see cref="DoubleAt"/> primers or more. Primers last until detonated. One row a talent.
+/// </summary>
+public sealed record SimPrimer
+{
+    public string Talent { get; init; } = "";
+    public string Damage { get; init; } = "";
+    public string ArmorShare { get; init; } = "";
+    public string ArmorDamage { get; init; } = "";
+    public int Max { get; init; }
+    public int DoubleAt { get; init; }
+    public double Seconds { get; init; }
+    public const int MaximumMax = 100;
+    public const double MaximumSeconds = 60;
+}
+
+/// <summary>
+/// A talent's copy of a status on the player to its next magazine (ADR 0071: Rule Them All). In driven fights under enemy fire, one of
+/// <see cref="Statuses"/> that an enemy's hit newly puts on the player is kept, the latest winning. The next reload of a weapon whose
+/// <see cref="Share"/> stat is above 0 arms its magazine with it and clears it; a reload with nothing kept ends an armed magazine. The
+/// magazine's first floor(magazine x share) rounds, counted as they leave, hit or miss, each put the status on the living enemy they land on
+/// for <see cref="Seconds"/>, as the player's own. One row a talent.
+/// </summary>
+public sealed record SimStatusCopy
+{
+    public string Talent { get; init; } = "";
+    public string Share { get; init; } = "";
+    public double Seconds { get; init; }
+    public ImmutableArray<string> Statuses { get; init; } = [];
+    public const double MaximumSeconds = 60;
+}
+
+/// <summary>
+/// A talent's charged shot (ADR 0071: Electromagnetic Accelerator). In driven fights, a weapon whose <see cref="Bonus"/> stat is above 0 holds
+/// each shot's charge for <see cref="Seconds"/> after its own cycle, so its shots come that much further apart, and each deals (1 + bonus)
+/// times its damage: the full charge every time (the owner's call, 2026-12-16). One row a talent.
+/// </summary>
+public sealed record SimChargedShot
+{
+    public string Talent { get; init; } = "";
+    public string Bonus { get; init; } = "";
+    public double Seconds { get; init; }
+    /// <summary>The longest hold: the source fires the weapon by itself after 20 s (R254).</summary>
+    public const double MaximumSeconds = 20;
+    public const double MaximumBonus = 10;
 }
 
 /// <summary>
@@ -1964,7 +2598,45 @@ public sealed record SimulationRules
     public ImmutableArray<SimCoverTimer> CoverTimers { get; init; } = [];
     /// <summary>Talents' skill agents: a key while one runs and a cut to running cooldowns (ADR 0056: Overclock).</summary>
     public ImmutableArray<SimSkillAgents> SkillAgents { get; init; } = [];
+    /// <summary>Talents' explosions from the skills the player throws (ADR 0067: Explosive Delivery).</summary>
+    public ImmutableArray<SimSkillExplosion> SkillExplosions { get; init; } = [];
+    /// <summary>The grenades the player can throw in fights (ADR 0077).</summary>
+    public ImmutableArray<SimGrenade> Grenades { get; init; } = [];
+    /// <summary>Talents' grenades back in fights (ADR 0077 stage 3: Hoarder, Mad Bomber, One in the Hand).</summary>
+    public ImmutableArray<SimGrenadeRefill> GrenadeRefills { get; init; } = [];
+    /// <summary>Talents' second hits from grenade bursts on several enemies (ADR 0077 stage 3: Hoarder).</summary>
+    public ImmutableArray<SimGrenadeExtraHit> GrenadeExtraHits { get; init; } = [];
+    /// <summary>Talents' blasts around other enemies from grenade bursts (ADR 0077 stage 4: Fireworks Show).</summary>
+    public ImmutableArray<SimGrenadeFireworks> GrenadeFireworks { get; init; } = [];
+    /// <summary>Prototype augments' second hits (ADR 0068: Echo).</summary>
+    public ImmutableArray<SimHitEcho> HitEchoes { get; init; } = [];
+    /// <summary>Prototype augments' rounds back on a shot (ADR 0068: Paradox).</summary>
+    public ImmutableArray<SimShotRefill> ShotRefills { get; init; } = [];
+    /// <summary>Prototype augments' cooldown cuts on a hit (ADR 0068: Synesthesia).</summary>
+    public ImmutableArray<SimHitCooldownCut> HitCooldownCuts { get; init; } = [];
+    /// <summary>Prototype augments' statuses on a hit (ADR 0068: Amalgam).</summary>
+    public ImmutableArray<SimHitStatus> HitStatuses { get; init; } = [];
+    /// <summary>Prototype augments' cuts to damage taken (ADR 0068: Quantum).</summary>
+    public ImmutableArray<SimTakenCut> TakenCuts { get; init; } = [];
+    /// <summary>Prototype augments' heals from skill damage (ADR 0068: Anomaly).</summary>
+    public ImmutableArray<SimSkillDamageHeal> SkillDamageHeals { get; init; } = [];
     public ImmutableArray<SimNextHitBonus> NextHitBonuses { get; init; } = [];
+    /// <summary>Talents' cuts to their enemies' resistance to a status, on a hit (ADR 0071: Primer Rounds).</summary>
+    public ImmutableArray<SimHitResistanceCut> HitResistanceCuts { get; init; } = [];
+    /// <summary>Talents' charged shots (ADR 0071: Electromagnetic Accelerator).</summary>
+    public ImmutableArray<SimChargedShot> ChargedShots { get; init; } = [];
+    /// <summary>Talents' copies of a status on the player to their next magazine (ADR 0071: Rule Them All).</summary>
+    public ImmutableArray<SimStatusCopy> StatusCopies { get; init; } = [];
+    /// <summary>Talents' primers (ADR 0071: Geri and Freki).</summary>
+    public ImmutableArray<SimPrimer> Primers { get; init; } = [];
+    /// <summary>Talents' stacks from hits, spent by a skill's deploy (ADR 0071: Disruptor Rounds).</summary>
+    public ImmutableArray<SimMarkStack> MarkStacks { get; init; } = [];
+    /// <summary>Talents' cycles of statuses on each enemy (ADR 0079: Septic Shock).</summary>
+    public ImmutableArray<SimStatusCycle> StatusCycles { get; init; } = [];
+    /// <summary>Talents holding back part of the damage the player takes (ADR 0079: Tenacity).</summary>
+    public ImmutableArray<SimDamageDelay> DamageDelays { get; init; } = [];
+    /// <summary>Statuses talents put on the player as a reload finishes (ADR 0080: Payment in Kind).</summary>
+    public ImmutableArray<SimSelfStatus> SelfStatuses { get; init; } = [];
     /// <summary>Talents' kills alternating between two ranges (ADR 0039: Virtuoso's Symphony).</summary>
     public ImmutableArray<SimAlternation> Alternations { get; init; } = [];
     /// <summary>Talents' debuffs passing on at a death (ADR 0013).</summary>
@@ -1974,6 +2646,10 @@ public sealed record SimulationRules
     /// <summary>Statuses enemies' hits put on the player (ADR 0018).</summary>
     public ImmutableArray<SimEnemyStatusDefinition> EnemyStatuses { get; init; } = [];
     public SimArmorKit? ArmorKit { get; init; }
+    /// <summary>The parts of an enemy's body a body pellet lands on, and their damage (ADR 0074).</summary>
+    public SimBodyParts? BodyParts { get; init; }
+    /// <summary>Enemies' resistances to the statuses the player puts on them (ADR 0075).</summary>
+    public ImmutableArray<SimStatusResistance> StatusResistance { get; init; } = [];
 
     /// <summary>
     /// Every talent a fight rule names, in any of the lists above: one place, so a new kind of rule isn't left out of the set talents
@@ -1981,8 +2657,8 @@ public sealed record SimulationRules
     /// </summary>
     public IEnumerable<string> RuleTalents => Triggers.Select(rule => rule.Talent).Concat(TalentDamage.Select(rule => rule.Talent))
         .Concat(Blasts.Select(rule => rule.Talent)).Concat(Spreads.Select(rule => rule.Talent)).Concat(PassOns.Select(rule => rule.Talent))
-        .Concat(Redirects.Select(rule => rule.Talent)).Concat(Traps.Select(rule => rule.Talent)).Concat(HeadshotCycles.Select(rule => rule.Talent)).Concat(Pools.Select(rule => rule.Talent)).Concat(CoverStacks.Select(rule => rule.Talent)).Concat(ArmorPasses.Select(rule => rule.Talent)).Concat(TargetCounts.Select(rule => rule.Talent)).Concat(SkillStacks.Select(rule => rule.Talent)).Concat(BonusArmorStacks.Select(rule => rule.Talent)).Concat(RepairStacks.Select(rule => rule.Talent)).Concat(SwapStacks.Select(rule => rule.Talent)).Concat(SwapCycles.Select(rule => rule.Talent)).Concat(DecoyDraws.Select(rule => rule.Talent)).Concat(SkillsIdle.Select(rule => rule.Talent)).Concat(SkillClocks.Select(rule => rule.Talent)).Concat(CoverTimers.Select(rule => rule.Talent)).Concat(SkillAgents.Select(rule => rule.Talent)).Concat(NextHitBonuses.Select(rule => rule.Talent)).Concat(Alternations.Select(rule => rule.Talent)).Concat(TierKeys.Select(rule => rule.Talent))
-        .Concat(Shares.Select(rule => rule.Talent)).Concat(SkillDamageRepairs.Select(rule => rule.Talent)).Concat(ArmorKit?.Abilities.Select(ability => ability.Talent) ?? []);
+        .Concat(Redirects.Select(rule => rule.Talent)).Concat(Traps.Select(rule => rule.Talent)).Concat(HeadshotCycles.Select(rule => rule.Talent)).Concat(Pools.Select(rule => rule.Talent)).Concat(CoverStacks.Select(rule => rule.Talent)).Concat(ArmorPasses.Select(rule => rule.Talent)).Concat(TargetCounts.Select(rule => rule.Talent)).Concat(SkillStacks.Select(rule => rule.Talent)).Concat(BonusArmorStacks.Select(rule => rule.Talent)).Concat(RepairStacks.Select(rule => rule.Talent)).Concat(SwapStacks.Select(rule => rule.Talent)).Concat(SwapCycles.Select(rule => rule.Talent)).Concat(DecoyDraws.Select(rule => rule.Talent)).Concat(SkillsIdle.Select(rule => rule.Talent)).Concat(SkillClocks.Select(rule => rule.Talent)).Concat(CoverTimers.Select(rule => rule.Talent)).Concat(SkillAgents.Select(rule => rule.Talent)).Concat(NextHitBonuses.Select(rule => rule.Talent)).Concat(HitResistanceCuts.Select(rule => rule.Talent)).Concat(ChargedShots.Select(rule => rule.Talent)).Concat(StatusCopies.Select(rule => rule.Talent)).Concat(Primers.Select(rule => rule.Talent)).Concat(MarkStacks.Select(rule => rule.Talent)).Concat(StatusCycles.Select(rule => rule.Talent)).Concat(DamageDelays.Select(rule => rule.Talent)).Concat(SelfStatuses.Select(rule => rule.Talent)).Concat(Alternations.Select(rule => rule.Talent)).Concat(TierKeys.Select(rule => rule.Talent))
+        .Concat(Shares.Select(rule => rule.Talent)).Concat(SkillDamageRepairs.Select(rule => rule.Talent)).Concat(SkillExplosions.Select(rule => rule.Talent)).Concat(ArmorKit?.Abilities.Select(ability => ability.Talent) ?? []);
 }
 
 public sealed record Theme

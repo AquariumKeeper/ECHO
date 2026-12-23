@@ -5,17 +5,10 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
-/// <summary>
-/// ADR 0036 (the Achilles Pulse), on the committed rows (R163, r163.candidate.1) with their share, pool and critical chance set by each
-/// test: a use marks the enemy being shot for 10 s, and the set share of the weapon's body hits on it deal the headshot multiplier,
-/// spending the zones' health by what they deal.
-/// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public abstract partial class FightTests
 {
-    private const double MarkSeconds = 10;
-
     // The committed pack with the zone share a flat stat, and the zones' health replaced if asked.
-    private static CompiledPackExpressions ZonePack(string share = "1", string? health = "1000000000000", bool key = true, int count = 1)
+    private protected static CompiledPackExpressions ZonePack(string share = "1", string? health = "1000000000000", bool key = true, int count = 1)
     {
         var committed = CommittedPack();
         return Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(committed.Pack with
@@ -39,7 +32,7 @@ public sealed partial class DummyWeaponSimulatorTests
         }).Compiled);
     }
 
-    private static BuildSnapshot ZoneBuild(GamePack pack, string? skill = "skill_achilles_pulse", long rank = 0)
+    private protected static BuildSnapshot ZoneBuild(GamePack pack, string? skill = "skill_achilles_pulse", long rank = 0)
     {
         var build = Equip(pack, "primary_weapon_acr");
         if (skill is null) { return build; }
@@ -47,7 +40,7 @@ public sealed partial class DummyWeaponSimulatorTests
         return rank > 0 ? build.WithSkillUpgrade("skill_slot_1", skill, rank) : build;
     }
 
-    private static DummyFightResult ZoneDummy(CompiledPackExpressions pack, BuildSnapshot build, string head = "0", SimulationMode mode = SimulationMode.Random,
+    private protected static DummyFightResult ZoneDummy(CompiledPackExpressions pack, BuildSnapshot build, string head = "0", SimulationMode mode = SimulationMode.Random,
         double duration = 20, int fights = 1) =>
         DummyWeaponSimulator.Run(pack, build, Context.Add("practical_hit_rate", "100").Add("practical_headshot_share", head), new()
         {
@@ -59,7 +52,7 @@ public sealed partial class DummyWeaponSimulatorTests
             CaptureFirstFightEvents = true
         }, TestContext.Current.CancellationToken);
 
-    private static DummyFightResult ZoneTargets(CompiledPackExpressions pack, BuildSnapshot build, ImmutableDictionary<string, string>? settings = null,
+    private protected static DummyFightResult ZoneTargets(CompiledPackExpressions pack, BuildSnapshot build, ImmutableDictionary<string, string>? settings = null,
         string target = "6", double duration = 20, double after = 0, string enemyHits = "0") =>
         DummyWeaponSimulator.RunAgainstTargets(pack, build, (settings ?? Context).Add("practical_hit_rate", "100").Add("practical_headshot_share", "0")
             .Add("enemy_target", target).Add("enemy_difficulty", "1").Add("enemy_hit_rate", enemyHits), new()
@@ -76,8 +69,18 @@ public sealed partial class DummyWeaponSimulatorTests
                 CaptureFirstFightEvents = true
             }, cancellationToken: TestContext.Current.CancellationToken);
 
-    private static DummyEvent[] ZoneShots(DummyFightResult result) => [.. result.FirstFightEvents.Where(entry => entry.Kind == DummyEventKind.Shot && entry.Damage > 0)];
-    private static double[] Amounts(IEnumerable<DummyEvent> shots) => [.. shots.Select(shot => Math.Round(shot.Damage, 3)).Distinct().Order()];
+    private protected static DummyEvent[] ZoneShots(DummyFightResult result) => [.. result.FirstFightEvents.Where(entry => entry.Kind == DummyEventKind.Shot && entry.Damage > 0)];
+    private protected static double[] Amounts(IEnumerable<DummyEvent> shots) => [.. shots.Select(shot => Math.Round(shot.Damage, 3)).Distinct().Order()];
+}
+
+/// <summary>
+/// ADR 0036 (the Achilles Pulse), on the committed rows (R163, r163.candidate.1) with their share, pool and critical chance set by each
+/// test: a use marks the enemy being shot for 10 s, and the set share of the weapon's body hits on it deal the headshot multiplier,
+/// spending the zones' health by what they deal.
+/// </summary>
+public sealed class ZoneMarkTests : FightTests
+{
+    private const double MarkSeconds = 10;
 
     [Fact]
     public void AZoneHitDealsHeadshotDamageForTheMark()
@@ -356,10 +359,11 @@ public sealed partial class DummyWeaponSimulatorTests
     }
 
     [Fact]
-    public void ZoneHitsBuildBreadbasketAndNeverSpendIt()
+    public void ZoneHitsAreWeakPointsAndBuildNoBreadbasket()
     {
-        // Breadbasket gains a stack of +55% headshot damage on each body hit, up to 3, spent by a headshot. A zone hit takes the headshot
-        // damage in its multiplier and stays a body hit, so with no headshots the stacks build and stay within the mark.
+        // Breadbasket gains a stack of +55% headshot damage on each torso or arm hit, up to 3, spent by a headshot. A zone hit takes the
+        // headshot damage in its multiplier and stays a body hit, but it's a weak point, on no part (ADR 0074, R266): with every body hit
+        // on a zone, the stacks never build within the mark. Before R266 they built on body hits, zone hits too.
         var pack = ZonePack();
         var tough = Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(pack.Pack with
         {
@@ -378,7 +382,7 @@ public sealed partial class DummyWeaponSimulatorTests
         Assert.Equal([1.55], Multiples(plain, "skill_achilles_pulse").Distinct());
         var breadbasket = plain.WithTalentSelection("primary_weapon", "talent", "weapon_talent_breadbasket");
         Assert.Equal([1], Multiples(breadbasket, null).Distinct());
-        Assert.Equal([1.55, 2.1, 2.65, .. Enumerable.Repeat(3.2, 27)], Multiples(breadbasket, "skill_achilles_pulse"));
+        Assert.Equal([1.55], Multiples(breadbasket, "skill_achilles_pulse").Distinct());
     }
 
     [Fact]

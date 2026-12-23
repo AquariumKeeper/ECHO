@@ -6,7 +6,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// ADR 0044: Feedback Loop's row (R189, on R187's readings and the owner's calls): 20 s of feedback_loop_active on a skill's use while the other skill cools, at most every
 /// feedback_loop_cooldown seconds, taking 30 s off the other skill's cooldown. The four-piece's bonus is Skill Damage and Repair Skills.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class HardWiredPackTests : FightTests
 {
     private static readonly SimTriggerDefinition FeedbackLoopRule = new()
     {

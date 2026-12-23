@@ -93,3 +93,5 @@ rows set it.
 - Builds with a Shock Trap take less incoming damage in fights under incoming fire, by the shocked enemy's share of it. Builds whose talents read a status gain where a
   control skill now supplies it.
 - ADR 0016's point 6, control skills' areas, gets something to act on.
+- Corrected 2026-12-22: R274 reads blind and disorient as stopping an enemy's fire, and burn a normal or veteran enemy's. The owner chose to
+  play them so (ADR 0078, call 1).

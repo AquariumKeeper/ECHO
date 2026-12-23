@@ -1430,6 +1430,80 @@ public sealed class PackValidatorTests
             d => d.Code == "bad-sim-trigger" && d.Path == "simulation.triggers[2].key");
     }
 
+    [Fact]
+    public void ShockRoundsFieldsValidateAndRoundTrip()
+    {
+        // ADR 0069 (St. Elmo's Engine): every so many hits, not while its own rounds are fired, a magazine less one at the next completed reload.
+        var shock = PackValidator.Load(PackWriter.Write(WithRounds(rule => rule with { On = "hit", WhileKey = "", Every = 0, Count = 100, WhileOff = "rounds_on", AtReloadEnd = true, LessRounds = 1 })));
+        Assert.Empty(shock.Diagnostics);
+        var read = shock.Compiled!.Pack.Simulation.Triggers[2];
+        Assert.Equal((100L, "rounds_on", true, 1L), (read.Count, read.WhileOff, read.AtReloadEnd, read.LessRounds));
+        // A count of one, or rounds short of the magazine out of range, is refused as the rule's shape.
+        foreach (var bad in new Func<SimTriggerDefinition, SimTriggerDefinition>[]
+        {
+            rule => rule with { Count = 1 }, rule => rule with { LessRounds = -1 }, rule => rule with { LessRounds = SimTriggerDefinition.MaximumLessRounds + 1 }
+        })
+        { Assert.Contains(PackValidator.Validate(WithRounds(bad)).Diagnostics, d => d.Code == "bad-sim-trigger" && d.Path == "simulation.triggers[2]"); }
+        // whileOff names a rounds key, on a rounds rule; atReloadEnd and lessRounds go on rounds rules only.
+        Assert.Contains(PackValidator.Validate(WithRounds(rule => rule with { WhileOff = "overwatch_active" })).Diagnostics,
+            d => d.Code == "bad-sim-trigger" && d.Path == "simulation.triggers[2].whileOff");
+        var buff = new SimTriggerDefinition { Talent = "talent_killer", Key = "overwatch_active", On = "kill", Kind = "buff", Duration = 2 };
+        Assert.Contains(PackValidator.Validate(WithRounds(rule => rule, buff with { WhileOff = "rounds_on" })).Diagnostics,
+            d => d.Code == "bad-sim-trigger" && d.Path == "simulation.triggers[3].whileOff");
+        Assert.Contains(PackValidator.Validate(WithRounds(rule => rule, buff with { AtReloadEnd = true })).Diagnostics,
+            d => d.Code == "bad-sim-trigger" && d.Path == "simulation.triggers[3].atReloadEnd");
+        Assert.Contains(PackValidator.Validate(WithRounds(rule => rule, buff with { LessRounds = 1 })).Diagnostics,
+            d => d.Code == "bad-sim-trigger" && d.Path == "simulation.triggers[3].lessRounds");
+    }
+
+    [Fact]
+    public void RoundsGrantFieldsValidateAndRoundTrip()
+    {
+        // ADR 0072 (Reassigned): 1 round, to the secondary's weapon, of rounds_on or rounds_two at random.
+        GamePack Two(GamePack pack) => pack with { Selectors = [.. pack.Selectors, new() { ID = "rounds_two", Name = "Rounds two", Values = ["true"], Section = "Talents", Description = "Another kind" }] };
+        SimTriggerDefinition Grant(SimTriggerDefinition rule) => rule with { WhileKey = "", GrantRounds = 1, ToSlot = "secondary_weapon", OneOf = ["rounds_two"] };
+        var loaded = PackValidator.Load(PackWriter.Write(Two(WithRounds(Grant))));
+        Assert.Empty(loaded.Diagnostics);
+        var read = loaded.Compiled!.Pack.Simulation.Triggers[2];
+        Assert.Equal((1L, "secondary_weapon", "rounds_two"), (read.GrantRounds, read.ToSlot, Assert.Single(read.OneOf)));
+        Assert.Empty(PackValidator.Validate(Two(WithRounds(rule => rule with { GrantRounds = 100 }))).Diagnostics);
+        foreach (var field in new[] { "grantRounds", "toSlot", "oneOf" })
+        { Assert.DoesNotContain(field, System.Text.Encoding.UTF8.GetString(PackWriter.Write(WithRounds(rule => rule))[PackFiles.Simulation].Span), StringComparison.Ordinal); }
+        // Out of range, beside a magazine's fields, a slot without a count, its own key, a repeat or its own gate is refused as the rule's shape.
+        foreach (var bad in new Func<SimTriggerDefinition, SimTriggerDefinition>[]
+        {
+            rule => rule with { GrantRounds = -1 }, rule => rule with { GrantRounds = SimTriggerDefinition.MaximumGrantRounds + 1 },
+            rule => Grant(rule) with { LessRounds = 1 }, rule => Grant(rule) with { MaxMagazines = 1 }, rule => Grant(rule) with { AtReloadEnd = true },
+            rule => rule with { ToSlot = "secondary_weapon" }, rule => Grant(rule) with { OneOf = ["rounds_on"] },
+            rule => Grant(rule) with { OneOf = ["rounds_two", "rounds_two"] }, rule => Grant(rule) with { WhileKey = "rounds_two" }
+        })
+        { Assert.Contains(PackValidator.Validate(Two(WithRounds(bad))).Diagnostics, d => d.Code == "bad-sim-trigger" && d.Path == "simulation.triggers[2]"); }
+        // The slot is a weapon slot, each other kind a true-only selector no other kind of rule holds, and none goes on another kind of rule.
+        Assert.Contains(PackValidator.Validate(Two(WithRounds(rule => Grant(rule) with { ToSlot = "mask" }))).Diagnostics,
+            d => d.Code == "bad-sim-trigger" && d.Path == "simulation.triggers[2].toSlot");
+        Assert.Contains(PackValidator.Validate(Two(WithRounds(rule => Grant(rule) with { OneOf = ["headshot_mode"] }))).Diagnostics,
+            d => d.Code == "bad-sim-trigger" && d.Path == "simulation.triggers[2].oneOf");
+        var buff = new SimTriggerDefinition { Talent = "talent_killer", Key = "rounds_two", On = "kill", Kind = "buff", Duration = 2 };
+        Assert.Contains(PackValidator.Validate(Two(WithRounds(Grant, buff))).Diagnostics, d => d.Code == "bad-sim-trigger" && d.Path == "simulation.triggers[2].oneOf");
+        var other = buff with { Key = "overwatch_active" };
+        foreach (var (wrong, field) in new[] { (other with { GrantRounds = 1 }, "grantRounds"), (other with { ToSlot = "secondary_weapon" }, "toSlot"), (other with { OneOf = ["rounds_two"] }, "oneOf") })
+        {
+            Assert.Contains(PackValidator.Validate(Two(WithRounds(rule => rule, wrong))).Diagnostics,
+                d => d.Code == "bad-sim-trigger" && d.Path == "simulation.triggers[3]." + field);
+        }
+        // A oneOf key is a rounds key like the rule's own: a status rule may gate on it and a rounds rule's whileOff name it, but a rule's requires
+        // can't read it, nor can a selector default stand behind it.
+        var bleed = new SimTriggerDefinition { Talent = "talent_killer", Key = "bleeding_key", On = "hit", Kind = "status", Status = "bleeding", Duration = 7, ApplyOnHit = true, WhileKey = "rounds_two" };
+        var gated = Two(WithRounds(rule => Grant(rule) with { WhileOff = "rounds_two" }, bleed));
+        gated = gated with { Selectors = [.. gated.Selectors, new() { ID = "bleeding_key", Name = "Bleeding", Values = ["true"], Section = "Talents", Description = "Bleeding" }] };
+        Assert.Empty(PackValidator.Validate(gated).Diagnostics);
+        var reading = buff with { Key = "overwatch_active", RequiresContext = ImmutableDictionary<string, string>.Empty.Add("rounds_two", "true") };
+        Assert.Contains(PackValidator.Validate(Two(WithRounds(Grant, reading))).Diagnostics, d => d.Code == "bad-sim-trigger" && d.Path == "simulation.triggers[3].requires.rounds_two");
+        var defaulted = Two(WithRounds(Grant));
+        defaulted = defaulted with { Selectors = [.. defaulted.Selectors.Select(selector => selector.ID == "rounds_two" ? selector with { Default = "true" } : selector)] };
+        Assert.Contains(PackValidator.Validate(defaulted).Diagnostics, d => d.Code == "selector-default" && d.Path == "selectors.rounds_two.default");
+    }
+
     // ADR 0044's Feedback Loop shape: a buff on skill_use while another skill cools, with its cooldown from a stat.
     private static GamePack WithLoop(Func<SimTriggerDefinition, SimTriggerDefinition> change) => Pack with
     {
@@ -2326,6 +2400,63 @@ public sealed class PackValidatorTests
     }
 
     [Fact]
+    public void ASkillRulesLineAndReachAreCheckedAndRoundTrip()
+    {
+        // ADR 0070: spaced impacts along the line, each with an area, the use ending after its delayed impacts land (the Bombardier Drone);
+        // and impacts landing together on each enemy within reach (the Shrapnel Trap's stuck mines).
+        var rule = Pack.Simulation.Skills.Single() with { Rate = "", Window = "" };
+        GamePack With(SimSkillDefinition row) => Pack with { Simulation = Pack.Simulation with { Skills = [row] } };
+        var bombs = rule with
+        {
+            Impacts = "damage",
+            ImpactInterval = "duration",
+            ImpactSpacing = "duration",
+            Area = "duration",
+            ImpactDelay = 0.5,
+            CooldownFromEnd = true,
+            EndDelay = 0.75
+        };
+        var mines = rule with
+        {
+            Impacts = "damage",
+            ImpactsWithin = "duration",
+            Area = "duration",
+            ImpactDelay = 1.75
+        };
+        // A trap lasting after its mines land, its cooldown from its end.
+        var trap = mines with { CooldownFromEnd = true, EndDelay = 2, Lasts = "duration" };
+        // And one ending sooner when its mines take its capacity.
+        var full = trap with { Capacity = "damage", FullEnd = 2.6 };
+        foreach (var row in new[] { bombs, mines, trap, full })
+        {
+            var loaded = PackValidator.Load(PackWriter.Write(With(row)));
+            Assert.Empty(loaded.Diagnostics);
+            Assert.Equal(row, Assert.Single(loaded.Compiled!.Pack.Simulation.Skills));
+        }
+        int Errors(SimSkillDefinition row, string field) => PackValidator.Validate(With(row)).Diagnostics.Count(diagnostic => diagnostic.Code == "bad-sim-skill" && diagnostic.Path.EndsWith(field, StringComparison.Ordinal));
+        Assert.Equal(1, Errors(bombs with { Area = "", AreaFull = "" }, ".impactSpacing"));
+        Assert.Equal(1, Errors(bombs with { ImpactInterval = "" }, ".impactSpacing"));
+        Assert.Equal(1, Errors(bombs with { Status = "burning" }, ".impactSpacing"));
+        Assert.Equal(1, Errors(bombs with { ImpactsWithin = "duration" }, ".impactSpacing"));
+        Assert.Equal(1, Errors(bombs with { ImpactSpacing = "missing" }, "]"));
+        Assert.Equal(1, Errors(mines with { ImpactInterval = "duration" }, ".impactsWithin"));
+        Assert.Equal(1, Errors(mines with { Rate = "dps", Window = "duration" }, ".impactsWithin"));
+        Assert.Equal(1, Errors(mines with { Targets = "damage", Area = "" }, ".impactsWithin"));
+        Assert.Equal(1, Errors(mines with { Lasts = "duration" }, ".lasts"));
+        Assert.Equal(1, Errors(trap with { Window = "duration" }, ".lasts"));
+        Assert.Equal(1, Errors(trap with { Impact = "", Impacts = "", ImpactsWithin = "", Area = "", Rate = "dps", Window = "duration", ImpactDelay = 0 }, ".lasts"));
+        Assert.Equal(1, Errors(trap with { Lasts = "missing" }, "]"));
+        Assert.Equal(1, Errors(full with { FullEnd = 0 }, ".capacity"));
+        Assert.Equal(1, Errors(full with { FullEnd = 1.5 }, ".capacity"));
+        Assert.Equal(1, Errors(trap with { FullEnd = 2.6 }, ".capacity"));
+        Assert.Equal(1, Errors(full with { Lasts = "", CooldownFromEnd = false, EndDelay = 0 }, ".capacity"));
+        Assert.Equal(1, Errors(full with { Capacity = "missing" }, "]"));
+        // The use must end no sooner than its delayed impacts land, with no window of its own.
+        Assert.Equal(1, Errors(bombs with { EndDelay = 0.25 }, "]"));
+        Assert.Equal(1, Errors(bombs with { Rate = "dps", Window = "duration" }, "]"));
+    }
+
+    [Fact]
     public void ASkillRulesOutrightKillIsCheckedAndRoundTrips()
     {
         // ADR 0029: a chance output, enemy_target profiles once each, and a delay, together beside an impact.
@@ -2372,6 +2503,279 @@ public sealed class PackValidatorTests
         Assert.Equal(1, Errors(With(bonus with { Window = 0 }), "bad-sim-next-hit-bonus"));
         Assert.Equal(1, Errors(With(bonus with { Window = 601 }), "bad-sim-next-hit-bonus"));
         Assert.Equal(1, Errors(With(bonus with { Cap = "nothing" }), "unknown-stat"));
+    }
+
+    [Fact]
+    public void AHitResistanceCutIsCheckedAndRoundTrips()
+    {
+        // ADR 0071 (Primer Rounds): a known talent, once, a fight status, a known cut stat, above 0 up to 60 s.
+        var cut = new SimHitResistanceCut { Talent = "talent_killer", Status = "burning", Cut = "weapon_damage", Seconds = 5 };
+        GamePack With(params SimHitResistanceCut[] rows) => Pack with { Simulation = Pack.Simulation with { HitResistanceCuts = [.. rows] } };
+        var loaded = PackValidator.Load(PackWriter.Write(With(cut)));
+        Assert.Empty(loaded.Diagnostics);
+        Assert.Equal(cut, Assert.Single(loaded.Compiled!.Pack.Simulation.HitResistanceCuts));
+        Assert.Contains("talent_killer", loaded.Compiled.Pack.Simulation.RuleTalents);
+        Assert.DoesNotContain("hitResistanceCuts", System.Text.Encoding.UTF8.GetString(PackWriter.Write(Pack)[PackFiles.Simulation].Span), StringComparison.Ordinal);
+        int Errors(GamePack pack, string code) => PackValidator.Validate(pack).Diagnostics.Count(diagnostic => diagnostic.Code == code);
+        Assert.Equal(1, Errors(With(cut with { Talent = "nothing" }), "bad-sim-hit-resistance-cut"));
+        Assert.Equal(1, Errors(With(cut, cut with { Status = "bleeding" }), "bad-sim-hit-resistance-cut"));
+        Assert.Equal(1, Errors(With(cut with { Status = "nothing" }), "bad-sim-hit-resistance-cut"));
+        // An enemy holds one cut a status: two talents can't cut the same one.
+        Assert.Equal(1, Errors(With(cut, cut with { Talent = "talent_holster" }), "bad-sim-hit-resistance-cut"));
+        Assert.Equal(1, Errors(With(cut with { Seconds = 0 }), "bad-sim-hit-resistance-cut"));
+        Assert.Equal(1, Errors(With(cut with { Seconds = 61 }), "bad-sim-hit-resistance-cut"));
+        Assert.Equal(1, Errors(With(cut with { Seconds = double.NaN }), "bad-sim-hit-resistance-cut"));
+        Assert.Equal(1, Errors(With(cut with { Cut = "nothing" }), "unknown-stat"));
+    }
+
+    [Fact]
+    public void APrimerRowIsCheckedAndRoundTrips()
+    {
+        // ADR 0071 (Geri and Freki): a known talent, once, three known stats, 1 to 100 primers, doubling at 1 up to that, above 0 up to 60 s.
+        var row = new SimPrimer { Talent = "talent_killer", Damage = "weapon_damage", ArmorShare = "armor", ArmorDamage = "weapon_rpm", Max = 10, DoubleAt = 10, Seconds = 5 };
+        GamePack With(params SimPrimer[] rows) => Pack with { Simulation = Pack.Simulation with { Primers = [.. rows] } };
+        var loaded = PackValidator.Load(PackWriter.Write(With(row)));
+        Assert.Empty(loaded.Diagnostics);
+        Assert.Equal(row, Assert.Single(loaded.Compiled!.Pack.Simulation.Primers));
+        Assert.Contains("talent_killer", loaded.Compiled.Pack.Simulation.RuleTalents);
+        Assert.DoesNotContain("\"primers\"", System.Text.Encoding.UTF8.GetString(PackWriter.Write(Pack)[PackFiles.Simulation].Span), StringComparison.Ordinal);
+        int Errors(GamePack pack, string code) => PackValidator.Validate(pack).Diagnostics.Count(diagnostic => diagnostic.Code == code);
+        Assert.Equal(1, Errors(With(row with { Talent = "nothing" }), "bad-sim-primer"));
+        Assert.Equal(1, Errors(With(row, row), "bad-sim-primer"));
+        Assert.Equal(1, Errors(With(row with { Max = 0 }), "bad-sim-primer"));
+        Assert.Equal(1, Errors(With(row with { Max = 101, DoubleAt = 1 }), "bad-sim-primer"));
+        Assert.Equal(1, Errors(With(row with { DoubleAt = 0 }), "bad-sim-primer"));
+        Assert.Equal(1, Errors(With(row with { DoubleAt = 11 }), "bad-sim-primer"));
+        Assert.Equal(0, Errors(With(row with { DoubleAt = 1 }), "bad-sim-primer"));
+        Assert.Equal(1, Errors(With(row with { Seconds = 0 }), "bad-sim-primer"));
+        Assert.Equal(1, Errors(With(row with { Seconds = 61 }), "bad-sim-primer"));
+        Assert.Equal(1, Errors(With(row with { Damage = "nothing" }), "unknown-stat"));
+        Assert.Equal(1, Errors(With(row with { ArmorShare = "nothing" }), "unknown-stat"));
+        Assert.Equal(1, Errors(With(row with { ArmorDamage = "nothing" }), "unknown-stat"));
+    }
+
+    [Fact]
+    public void ASelfStatusRowIsCheckedAndRoundTrips()
+    {
+        // ADR 0080 (Payment in Kind): a known talent, once, the key of one of its stacks rules, a fight status, and times and a share within bounds.
+        var rule = new SimTriggerDefinition { Talent = "talent_killer", Key = "stacks", Kind = "stacks", On = "hit", Max = 100, Duration = 10 };
+        var row = new SimSelfStatus { Talent = "talent_killer", Stacks = "stacks", Status = "bleeding", Delay = 0.6, Seconds = 10, Period = 0.5, Share = 0.00025 };
+        GamePack With(params SimSelfStatus[] rows) => Pack with { Simulation = Pack.Simulation with { Triggers = [rule], SelfStatuses = [.. rows] } };
+        var loaded = PackReader.Read(PackWriter.Write(With(row)));
+        Assert.Equal(row, Assert.Single(loaded.Pack!.Simulation.SelfStatuses));
+        Assert.Contains("talent_killer", loaded.Pack.Simulation.RuleTalents);
+        Assert.DoesNotContain("selfStatuses", System.Text.Encoding.UTF8.GetString(PackWriter.Write(Pack)[PackFiles.Simulation].Span), StringComparison.Ordinal);
+        string[] Paths(GamePack pack) => [.. PackValidator.Validate(pack).Diagnostics.Where(diagnostic => diagnostic.Code == "bad-sim-self-status").Select(diagnostic => diagnostic.Path)];
+        void Wrong(string field, SimSelfStatus changed) => Assert.Equal(["simulation.selfStatuses[0]." + field], Paths(With(changed)));
+        Assert.Empty(Paths(With(row)));
+        Assert.Equal(["simulation.selfStatuses[0].talent", "simulation.selfStatuses[0].stacks"], Paths(With(row with { Talent = "nothing" })));
+        Assert.Equal(["simulation.selfStatuses[1].talent"], Paths(With(row, row)));
+        Wrong("stacks", row with { Stacks = "nothing" });
+        Wrong("status", row with { Status = "nothing" });
+        Wrong("delay", row with { Delay = -1 });
+        Wrong("delay", row with { Delay = 61 });
+        Wrong("seconds", row with { Seconds = 0 });
+        Wrong("seconds", row with { Seconds = 61 });
+        Wrong("period", row with { Period = 0.01 });
+        Wrong("period", row with { Period = 11 });
+        Wrong("period", row with { Period = double.NaN });
+        Wrong("share", row with { Share = 0 });
+        Wrong("share", row with { Share = 1.1 });
+        Assert.Empty(Paths(With(row with { Delay = 0, Seconds = 60, Period = 60, Share = 1 })));
+        // It puts its status on the player, so a rule waiting for one can gain.
+        int Unapplied(GamePack pack) => PackValidator.Validate(pack with { Simulation = pack.Simulation with { EnemyStatuses = [], Triggers = [.. pack.Simulation.Triggers, Pack.Simulation.Triggers[0] with { WhilePlayerStatus = "bleeding" }] } })
+            .Diagnostics.Count(diagnostic => diagnostic.Code == "sim-player-status-unapplied");
+        Assert.Equal((1, 0), (Unapplied(With()), Unapplied(With(row))));
+    }
+
+    [Fact]
+    public void ADamageDelayRowIsCheckedAndRoundTrips()
+    {
+        // ADR 0079 (Tenacity): a known talent, once, above 0 up to 60 s, shares from 0 to 1 with the base up to the most, and 1 to 100 kills.
+        var row = new SimDamageDelay { Talent = "talent_killer", Seconds = 15, Base = 0.4, BodyShot = 0.01, Headshot = 0.05, Max = 0.8, Kills = 3, ReloadCut = 0.3333 };
+        GamePack With(params SimDamageDelay[] rows) => Pack with { Simulation = Pack.Simulation with { DamageDelays = [.. rows] } };
+        var loaded = PackValidator.Load(PackWriter.Write(With(row)));
+        Assert.Empty(loaded.Diagnostics);
+        Assert.Equal(row, Assert.Single(loaded.Compiled!.Pack.Simulation.DamageDelays));
+        Assert.Contains("talent_killer", loaded.Compiled.Pack.Simulation.RuleTalents);
+        Assert.DoesNotContain("damageDelays", System.Text.Encoding.UTF8.GetString(PackWriter.Write(Pack)[PackFiles.Simulation].Span), StringComparison.Ordinal);
+        string[] Paths(GamePack pack) => [.. PackValidator.Validate(pack).Diagnostics.Where(diagnostic => diagnostic.Code == "bad-sim-damage-delay").Select(diagnostic => diagnostic.Path)];
+        void Wrong(string field, SimDamageDelay changed) => Assert.Equal(["simulation.damageDelays[0]." + field], Paths(With(changed)));
+        Wrong("talent", row with { Talent = "nothing" });
+        Assert.Equal(["simulation.damageDelays[1].talent"], Paths(With(row, row)));
+        Wrong("seconds", row with { Seconds = 0 });
+        Wrong("seconds", row with { Seconds = 61 });
+        Wrong("base", row with { Base = -0.1 });
+        Wrong("base", row with { Base = 0.9 });
+        Wrong("bodyShot", row with { BodyShot = double.NaN });
+        Wrong("headshot", row with { Headshot = 1.1 });
+        Wrong("max", row with { Max = 0 });
+        Wrong("max", row with { Max = 1.1 });
+        Wrong("kills", row with { Kills = 0 });
+        Wrong("kills", row with { Kills = 101 });
+        Wrong("reloadCut", row with { ReloadCut = 1.1 });
+        Assert.Empty(Paths(With(row with { Base = 1, Max = 1, BodyShot = 0, Headshot = 0, Kills = 1, ReloadCut = 1, Seconds = 60 })));
+    }
+
+    [Fact]
+    public void AStatusCycleRowIsCheckedAndRoundTrips()
+    {
+        // ADR 0079 (Septic Shock): a known talent, once, 1 to 100 pellets, steps rising from 1 up to the last hit with fight statuses and lengths
+        // together above 0 up to 60 s, and a key of its own that a taken factor names.
+        var row = new SimStatusCycle
+        {
+            Talent = "talent_killer",
+            Pellets = 8,
+            Steps = [new() { Hit = 2, Status = "poisoned", Base = 1.75, Scaled = 3.9375 }, new() { Hit = 6, Status = "shocked", Base = 0, Scaled = 5 }],
+            Key = "cycle_key",
+            KeyHit = 8,
+            LastHit = 9,
+            Seconds = 10
+        };
+        SelectorDefinition Flag(string id) => new() { ID = id, Name = id, Values = ["true"], Section = "Talents", Description = id };
+        GamePack Keyed(params SimStatusCycle[] rows) => Pack with
+        {
+            Selectors = [.. Pack.Selectors, Flag("cycle_key"), Flag("other_key")],
+            Simulation = Pack.Simulation with
+            {
+                StatusCycles = [.. rows],
+                TakenFactors = [new() { Key = "cycle_key", Stat = "weapon_damage" }],
+                StatusDamage = [new() { Status = "poisoned", Tick = "weapon_damage", Period = 1 }]
+            }
+        };
+        var loaded = PackValidator.Load(PackWriter.Write(Keyed(row)));
+        Assert.Empty(loaded.Diagnostics);
+        var read = Assert.Single(loaded.Compiled!.Pack.Simulation.StatusCycles);
+        Assert.Equal(row with { Steps = [] }, read with { Steps = [] });
+        Assert.Equal(row.Steps, read.Steps);
+        Assert.Contains("talent_killer", loaded.Compiled.Pack.Simulation.RuleTalents);
+        Assert.DoesNotContain("statusCycles", System.Text.Encoding.UTF8.GetString(PackWriter.Write(Pack)[PackFiles.Simulation].Span), StringComparison.Ordinal);
+        string[] Paths(GamePack pack) => [.. PackValidator.Validate(pack).Diagnostics.Where(diagnostic => diagnostic.Code == "bad-sim-status-cycle").Select(diagnostic => diagnostic.Path)];
+        void Wrong(string field, SimStatusCycle changed) => Assert.Equal(["simulation.statusCycles[0]." + field], Paths(Keyed(changed)));
+        SimStatusCycle Step(int hit, string status, double from, double scaled) => row with { Steps = [new() { Hit = hit, Status = status, Base = from, Scaled = scaled }] };
+        Wrong("talent", row with { Talent = "nothing" });
+        Assert.Equal(["simulation.statusCycles[1].talent", "simulation.statusCycles[1].key"], Paths(Keyed(row, row)));
+        Wrong("pellets", row with { Pellets = 0 });
+        Wrong("pellets", row with { Pellets = 101 });
+        Wrong("lastHit", row with { LastHit = 1001 });
+        Wrong("seconds", row with { Seconds = 0 });
+        Wrong("seconds", row with { Seconds = 61 });
+        Wrong("steps", row with { Steps = [] });
+        Wrong("steps[0].hit", Step(0, "poisoned", 1, 1));
+        Wrong("steps[0].hit", Step(10, "poisoned", 1, 1));
+        Wrong("steps[1].hit", row with { Steps = [row.Steps[0], row.Steps[1] with { Hit = 2 }] });
+        Wrong("steps[0].status", Step(2, "nothing", 1, 1));
+        // A status that ticks needs its damage row.
+        Wrong("steps[0].status", Step(2, "bleeding", 1, 1));
+        Wrong("steps[0].base", Step(2, "poisoned", 0, 0));
+        Wrong("steps[0].base", Step(2, "poisoned", -1, 5));
+        Wrong("steps[0].base", Step(2, "poisoned", 50, 11));
+        Wrong("keyHit", row with { KeyHit = 0 });
+        Wrong("keyHit", row with { KeyHit = 10 });
+        // A key no factor names, that isn't a true-only selector, or that a rule holds or gates on.
+        Wrong("key", row with { Key = "other_key" });
+        Wrong("key", row with { Key = "headshot_mode" });
+        var keyed = Keyed(row);
+        void Clashes(SimTriggerDefinition rule) => Assert.Equal(["simulation.statusCycles[0].key"],
+            Paths(keyed with { Simulation = keyed.Simulation with { Triggers = [.. keyed.Simulation.Triggers, rule] } }));
+        Clashes(new() { Talent = "talent_killer", Key = "cycle_key", On = "hit", Kind = "buff", Duration = 5, ResetOn = "target_death" });
+        Clashes(new() { Talent = "talent_killer", Key = "other_key", On = "hit", Kind = "buff", Duration = 5, WhileKey = "cycle_key" });
+    }
+
+    [Fact]
+    public void AMarkStackRowIsCheckedAndRoundTrips()
+    {
+        // ADR 0071 (Disruptor Rounds): a known talent, once, a known stat, 1 to 1000 stacks, above 0 up to 60 s, tiers rising from 1 up to
+        // the stacks with fight statuses, and a reach from 1 up to the stacks (or 0 for none) with metres only when it has one.
+        var row = new SimMarkStack
+        {
+            Talent = "talent_killer",
+            Active = "weapon_damage",
+            Max = 50,
+            Seconds = 5,
+            Tiers = [new() { From = 11, Status = "bleeding" }, new() { From = 26, Status = "burning" }],
+            ReachAt = 50,
+            Within = 10
+        };
+        GamePack With(params SimMarkStack[] rows) => Pack with { Simulation = Pack.Simulation with { MarkStacks = [.. rows] } };
+        var loaded = PackValidator.Load(PackWriter.Write(With(row)));
+        Assert.Empty(loaded.Diagnostics);
+        var read = Assert.Single(loaded.Compiled!.Pack.Simulation.MarkStacks);
+        Assert.Equal(row with { Tiers = [] }, read with { Tiers = [] });
+        Assert.Equal(row.Tiers, read.Tiers);
+        Assert.Contains("talent_killer", loaded.Compiled.Pack.Simulation.RuleTalents);
+        var unreached = PackValidator.Load(PackWriter.Write(With(row with { ReachAt = 0, Within = 0 })));
+        Assert.Empty(unreached.Diagnostics);
+        Assert.Equal(0, Assert.Single(unreached.Compiled!.Pack.Simulation.MarkStacks).ReachAt);
+        Assert.DoesNotContain("markStacks", System.Text.Encoding.UTF8.GetString(PackWriter.Write(Pack)[PackFiles.Simulation].Span), StringComparison.Ordinal);
+        int Errors(GamePack pack, string code) => PackValidator.Validate(pack).Diagnostics.Count(diagnostic => diagnostic.Code == code);
+        Assert.Equal(1, Errors(With(row with { Talent = "nothing" }), "bad-sim-mark-stack"));
+        Assert.Equal(1, Errors(With(row, row), "bad-sim-mark-stack"));
+        Assert.Equal(1, Errors(With(row with { Active = "nothing" }), "unknown-stat"));
+        Assert.Equal(1, Errors(With(row with { Max = 0, Tiers = [new() { From = 1, Status = "bleeding" }], ReachAt = 0, Within = 0 }), "bad-sim-mark-stack"));
+        Assert.Equal(1, Errors(With(row with { Max = 1001 }), "bad-sim-mark-stack"));
+        Assert.Equal(1, Errors(With(row with { Seconds = 0 }), "bad-sim-mark-stack"));
+        Assert.Equal(1, Errors(With(row with { Seconds = 61 }), "bad-sim-mark-stack"));
+        Assert.Equal(1, Errors(With(row with { Tiers = [] }), "bad-sim-mark-stack"));
+        Assert.Equal(1, Errors(With(row with { Tiers = [new() { From = 0, Status = "bleeding" }] }), "bad-sim-mark-stack"));
+        Assert.Equal(1, Errors(With(row with { Tiers = [new() { From = 11, Status = "bleeding" }, new() { From = 11, Status = "burning" }] }), "bad-sim-mark-stack"));
+        Assert.Equal(1, Errors(With(row with { Tiers = [new() { From = 51, Status = "bleeding" }] }), "bad-sim-mark-stack"));
+        Assert.Equal(1, Errors(With(row with { Tiers = [new() { From = 1, Status = "nothing" }] }), "bad-sim-mark-stack"));
+        Assert.Equal(1, Errors(With(row with { ReachAt = 51 }), "bad-sim-mark-stack"));
+        Assert.Equal(1, Errors(With(row with { ReachAt = -1, Within = 0 }), "bad-sim-mark-stack"));
+        Assert.Equal(1, Errors(With(row with { Within = 0 }), "bad-sim-mark-stack"));
+        Assert.Equal(1, Errors(With(row with { Within = 101 }), "bad-sim-mark-stack"));
+        Assert.Equal(1, Errors(With(row with { ReachAt = 0 }), "bad-sim-mark-stack"));
+    }
+
+    [Fact]
+    public void AStatusCopyIsCheckedAndRoundTrips()
+    {
+        // ADR 0071 (Rule Them All): a known talent, once, a known share stat, above 0 up to 60 s, and fight statuses, each once.
+        var row = new SimStatusCopy { Talent = "talent_killer", Share = "weapon_damage", Seconds = 2, Statuses = ["bleeding", "burning"] };
+        GamePack With(params SimStatusCopy[] rows) => Pack with { Simulation = Pack.Simulation with { StatusCopies = [.. rows] } };
+        var loaded = PackValidator.Load(PackWriter.Write(With(row)));
+        Assert.Empty(loaded.Diagnostics);
+        var read = Assert.Single(loaded.Compiled!.Pack.Simulation.StatusCopies);
+        Assert.Equal(row with { Statuses = [] }, read with { Statuses = [] });
+        Assert.Equal(row.Statuses, read.Statuses);
+        Assert.Contains("talent_killer", loaded.Compiled.Pack.Simulation.RuleTalents);
+        Assert.DoesNotContain("statusCopies", System.Text.Encoding.UTF8.GetString(PackWriter.Write(Pack)[PackFiles.Simulation].Span), StringComparison.Ordinal);
+        int Errors(GamePack pack, string code) => PackValidator.Validate(pack).Diagnostics.Count(diagnostic => diagnostic.Code == code);
+        Assert.Equal(1, Errors(With(row with { Talent = "nothing" }), "bad-sim-status-copy"));
+        Assert.Equal(1, Errors(With(row, row), "bad-sim-status-copy"));
+        Assert.Equal(0, Errors(With(row, row with { Talent = "talent_holster" }), "bad-sim-status-copy"));
+        Assert.Equal(1, Errors(With(row with { Seconds = 0 }), "bad-sim-status-copy"));
+        Assert.Equal(1, Errors(With(row with { Seconds = 61 }), "bad-sim-status-copy"));
+        Assert.Equal(1, Errors(With(row with { Seconds = double.NaN }), "bad-sim-status-copy"));
+        Assert.Equal(1, Errors(With(row with { Statuses = [] }), "bad-sim-status-copy"));
+        Assert.Equal(1, Errors(With(row with { Statuses = ["bleeding", "nothing"] }), "bad-sim-status-copy"));
+        Assert.Equal(1, Errors(With(row with { Statuses = ["bleeding", "bleeding"] }), "bad-sim-status-copy"));
+        Assert.Equal(1, Errors(With(row with { Share = "nothing" }), "unknown-stat"));
+    }
+
+    [Fact]
+    public void AChargedShotIsCheckedAndRoundTrips()
+    {
+        // ADR 0071 (Electromagnetic Accelerator): a known talent, once, a known bonus stat, held above 0 up to 20 s.
+        var row = new SimChargedShot { Talent = "talent_killer", Bonus = "weapon_damage", Seconds = 2 };
+        GamePack With(params SimChargedShot[] rows) => Pack with { Simulation = Pack.Simulation with { ChargedShots = [.. rows] } };
+        var loaded = PackValidator.Load(PackWriter.Write(With(row)));
+        Assert.Empty(loaded.Diagnostics);
+        Assert.Equal(row, Assert.Single(loaded.Compiled!.Pack.Simulation.ChargedShots));
+        Assert.Contains("talent_killer", loaded.Compiled.Pack.Simulation.RuleTalents);
+        Assert.DoesNotContain("chargedShots", System.Text.Encoding.UTF8.GetString(PackWriter.Write(Pack)[PackFiles.Simulation].Span), StringComparison.Ordinal);
+        int Errors(GamePack pack, string code) => PackValidator.Validate(pack).Diagnostics.Count(diagnostic => diagnostic.Code == code);
+        Assert.Equal(1, Errors(With(row with { Talent = "nothing" }), "bad-sim-charged-shot"));
+        Assert.Equal(1, Errors(With(row, row with { Bonus = "weapon_rpm" }), "bad-sim-charged-shot"));
+        Assert.Empty(PackValidator.Validate(With(row, row with { Talent = "talent_holster", Bonus = "weapon_rpm" })).Diagnostics);
+        // Two rows can't read one bonus stat.
+        Assert.Equal(1, Errors(With(row, row with { Talent = "talent_holster" }), "bad-sim-charged-shot"));
+        Assert.Equal(1, Errors(With(row with { Seconds = 0 }), "bad-sim-charged-shot"));
+        Assert.Equal(0, Errors(With(row with { Seconds = 20 }), "bad-sim-charged-shot"));
+        Assert.Equal(1, Errors(With(row with { Seconds = 20.5 }), "bad-sim-charged-shot"));
+        Assert.Equal(1, Errors(With(row with { Seconds = double.PositiveInfinity }), "bad-sim-charged-shot"));
+        Assert.Equal(1, Errors(With(row with { Bonus = "nothing" }), "unknown-stat"));
     }
 
     [Fact]
@@ -2469,6 +2873,86 @@ public sealed class PackValidatorTests
         Assert.Equal(1, Grants(returning with { GrantAmount = 0, GrantAmountStat = Pack.Stats[0].ID }));
         // A buff's also is refused before its grant is read.
         Assert.Contains(PackValidator.Validate(With(returning with { Also = [new() { On = "kill", Gain = 1 }] })).Diagnostics, diagnostic => diagnostic.Code == "bad-sim-trigger");
+    }
+
+    [Fact]
+    public void AMagazineShareIsCheckedAndRoundTrips()
+    {
+        // ADR 0069: Incessant Chatter's half magazine, granted by a weapon talent's buff heard at the weapon's own kill.
+        var weapons = Pack.Slots.Where(slot => slot.Weapon).Select(slot => slot.ID).ToHashSet(StringComparer.Ordinal);
+        var weaponTalents = Pack.Items.Where(item => weapons.Contains(item.Slot)).SelectMany(item => item.TalentSlots).SelectMany(slot => slot.Choices).ToHashSet(StringComparer.Ordinal);
+        var key = Pack.Simulation.Triggers.First(entry => entry.Kind == "buff").Key;
+        var share = new SimTriggerDefinition { Talent = Pack.Talents.First(talent => weaponTalents.Contains(talent.ID)).ID, Key = key, On = "kill", Kind = "buff", Duration = 0.001, Grant = "magazine_share", GrantAmount = 0.5 };
+        GamePack With(SimTriggerDefinition rule) => Pack with { Simulation = Pack.Simulation with { Triggers = [.. Pack.Simulation.Triggers.Where(entry => entry.Key != rule.Key), rule] } };
+        var loaded = PackValidator.Load(PackWriter.Write(With(share)));
+        Assert.Empty(loaded.Diagnostics);
+        var read = loaded.Compiled!.Pack.Simulation.Triggers.Single(entry => entry.Key == key);
+        Assert.Equal(("magazine_share", 0.5, "kill"), (read.Grant, read.GrantAmount, read.On));
+        int Grants(SimTriggerDefinition rule) => PackValidator.Validate(With(rule)).Diagnostics.Count(diagnostic => diagnostic.Code == "bad-sim-trigger" && diagnostic.Path.EndsWith(".grant", StringComparison.Ordinal));
+        Assert.Equal(0, Grants(share with { On = "headshot_kill" }));
+        Assert.Equal(0, Grants(share with { On = "crit_kill", GrantAmount = 1 }));
+        Assert.Equal(1, Grants(share with { On = "hit" }));
+        Assert.Equal(1, Grants(share with { On = "target_death" }));
+        Assert.Equal(1, Grants(share with { Kind = "ready" }));
+        Assert.Equal(1, Grants(share with { GrantAmount = 0 }));
+        Assert.Equal(1, Grants(share with { GrantAmount = 1.5 }));
+        Assert.Equal(1, Grants(share with { GrantDuration = 5 }));
+        Assert.Equal(1, Grants(share with { GrantAmount = 0, GrantAmountStat = Pack.Stats[0].ID }));
+        // Gear hears kills with no shot behind them, so a gear talent can't put rounds back.
+        Assert.Equal(1, Grants(share with { Talent = Pack.Talents.First(talent => !weaponTalents.Contains(talent.ID)).ID }));
+    }
+
+    [Fact]
+    public void AugmentRowsAreCheckedAndRoundTrip()
+    {
+        // ADR 0068: Echo's second hit and Paradox's rounds back, each a known augment's, with a known stat as its chance.
+        // One augment may have a row in each.
+        var (augment, other) = (Pack.Prototype!.Augments[0].ID, Pack.Prototype.Augments[0].ID);
+        var stat = Pack.Stats[0].ID;
+        GamePack With(ImmutableArray<SimHitEcho> echoes, ImmutableArray<SimShotRefill> refills) =>
+            Pack with { Simulation = Pack.Simulation with { HitEchoes = echoes, ShotRefills = refills } };
+        var good = With([new() { Augment = augment, ChanceStat = stat }], [new() { Augment = other, ChanceStat = stat, Rounds = 2 }]);
+        var loaded = PackValidator.Load(PackWriter.Write(good));
+        Assert.Empty(loaded.Diagnostics);
+        Assert.Equal((augment, stat), (loaded.Compiled!.Pack.Simulation.HitEchoes.Single().Augment, loaded.Compiled.Pack.Simulation.HitEchoes.Single().ChanceStat));
+        Assert.Equal((other, 2), (loaded.Compiled.Pack.Simulation.ShotRefills.Single().Augment, loaded.Compiled.Pack.Simulation.ShotRefills.Single().Rounds));
+        string[] Codes(GamePack pack) => [.. PackValidator.Validate(pack).Diagnostics.Select(diagnostic => $"{diagnostic.Code} {diagnostic.Path}")];
+        Assert.Equal(["bad-sim-hit-echo simulation.hitEchoes[0].augment"], Codes(With([new() { Augment = "talent_x", ChanceStat = stat }], [])));
+        Assert.Equal(["bad-sim-hit-echo simulation.hitEchoes[1].augment"],
+            Codes(With([new() { Augment = augment, ChanceStat = stat }, new() { Augment = augment, ChanceStat = stat }], [])));
+        Assert.Equal(["unknown-stat simulation.hitEchoes[0].chanceStat"], Codes(With([new() { Augment = augment, ChanceStat = "missing" }], [])));
+        Assert.Equal(["bad-sim-shot-refill simulation.shotRefills[0].rounds"], Codes(With([], [new() { Augment = other, ChanceStat = stat, Rounds = 0 }])));
+        Assert.Equal(["bad-sim-shot-refill simulation.shotRefills[0].rounds"], Codes(With([], [new() { Augment = other, ChanceStat = stat, Rounds = SimShotRefill.MaximumRounds + 1 }])));
+        Assert.Equal(["bad-sim-shot-refill simulation.shotRefills[0].augment"], Codes(With([], [new() { Augment = "talent_x", ChanceStat = stat, Rounds = 2 }])));
+        // Synesthesia's cut: seconds above 0, up to the most.
+        GamePack Cut(double seconds, string chance) => Pack with { Simulation = Pack.Simulation with { HitCooldownCuts = [new() { Augment = augment, ChanceStat = chance, Seconds = seconds }] } };
+        var cut = PackValidator.Load(PackWriter.Write(Cut(0.2, stat)));
+        Assert.Empty(cut.Diagnostics);
+        Assert.Equal((augment, stat, 0.2), (cut.Compiled!.Pack.Simulation.HitCooldownCuts.Single().Augment, cut.Compiled.Pack.Simulation.HitCooldownCuts.Single().ChanceStat,
+            cut.Compiled.Pack.Simulation.HitCooldownCuts.Single().Seconds));
+        Assert.Equal(["bad-sim-hit-cooldown-cut simulation.hitCooldownCuts[0].seconds"], Codes(Cut(0, stat)));
+        Assert.Equal(["bad-sim-hit-cooldown-cut simulation.hitCooldownCuts[0].seconds"], Codes(Cut(SimHitCooldownCut.MaximumSeconds + 1, stat)));
+        Assert.Equal(["unknown-stat simulation.hitCooldownCuts[0].chanceStat"], Codes(Cut(0.2, "missing")));
+        // Amalgam's statuses: a wait above 0 up to the most, one status or more, each known, once, lasting above 0 up to the most.
+        GamePack Statuses(double every, params (string Status, double Duration)[] entries) => Pack with
+        {
+            Simulation = Pack.Simulation with
+            {
+                HitStatuses = [new() { Augment = augment, ChanceStat = stat, Every = every,
+                    Statuses = [.. entries.Select(entry => new SimHitStatusEntry { Status = entry.Status, Duration = entry.Duration })] }]
+            }
+        };
+        var statuses = PackValidator.Load(PackWriter.Write(Statuses(5, ("burning", 7), ("shocked", 5))));
+        Assert.Empty(statuses.Diagnostics);
+        var row = statuses.Compiled!.Pack.Simulation.HitStatuses.Single();
+        Assert.Equal((augment, stat, 5.0, "burning:7,shocked:5"), (row.Augment, row.ChanceStat, row.Every, string.Join(',', row.Statuses.Select(entry => $"{entry.Status}:{entry.Duration}"))));
+        Assert.Equal(["bad-sim-hit-status simulation.hitStatuses[0].every"], Codes(Statuses(0, ("burning", 7))));
+        Assert.Equal(["bad-sim-hit-status simulation.hitStatuses[0].every"], Codes(Statuses(SimHitStatus.MaximumEvery + 1, ("burning", 7))));
+        Assert.Equal(["bad-sim-hit-status simulation.hitStatuses[0].statuses"], Codes(Statuses(5)));
+        Assert.Equal(["bad-sim-hit-status simulation.hitStatuses[0].statuses[1].status"], Codes(Statuses(5, ("burning", 7), ("burning", 5))));
+        Assert.Equal(["bad-sim-hit-status simulation.hitStatuses[0].statuses[0].status"], Codes(Statuses(5, ("on_fire", 7))));
+        Assert.Equal(["bad-sim-hit-status simulation.hitStatuses[0].statuses[0].duration"], Codes(Statuses(5, ("burning", 0))));
+        Assert.Equal(["bad-sim-hit-status simulation.hitStatuses[0].statuses[0].duration"], Codes(Statuses(5, ("burning", SimHitStatus.MaximumDuration + 1))));
     }
 
     [Fact]
@@ -2662,6 +3146,34 @@ public sealed class PackValidatorTests
         Assert.Empty(result.Diagnostics);
         Assert.Equal(20, result.Compiled!.Pack.Simulation.Triggers[0].CountWindow);
         Assert.DoesNotContain("countWindow", System.Text.Encoding.UTF8.GetString(PackWriter.Write(Pack)[PackFiles.Simulation].Span), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CountLossesValidateAndRoundTrip()
+    {
+        // ADR 0080: Apex Engine's count loses hits with time, less with two of its skills, and none for a while after one is used.
+        var skill = Pack.ActiveSkills[0].ID;
+        var loss = new SimCountLoss { Amount = 2, Every = 1, Skills = [skill], Pause = 10 };
+        GamePack With(SimCountLoss? loss, Func<SimTriggerDefinition, SimTriggerDefinition>? edit = null) =>
+            Pack with { Simulation = Pack.Simulation with { Triggers = [(edit ?? (rule => rule))(Pack.Simulation.Triggers[0] with { Count = 50, CountLoss = loss })] } };
+        var loaded = PackValidator.Load(PackWriter.Write(With(loss)));
+        Assert.Empty(loaded.Diagnostics);
+        var read = loaded.Compiled!.Pack.Simulation.Triggers[0].CountLoss!;
+        Assert.Equal((2, 1, 10, (long?)null), (read.Amount, read.Every, read.Pause, read.WithTwo));
+        Assert.Equal([skill], read.Skills);
+        Assert.DoesNotContain("countLoss", System.Text.Encoding.UTF8.GetString(PackWriter.Write(Pack)[PackFiles.Simulation].Span), StringComparison.Ordinal);
+        int Errors(GamePack pack) => PackValidator.Validate(pack).Diagnostics.Count(diagnostic => diagnostic.Code == "bad-sim-trigger");
+        Assert.Equal(0, Errors(With(new() { Amount = 2, Every = 1 })));
+        Assert.True(new SimCountLoss { Amount = 2, Every = 1, Skills = ["a", "b"], WithTwo = 0 }.Fits);
+        foreach (var wrong in new[]
+        {
+            loss with { Amount = 0 }, loss with { Amount = 10001 }, loss with { Every = 0.05 }, loss with { Every = double.NaN }, loss with { Pause = -1 }, loss with { Pause = 601 },
+            loss with { Skills = [] }, loss with { Pause = 0 }, loss with { Skills = [skill, skill] }, loss with { WithTwo = 1 }, loss with { Skills = ["nothing"] },
+            new SimCountLoss { Amount = 2, Every = 1, Skills = ["a", "b"], WithTwo = 3 }, new SimCountLoss { Amount = 2, Every = 1, Skills = ["a", "b"], WithTwo = -1 }
+        })
+        { Assert.True(Errors(With(wrong)) > 0, $"{wrong}"); }
+        Assert.Equal(1, Errors(With(loss, rule => rule with { Count = 0 })));
+        Assert.Equal(1, Errors(With(loss, rule => rule with { CountWindow = 20 })));
     }
 
     [Fact]

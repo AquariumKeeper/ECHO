@@ -9,7 +9,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// headshots), on builds as the CLI makes them: the Shroud, or the ACR and the Overdogs gloves, whose own roll is 6% critical hit chance, and
 /// 5.11 Tactical in the gear slots left. Where several enemies fight at once their fire never hits.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class TargetTierRowsTests : FightTests
 {
     private static BuildSnapshot R236Build(string talent) => talent == TopTalent
         ? R227Build("primary_weapon_shroud")

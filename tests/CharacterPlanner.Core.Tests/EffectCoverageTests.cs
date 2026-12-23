@@ -53,6 +53,17 @@ public sealed class EffectCoverageTests
         Assert.Contains(row.Channels, channel => channel.Kind == EffectCoverage.TalentHeadshotCycle);
         Assert.Contains(key, Sources(row, EffectCoverage.DrivenConditions));
         Assert.DoesNotContain(key, Sources(row, EffectCoverage.AssumptionConditions));
+        // So does a status cycle (ADR 0079).
+        var statuses = Committed(talent, pack: pack with { Simulation = pack.Simulation with { StatusCycles = [new() { Talent = talent, Key = key }] } });
+        Assert.Contains(statuses.Channels, channel => channel.Kind == EffectCoverage.TalentStatusCycle);
+        Assert.Contains(key, Sources(statuses, EffectCoverage.DrivenConditions));
+        Assert.DoesNotContain(key, Sources(statuses, EffectCoverage.AssumptionConditions));
+        // A delay of the damage taken has a channel too, and no key.
+        Assert.Contains(Committed(talent, pack: pack with { Simulation = pack.Simulation with { DamageDelays = [new() { Talent = talent }] } }).Channels,
+            channel => channel.Kind == EffectCoverage.TalentDamageDelay);
+        // So does a status it puts on the player (ADR 0080).
+        Assert.Contains(Committed(talent, pack: pack with { Simulation = pack.Simulation with { SelfStatuses = [new() { Talent = talent }] } }).Channels,
+            channel => channel.Kind == EffectCoverage.TalentSelfStatus);
     }
 
     [Theory]

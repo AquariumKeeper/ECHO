@@ -17,30 +17,35 @@ public sealed class SkillUseViewModel : ViewModelBase
     public static ImmutableArray<string> Whens { get; } = [WhenReady, WhileKey, AfterTime, WhileEnemies];
 
     private readonly Action changed;
+    private readonly string? label;
     private string when = WhenReady;
     // The seconds and the count are kept apart, so switching between them never reads one as the other.
     private string seconds = "", count = "";
     private Choice key = Choice.None;
 
-    public SkillUseViewModel(string slot, string name, Action changed)
+    /// <param name="label">The row's label, if not "Use {name} when".</param>
+    /// <param name="takesKeys">Whether it can wait for a talent rule's key; a grenade's throw can't yet (ADR 0077).</param>
+    public SkillUseViewModel(string slot, string name, Action changed, string? label = null, bool takesKeys = true)
     {
         ArgumentNullException.ThrowIfNull(changed);
         Slot = slot;
         Name = name;
         this.changed = changed;
+        this.label = label;
+        WhenChoices = takesKeys ? Whens : [.. Whens.Where(choice => choice != WhileKey)];
     }
 
     public string Slot { get; }
     public string Name { get; }
-    public string Label => $"Use {Name} when";
-    public ImmutableArray<string> WhenChoices => Whens;
+    public string Label => label ?? $"Use {Name} when";
+    public ImmutableArray<string> WhenChoices { get; }
 
     public string When
     {
         get => when;
         set
         {
-            if (value is null || !Whens.Contains(value) || !SetProperty(ref when, value)) { return; }
+            if (value is null || !WhenChoices.Contains(value) || !SetProperty(ref when, value)) { return; }
             OnPropertyChanged(nameof(TakesValue));
             OnPropertyChanged(nameof(TakesKey));
             OnPropertyChanged(nameof(ValueHint));

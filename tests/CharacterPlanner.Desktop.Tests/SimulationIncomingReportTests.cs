@@ -62,6 +62,16 @@ public sealed class SimulationIncomingReportTests
     }
 
     [Fact]
+    public void DelayedDamageAddsItsReadingsOnlyWhereATalentDelaysIt()
+    {
+        // ADR 0079: after the damage taken, which what landed is part of.
+        var report = SimulationIncomingReport.From(new(10, 5, 100, 0.5, 0.25, null, null) { Delayed = new(15, 90, 60, 30) });
+        Assert.Equal(new[] { ("Damage held back / fight", 90d.ToString("N1")), ("Held damage removed by kills / fight", 60d.ToString("N1")), ("Held damage that landed / fight", 30d.ToString("N1")) },
+            report.Readings.Skip(4).Take(3).Select(row => (row.Label, row.Value)));
+        Assert.Equal(19, report.Readings.Length);
+    }
+
+    [Fact]
     public void RevivesAddTheirReadingOnlyWhereASkillRevives()
     {
         // ADR 0037: after the downed fights, which a revived player isn't in.

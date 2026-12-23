@@ -6,7 +6,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// ADR 0045: Tend and Befriend's row (R191, on R190's readings and the owner's calls): 10 s of the skill's own bonus on its use, held per slot, not renewed, in a new
 /// rigger_skill_bonus that R190's reader formulas take in their first bracket, not Skill Damage.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class RiggerPackTests : FightTests
 {
     [Fact]
     public void TheCommittedTendAndBefriendRowIsR191s()

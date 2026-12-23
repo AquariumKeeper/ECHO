@@ -351,16 +351,17 @@ public sealed class WeaponRotation
     /// the interval in effect for this shot; reload and swap times stay the weapons' own. With <paramref name="stopAt"/> the
     /// interval ends there if that comes first (a cover boundary), so the next decision is taken then. A shot that fires a round kept
     /// apart from the magazine (ADR 0043: Hollow-Point) passes <paramref name="spendsMagazine"/> false and leaves the magazine as it was; see
-    /// <see cref="HasRounds"/> for what the rounds left change. A shot whose events gave a round back (ADR 0065) passes <paramref name="returned"/>.</summary>
+    /// <see cref="HasRounds"/> for what the rounds left change. A shot whose events put rounds back (ADR 0065, 0069) passes how many as <paramref name="returned"/>.</summary>
     public WeaponAction Fire(double time, bool killed = false, bool refilled = false, double? interval = null, bool swapAllowed = true, double? stopAt = null,
-        bool spendsMagazine = true, bool returned = false)
+        bool spendsMagazine = true, long returned = 0)
     {
         if (!double.IsFinite(time) || time < ReadyAt) { throw new ArgumentOutOfRangeException(nameof(time)); }
         var from = weapons[active];
         var other = 1 - active;
         var remaining = from.NoReload ? ammo[active] : refilled ? capacity[active] = Size(active, time) : spendsMagazine ? ammo[active] - 1 : ammo[active];
-        // ADR 0065: a round the shot's events gave back (Boomerang) is in the magazine before the rotation decides, never above it as loaded.
-        if (returned && !from.NoReload && !refilled) { remaining = Math.Min(remaining + 1, capacity[active]); }
+        // ADR 0065, 0069: rounds the shot's events put back (Boomerang's, Incessant Chatter's) are in the magazine before the rotation decides,
+        // never above it as loaded.
+        if (returned > 0 && !from.NoReload && !refilled) { remaining = Math.Min(remaining + returned, capacity[active]); }
         if (interval is { } given && (!double.IsFinite(given) || given <= 0)) { throw new ArgumentOutOfRangeException(nameof(interval)); }
         var next = time + (interval ?? from.Interval);
         if (stopAt < next) { next = stopAt.Value; }

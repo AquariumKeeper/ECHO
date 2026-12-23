@@ -6,7 +6,7 @@ namespace CharacterPlanner.Simulation.Tests;
 /// ADR 0043: Rules of Engagement's rows (R186, on R184's readings and the owner's calls): a mark on each pellet on an enemy with any status, held on each enemy for
 /// 10 s; a magazine of Hollow-Point rounds at each marked death; and a 7 s bleed on each pellet while the weapon in hand has rounds. The bonus is bullets only.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class OngoingDirectivePackTests : FightTests
 {
     private const string DirectiveSet = "gear_set_ongoing_directive", DirectiveTalent = "gear_talent_rules_of_engagement", DirectiveMark = "rules_of_engagement_marked";
 

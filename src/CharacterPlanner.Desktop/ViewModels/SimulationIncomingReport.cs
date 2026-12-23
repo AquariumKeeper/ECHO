@@ -21,6 +21,10 @@ public sealed record SimulationIncomingReport(ImmutableArray<SimulationReading> 
             .. (incoming.RemovedHits is > 0 and var removed ? [new SimulationReading("Hits removed / fight", removed.ToString("N1"))] : Array.Empty<SimulationReading>()),
             .. (incoming.DrawnHits is > 0 and var drawn ? [new SimulationReading("Hits drawn by a decoy / fight", drawn.ToString("N1"))] : Array.Empty<SimulationReading>()),
             new("Incoming damage / fight", incoming.DamageTaken.ToString("N1")),
+            // A talent's delayed damage (ADR 0079: Tenacity), only where one plays.
+            .. (incoming.Delayed is { } delayed ? [new SimulationReading("Damage held back / fight", delayed.Held.ToString("N1")),
+                new SimulationReading("Held damage removed by kills / fight", delayed.Removed.ToString("N1")),
+                new SimulationReading("Held damage that landed / fight", delayed.Landed.ToString("N1"))] : Array.Empty<SimulationReading>()),
             new("Armor breaks / fight", incoming.ArmorBreaks.ToString("N1")),
             new("Downed fights", incoming.DownedFraction.ToString("P1")),
             // Downs a skill revived you from (ADR 0037), only where one can.

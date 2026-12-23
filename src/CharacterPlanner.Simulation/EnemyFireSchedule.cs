@@ -22,6 +22,12 @@ public sealed class EnemyFireSchedule
     /// enemy's profile; a pack without it stops none.
     /// </summary>
     internal const string DisruptStopsFireStat = "enemy_disrupt_stops_fire";
+    /// <summary>
+    /// The statuses that stop this enemy's fire where the pack's stat for each is 1 (ADR 0035's disrupt; ADR 0078: blind, disorient and burn), read
+    /// per firing enemy's profile as disrupt's is. Shock always does.
+    /// </summary>
+    internal static readonly ImmutableArray<(string Status, string Stat)> StopsFireStats =
+        [("disrupted", DisruptStopsFireStat), ("blinded", "enemy_blind_stops_fire"), ("disoriented", "enemy_disorient_stops_fire"), ("burning", "enemy_burn_stops_fire")];
     private readonly double armor;
     private readonly double bonusArmor;
     private readonly double health;
@@ -34,8 +40,8 @@ public sealed class EnemyFireSchedule
     public double RemovedShare { get; private init; }
     /// <summary>The share of a hit's raw damage a decoy drawing fire takes (ADR 0034).</summary>
     public double DecoyShare { get; private init; } = 1;
-    /// <summary>Whether disrupt stops this enemy's fire, as shock does (ADR 0035).</summary>
-    public bool DisruptStopsFire { get; private init; }
+    /// <summary>The statuses beside shock that stop this enemy's fire, as shock does (ADR 0035, ADR 0078).</summary>
+    public ImmutableArray<string> FireStoppedBy { get; private init; } = [];
 
     private EnemyFireSchedule(double armor, double bonusArmor, double health, double damagePerHit, double rawDamagePerHit, double hitProbability, double? interval, int attackers)
     {
@@ -97,9 +103,14 @@ public sealed class EnemyFireSchedule
         removed = resolved.Assumptions.Effective.GetValueOrDefault(GamePack.FightContextSelector) == GamePack.FightContextFight ? Math.Clamp(removed, 0, 1) : 0;
         var decoy = resolved.Calculation.Stats.TryGetValue(DecoyShareStat, out var decoyShare) ? decoyShare : 1;
         if (!double.IsFinite(decoy) || decoy < 0) { throw new SimulationException("incoming-stat-invalid", $"{DecoyShareStat} must be finite and not negative"); }
-        var stops = resolved.Calculation.Stats.TryGetValue(DisruptStopsFireStat, out var stopping) ? stopping : 0;
-        if (stops is not (0 or 1)) { throw new SimulationException("incoming-stat-invalid", $"{DisruptStopsFireStat} must be 0 or 1"); }
-        return new(armor, bonus, health, damage, raw, probability, interval, (int)attackers) { RemovedShare = removed, DecoyShare = decoy, DisruptStopsFire = stops == 1 };
+        var stoppedBy = ImmutableArray.CreateBuilder<string>();
+        foreach (var (status, stat) in StopsFireStats)
+        {
+            var stops = resolved.Calculation.Stats.TryGetValue(stat, out var stopping) ? stopping : 0;
+            if (stops is not (0 or 1)) { throw new SimulationException("incoming-stat-invalid", $"{stat} must be 0 or 1"); }
+            if (stops == 1) { stoppedBy.Add(status); }
+        }
+        return new(armor, bonus, health, damage, raw, probability, interval, (int)attackers) { RemovedShare = removed, DecoyShare = decoy, FireStoppedBy = stoppedBy.ToImmutable() };
     }
 
     /// <summary>The player's bonus armor in this state: armor times the bonus armor share, plus the party's.</summary>

@@ -21,6 +21,7 @@ public sealed record SimulationDistributions(ImmutableArray<SimulationSummaryRow
         }
         if (result.StatusDps is { } status) { rows.Add(new(SimulationMetricLabels.Status, status)); }
         if (result.TalentDps is { } talent) { rows.Add(new(SimulationMetricLabels.Talent, talent)); }
+        if (result.GrenadeDps is { } grenade) { rows.Add(new(SimulationMetricLabels.Grenade, grenade)); }
         if (result.TotalDps is { } total) { rows.Add(new("Total DPS", total)); }
         var sample = result.Mode == SimulationMode.Average
             ? "Average mode uses one deterministic fight with fixed assumptions; it does not measure random variation."
@@ -32,6 +33,7 @@ public sealed record SimulationDistributions(ImmutableArray<SimulationSummaryRow
             (result.SkillDps is null ? "" : " Continuous-window DPS includes modeled skill fire such as Assault Turret; it is not a status DoT category.") +
             (result.StatusDps is null ? " Burn and bleed ticks are not modeled for this build or pack." : " Burn and bleed DPS counts status ticks on targets; it is included in total DPS.") +
             (result.TalentDps is null ? "" : " Talent debuff DPS counts a talent's own damage over time, such as Toxic Delivery, and its blasts on other enemies; it is included in total DPS, not in burn and bleed DPS.") +
-            (result.SkillDps is null && result.StatusDps is null && result.TalentDps is null ? "" : " Component percentiles are not additive."));
+            (result.GrenadeDps is null ? "" : " Grenade DPS counts the grenades' bursts; it is included in total DPS.") +
+            (result.SkillDps is null && result.StatusDps is null && result.TalentDps is null && result.GrenadeDps is null ? "" : " Component percentiles are not additive."));
     }
 }

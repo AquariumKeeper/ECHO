@@ -4,12 +4,24 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
+public abstract partial class FightTests
+{
+    private protected static double[] TakenShots(DummyFightResult result) =>
+        [.. result.FirstFightEvents.Where(e => e.Kind == DummyEventKind.Shot).OrderBy(e => e.Time).Select(e => e.Damage)];
+
+    private protected sealed class ToleranceComparer(double tolerance) : IEqualityComparer<double>
+    {
+        public bool Equals(double x, double y) => Math.Abs(x - y) <= tolerance * Math.Max(1, Math.Abs(x));
+        public int GetHashCode(double obj) => 0;
+    }
+}
+
 /// <summary>
 /// ADR 0061 stage 3a: a factor on all the player's damage an enemy takes while it holds a key (<see cref="SimTakenFactor"/> in
 /// <c>simulation.takenFactors</c>). Here Opportunistic's shape: a 5 s mark on each enemy a marksman rifle hits, ×1.1 on what it takes.
 /// The key stays off in the player's state, so the pack's own modifiers on it don't apply in such fights and nothing counts twice.
 /// </summary>
-public sealed partial class DummyWeaponSimulatorTests
+public sealed class TakenFactorEngineTests : FightTests
 {
     private const string TakenKey = "opportunistic_target_active", TakenTalent = "gear_talent_opportunistic", TakenStat = "test_opportunistic_taken_factor";
 
@@ -32,7 +44,8 @@ public sealed partial class DummyWeaponSimulatorTests
                 Triggers = [.. pack.Simulation.Triggers.Where(rule => rule.Talent != TakenTalent),
                     .. rows ? [new SimTriggerDefinition { Talent = TakenTalent, Key = TakenKey, On = "hit_pellet", Kind = "buff",
                         Duration = duration, ResetOn = "target_death", WeaponTags = ["weapon_type_marksman_rifle", "weapon_type_shotgun"] }] : Array.Empty<SimTriggerDefinition>()],
-                TakenFactors = rows ? [new SimTakenFactor { Key = TakenKey, Stat = TakenStat }] : []
+                TakenFactors = rows ? [new SimTakenFactor { Key = TakenKey, Stat = TakenStat }] : [],
+                StatusCycles = []
             }
         };
         Assert.DoesNotContain(PackValidator.Validate(changed).Diagnostics, d => d.Code.StartsWith("bad-sim", StringComparison.Ordinal));
@@ -68,9 +81,6 @@ public sealed partial class DummyWeaponSimulatorTests
         return targets ? DummyWeaponSimulator.RunAgainstTargets(pack, build, context, options, cancellationToken: TestContext.Current.CancellationToken)
             : DummyWeaponSimulator.Run(pack, build, context, options, cancellationToken: TestContext.Current.CancellationToken);
     }
-
-    private static double[] TakenShots(DummyFightResult result) =>
-        [.. result.FirstFightEvents.Where(e => e.Kind == DummyEventKind.Shot).OrderBy(e => e.Time).Select(e => e.Damage)];
 
     [Theory]
     [InlineData(true)]
@@ -187,11 +197,5 @@ public sealed partial class DummyWeaponSimulatorTests
         var unset = TakenShots(TakenFight(TakenPack(hugePools: true), driven: false));
         Assert.Equal(unset.Length, set.Length);
         for (var i = 0; i < set.Length; i++) { Assert.Equal(unset[i] * 1.1, set[i], 6); }
-    }
-
-    private sealed class ToleranceComparer(double tolerance) : IEqualityComparer<double>
-    {
-        public bool Equals(double x, double y) => Math.Abs(x - y) <= tolerance * Math.Max(1, Math.Abs(x));
-        public int GetHashCode(double obj) => 0;
     }
 }
