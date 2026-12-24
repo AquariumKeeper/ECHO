@@ -103,7 +103,7 @@ public sealed class HealingStateRowsTests : FightTests
         // No shield: the key holds off, and the result names the talent.
         var bare = R220Fight(R220Build(talent: "backpack|gear_talent_protector"), 50, 60);
         Assert.Equal(0, bare.TimedTriggerUptime["protector_active"].Seconds);
-        Assert.Contains(bare.Limitations, note => note == "This fight has no shield, so these never react to one being hit or breaking: Protector");
+        Assert.Contains(bare.Limitations, note => note == "This fight has no shield, so these never react to one being raised, hit or breaking: Protector");
     }
 
     [Fact]

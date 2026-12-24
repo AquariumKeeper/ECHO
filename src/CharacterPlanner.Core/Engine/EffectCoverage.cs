@@ -72,6 +72,7 @@ public static class EffectCoverage
     public const string TalentHeadshotCycle = "talent-headshot-cycle";
     public const string TalentStatusCycle = "talent-status-cycle";
     public const string TalentDamageDelay = "talent-damage-delay";
+    public const string TalentShieldImmunity = "talent-shield-immunity";
     public const string TalentSelfStatus = "talent-self-status";
     public const string TalentNextHitBonus = "talent-next-hit-bonus";
 
@@ -181,6 +182,9 @@ public static class EffectCoverage
         // Damage taken held back after a headshot kill (ADR 0079, Tenacity), in driven fights under enemy fire.
         if (pack.Simulation.DamageDelays.Any(rule => rule.Talent == talent.ID))
         { channels.Add(new(TalentDamageDelay, [talent.ID], "Pack delay of part of the damage taken exists; driven simulations with enemy fire hold it back after a headshot kill, take off what kills remove, and land the rest. Static comparisons don't include it.")); }
+        // A raised shield taking no damage for a time (Vanguard), in driven fights with a shield.
+        if (pack.Simulation.ShieldImmunities.Any(rule => rule.Talent == talent.ID))
+        { channels.Add(new(TalentShieldImmunity, [talent.ID], "Pack time without damage to a raised shield exists; driven simulations with a shield give it as the shield is raised. Static comparisons don't include it.")); }
         // A status it puts on the player (ADR 0080, Payment in Kind), in driven fights under enemy fire.
         if (pack.Simulation.SelfStatuses.Any(rule => rule.Talent == talent.ID))
         { channels.Add(new(TalentSelfStatus, [talent.ID], "Pack status on yourself after a reload exists; driven simulations with enemy fire put it on you for its stacks. Static comparisons don't include it.")); }

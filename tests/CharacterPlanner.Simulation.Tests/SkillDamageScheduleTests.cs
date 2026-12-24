@@ -40,9 +40,9 @@ public sealed class SkillDamageScheduleTests
 
     // The impacts of a fight in which cooldowns are cut at the given times, before any event at or after each.
     private static double[] Shortened(SkillDamageSchedule schedule, double duration, params (double At, double Share, double Seconds)[] cuts) =>
-        Shortened(schedule, duration, false, cuts);
+        Shortened(schedule, duration, null, cuts);
 
-    private static double[] Shortened(SkillDamageSchedule schedule, double duration, bool runningOnly, params (double At, double Share, double Seconds)[] cuts)
+    private static double[] Shortened(SkillDamageSchedule schedule, double duration, int[]? only, params (double At, double Share, double Seconds)[] cuts)
     {
         // As in a fight that drives buffs, each use is read as it deploys, so the ones to come aren't made yet.
         var stream = schedule.Fights(duration, [], TestContext.Current.CancellationToken).NewFight();
@@ -55,7 +55,7 @@ public sealed class SkillDamageScheduleTests
             if (pending.Count > 0 && (next is null || pending.Peek().At < next.Time))
             {
                 var cut = pending.Dequeue();
-                stream.Shorten(cut.At, cut.Share, cut.Seconds, runningOnly: runningOnly);
+                stream.Shorten(cut.At, cut.Share, cut.Seconds, only);
                 continue;
             }
             if (next is null) { break; }
@@ -111,29 +111,32 @@ public sealed class SkillDamageScheduleTests
     }
 
     [Fact]
-    public void ACooldownFromAUsesEndCantEndBeforeTheUseDoes()
+    public void ACooldownFromAUsesEndIsCutOnlyOnceItRuns()
     {
-        // 10 s from the end of a 2 s use: uses at 0, 12 and 24. A reset during the use waits for its end at 2 s.
+        // 10 s from the end of a 2 s use: uses at 0, 12 and 24. A reset during the use does nothing.
         Assert.Equal([0d, 12, 24], Shortened(Schedule(fromEnd: true, cooldown: 10), 30));
-        Assert.Equal([0d, 2, 14, 26], Shortened(Schedule(fromEnd: true, cooldown: 10), 30, (1, 1, 0)));
+        Assert.Equal([0d, 12, 24], Shortened(Schedule(fromEnd: true, cooldown: 10), 30, (1, 1, 0)));
         // After the use, a reset is now; a share is of the cooldown, not of the cooldown and the use.
         Assert.Equal([0d, 5, 17, 29], Shortened(Schedule(fromEnd: true, cooldown: 10), 30, (5, 1, 0)));
         Assert.Equal([0d, 7, 19], Shortened(Schedule(fromEnd: true, cooldown: 10), 30, (5, 0.5, 0)));
     }
 
     [Fact]
-    public void ACutToRunningCooldownsOnlyLeavesAUseStillOut()
+    public void ACutLeavesAUseStillOut()
     {
-        // ADR 0056 (Overclock): 10 s from the end of a 2 s use. A cut during the use, before its cooldown starts, does nothing; one after
+        // R286: 10 s from the end of a 2 s use. A cut during the use, before its cooldown starts, does nothing; one after
         // it takes its seconds.
-        Assert.Equal([0d, 12, 24], Shortened(Schedule(fromEnd: true, cooldown: 10), 30, runningOnly: true, (1, 0, 4)));
-        Assert.Equal([0d, 8, 20], Shortened(Schedule(fromEnd: true, cooldown: 10), 30, runningOnly: true, (5, 0, 4)));
+        Assert.Equal([0d, 12, 24], Shortened(Schedule(fromEnd: true, cooldown: 10), 30, (1, 0, 4)));
+        Assert.Equal([0d, 8, 20], Shortened(Schedule(fromEnd: true, cooldown: 10), 30, (5, 0, 4)));
         // The cut at the moment the cooldown starts isn't on a running one either.
-        Assert.Equal([0d, 12, 24], Shortened(Schedule(fromEnd: true, cooldown: 10), 30, runningOnly: true, (2, 0, 4)));
+        Assert.Equal([0d, 12, 24], Shortened(Schedule(fromEnd: true, cooldown: 10), 30, (2, 0, 4)));
         // A cooldown from the use runs from it, so the cut takes.
-        Assert.Equal([0d, 6, 16], Shortened(Schedule(cooldown: 10), 25, runningOnly: true, (1, 0, 4)));
-        // Without it, the use still out has its cooldown to come cut.
-        Assert.Equal([0d, 8, 20], Shortened(Schedule(fromEnd: true, cooldown: 10), 30, (1, 0, 4)));
+        Assert.Equal([0d, 6, 16], Shortened(Schedule(cooldown: 10), 25, (1, 0, 4)));
+        // So too where the start is a rounding below the use's end: 2 s and a cooldown of 19 / 1.3.
+        Assert.Equal(Shortened(Schedule(fromEnd: true, cooldown: 19 / 1.3), 40), Shortened(Schedule(fromEnd: true, cooldown: 19 / 1.3), 40, (2, 1, 0)));
+        // A cut naming the slot takes at that moment, as a held grant with no delay lands then, and not before.
+        Assert.Equal([0d, 8, 20], Shortened(Schedule(fromEnd: true, cooldown: 10), 30, [0], (2, 0, 4)));
+        Assert.Equal([0d, 12, 24], Shortened(Schedule(fromEnd: true, cooldown: 10), 30, [0], (1, 0, 4)));
     }
 
     [Fact]

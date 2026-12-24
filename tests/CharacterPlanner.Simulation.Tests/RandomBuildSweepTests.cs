@@ -189,6 +189,7 @@ public sealed class RandomBuildSweepTests : FightTests
             {
                 Grenades = [.. pack.Simulation.Grenades, .. rows],
                 DamageDelays = [TenacityRow],
+                ShieldImmunities = [new() { Talent = "gear_talent_vanguard", Duration = 5, Every = 25 }, new() { Talent = "gear_talent_perfect_vanguard", Duration = 5, Every = 25 }],
                 SelfStatuses = [PaymentRow],
                 Triggers = [.. pack.Simulation.Triggers.Select(rule => rule.Key == ApexKey ? rule with { CountLoss = ApexLoss } : rule)]
             }

@@ -191,3 +191,7 @@ slot's state and the fight's clock, and the result says where the settings still
 - Alternating Current read at the deploy gives a skill the count at its use's start, which for a long use differs from R213's mean.
 - Overclock's cut speeds the cooldowns running beside an agent, so those skills come back sooner and are used more often.
 - Allies, and where the player stands beside their skills, stay outside fights.
+
+## Later
+
+- **2026-12-23:** Overclock's rule, that a skill still out has no cooldown to cut, now holds for every cooldown cut (R286, inferred from the source's names for the action).

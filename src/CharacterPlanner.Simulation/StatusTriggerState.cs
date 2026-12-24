@@ -105,6 +105,12 @@ public sealed class StatusTriggerState
     /// <summary>The fight's chance stream for rules that put a status on at once (ADR 0046), a draw in [0, 1) each call.</summary>
     internal Func<double>? Roll { get; set; }
 
+    /// <summary>The fight's chance stream for a rule with applyOnHit and a chance (Dragon's Breath), a draw in [0, 1) each call.</summary>
+    internal Func<double>? HitRoll { get; set; }
+
+    /// <summary>Whether such a rule draws.</summary>
+    internal bool RollsOnHit { get; }
+
     /// <summary>Whether a rule puts its status on at once when the player's statuses newly go on (ADR 0046).</summary>
     internal bool AppliesNow { get; }
 
@@ -136,6 +142,7 @@ public sealed class StatusTriggerState
         this.rules = [.. rules];
         AppliesNow = this.rules.Any(rule => rule.ApplyNow);
         RollsAnyEnemy = this.rules.Any(rule => rule.ApplyNow && rule.AnyEnemy);
+        RollsOnHit = this.rules.Any(rule => rule.Chance < 1);
         blockSet = new bool[this.rules.Length];
         blockUntil = new double[this.rules.Length];
         counted = new long[this.rules.Length];
@@ -157,6 +164,8 @@ public sealed class StatusTriggerState
                 Within = 0,
                 AnyEnemy = false,
                 ApplyOnHit = false,
+                NoRenew = false,
+                Chance = 1,
                 Also = [],
                 Phases = [],
                 WhileKey = "",
@@ -165,13 +174,15 @@ public sealed class StatusTriggerState
                 ChanceStat = "",
                 ApplyNow = false,
                 BlockFor = 0,
-                FromSkill = ""
+                FromSkill = "",
+                NotSkills = [],
+                NotTicksOf = []
             };
             // A counted rule's also adds other events to its one count; each adds one.
             if (rule.Kind != Kind || rule.Key.Length == 0 || rule.Talent.Length == 0 ||
                 !(Names.Contains(rule.Status) || rule.Status == "any") || !SimTriggerDefinition.StatusAlsoAllowed(rule) || !rule.Phases.IsEmpty || rest != new SimTriggerDefinition() ||
-                !rule.ApplyNowFits || !rule.AnyEnemyFits || rule.Count < 0 || !double.IsFinite(rule.Within) || rule.Within < 0 || !double.IsFinite(rule.Duration) || !double.IsFinite(rule.Every) || rule.Every < 0 ||
-                rule.ApplyOnHit && !HitEvents.Contains(rule.On) ||
+                !rule.ApplyNowFits || !rule.AnyEnemyFits || !rule.NotSkillsFits || !rule.NotTicksOfFits || rule.Count < 0 || !double.IsFinite(rule.Within) || rule.Within < 0 || !double.IsFinite(rule.Duration) || !double.IsFinite(rule.Every) || rule.Every < 0 ||
+                rule.ApplyOnHit && !HitEvents.Contains(rule.On) || !rule.ChanceFits || !rule.NoRenewFits ||
                 rule.WhileFull && rule.WhileKey.Length == 0 || rule.WhileKey.Length > 0 && rule.On.Length == 0 ||
                 rule.FromSkill.Length > 0 && (rule.On.Length > 0 || rule.Status == "any") ||
                 (rule.On.Length == 0 ? rule.Duration != 0 || rule.Count != 0 || rule.Every != 0 : rule.Status == "any" || rule.Duration <= 0))
@@ -217,6 +228,9 @@ public sealed class StatusTriggerState
     /// <summary>The event is one only <see cref="SimTriggerDefinition.AnyEnemy"/> rules hear (ADR 0076). The simulator sets it for the event.</summary>
     public bool AnyEnemyOnly { get; set; }
 
+    /// <summary>What made the <c>skill_kill</c> or <c>skill_hit</c> being sent, for <see cref="SimTriggerDefinition.PassesOver"/>. The simulator sets it for the event.</summary>
+    internal BySkill? BySkill { get; set; }
+
     /// <summary>
     /// Applies an already armed status on hit, then counts/arms this event, or applies a direct event's status to the current
     /// target; returns whether a status went on that wasn't already running on this target. Refreshing a running status extends
@@ -243,6 +257,7 @@ public sealed class StatusTriggerState
         {
             var rule = rules[index];
             if (eligibleTalents is not null && !eligibleTalents.Contains(rule.Talent) || AnyEnemyOnly && !rule.AnyEnemy) { continue; }
+            if (eventName is "skill_kill" or "skill_hit" && BySkill is { } made && rule.PassesOver(made.Skill, made.ByTick)) { continue; }
             // A rule putting its status on at once hears the statuses themselves (RollNewlyOn), not the event.
             if (rule.On.Length == 0 || rule.ApplyNow) { continue; }
             if (rule.Within > 0 && distance > rule.Within) { continue; }
@@ -265,6 +280,10 @@ public sealed class StatusTriggerState
             // A whole second, or the triggering hit of an applyOnHit rule, applies the status at once.
             var direct = DirectEvents.Contains(eventName) || rule.ApplyOnHit;
             if (direct && (!targetPresent || Yields(rule.Status, time))) { continue; }
+            // One already on, from a talent, a skill or this same hit, is left to run out; then no draw could matter, so none is made.
+            if (rule.NoRenew && (held.Has(rule.Status, time) || updates.ContainsKey(rule.Status))) { continue; }
+            if (rule.Chance < 1 && (HitRoll ?? throw new SimulationException("trigger-chance-unsupported", "A rule with a chance needs the fight's chance stream"))() >= rule.Chance)
+            { continue; }
             if (rule.Count > 0 && ++nextCounted[index] < rule.Count) { continue; }
             nextCounted[index] = 0;
             if (direct)

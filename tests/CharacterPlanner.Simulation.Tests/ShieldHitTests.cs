@@ -62,6 +62,6 @@ public sealed partial class IncomingFightTests
         var result = Run(Fixture(ShieldHitBuff()), Options with { Duration = 4.5, DriveSimpleBuffs = true });
         Assert.Equal(0, result.TimedTriggerUptime["buff"].Seconds);
         Assert.All(result.FirstFightEvents.Where(e => e.Kind == DummyEventKind.Shot), shot => Assert.Equal(10, shot.Damage));
-        Assert.Contains(result.Limitations, note => note.StartsWith("This fight has no shield, so these never react to one being hit or breaking", StringComparison.Ordinal));
+        Assert.Contains(result.Limitations, note => note.StartsWith("This fight has no shield, so these never react to one being raised, hit or breaking", StringComparison.Ordinal));
     }
 }

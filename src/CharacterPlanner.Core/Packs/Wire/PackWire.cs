@@ -438,6 +438,7 @@ internal sealed record SimulationWire
     [JsonPropertyName("primers")] public List<PrimerWire>? Primers { get; init; }
     [JsonPropertyName("markStacks")] public List<MarkStackWire>? MarkStacks { get; init; }
     [JsonPropertyName("selfStatuses")] public List<SelfStatusWire>? SelfStatuses { get; init; }
+    [JsonPropertyName("shieldImmunities")] public List<ShieldImmunityWire>? ShieldImmunities { get; init; }
     [JsonPropertyName("damageDelays")] public List<DamageDelayWire>? DamageDelays { get; init; }
     [JsonPropertyName("statusCycles")] public List<StatusCycleWire>? StatusCycles { get; init; }
     [JsonPropertyName("passOns")] public List<PassOnWire>? PassOns { get; init; }
@@ -690,6 +691,7 @@ internal sealed record SkillExplosionWire
     [JsonPropertyName("every")] public double? Every { get; init; }
     [JsonPropertyName("lockoutSkills")] public List<string>? LockoutSkills { get; init; }
     [JsonPropertyName("lockout")] public double? Lockout { get; init; }
+    [JsonPropertyName("receiverFactor")] public string? ReceiverFactor { get; init; }
 }
 
 internal sealed record GrenadeWire
@@ -697,6 +699,7 @@ internal sealed record GrenadeWire
     [JsonPropertyName("id")] public required string Id { get; init; }
     [JsonPropertyName("name")] public required string Name { get; init; }
     [JsonPropertyName("damage")] public string? Damage { get; init; }
+    [JsonPropertyName("receiverFactor")] public string? ReceiverFactor { get; init; }
     [JsonPropertyName("armorStat")] public string? ArmorStat { get; init; }
     [JsonPropertyName("within")] public required double Within { get; init; }
     [JsonPropertyName("full")] public double? Full { get; init; }
@@ -826,6 +829,13 @@ internal sealed record SelfStatusWire
     [JsonPropertyName("seconds")] public required double Seconds { get; init; }
     [JsonPropertyName("period")] public required double Period { get; init; }
     [JsonPropertyName("share")] public required double Share { get; init; }
+}
+
+internal sealed record ShieldImmunityWire
+{
+    [JsonPropertyName("talent")] public required string Talent { get; init; }
+    [JsonPropertyName("duration")] public required double Duration { get; init; }
+    [JsonPropertyName("every")] public required double Every { get; init; }
 }
 
 internal sealed record DamageDelayWire
@@ -1161,6 +1171,8 @@ internal sealed record TriggerWire
     [JsonPropertyName("everyStat")] public string? EveryStat { get; init; }
     [JsonPropertyName("whileOtherSkillCooling")] public bool? WhileOtherSkillCooling { get; init; }
     [JsonPropertyName("gainPerSkill")] public List<string>? GainPerSkill { get; init; }
+    [JsonPropertyName("notSkills")] public List<string>? NotSkills { get; init; }
+    [JsonPropertyName("notTicksOf")] public List<string>? NotTicksOf { get; init; }
     [JsonPropertyName("forSkillUsed")] public bool? ForSkillUsed { get; init; }
 }
 
@@ -1256,6 +1268,7 @@ internal sealed record SimSkillWire
     [JsonPropertyName("killChance")] public string? KillChance { get; init; }
     [JsonPropertyName("killProfiles")] public List<int>? KillProfiles { get; init; }
     [JsonPropertyName("killDelay")] public double? KillDelay { get; init; }
+    [JsonPropertyName("targetFactor")] public string? TargetFactor { get; init; }
 }
 
 internal sealed record PresentationWire

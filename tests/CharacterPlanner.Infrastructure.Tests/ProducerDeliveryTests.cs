@@ -35,16 +35,16 @@ public sealed class ProducerDeliveryTests
     [Fact]
     public void AdoptedDeliveryMatchesItsPinnedManifestAndEveryOutput()
     {
-        Assert.Equal("22c44149c506353c66cfb180a7a4fdc84af799dbe0a73229304f9a8216c04dbc", Hash(Path.Combine(Pack, "manifest.json")));
-        Assert.Equal("535e462d490450338cc613a81f82d0e0b36b76126717d073e8e38752c74ccfd5", Hash(Path.Combine(Delivery, "assembly.json")));
+        Assert.Equal("d44057cbff8379f4158d70fa3bd0f782e6f759bd96f4d42f51adac0b050f7cea", Hash(Path.Combine(Pack, "manifest.json")));
+        Assert.Equal("395cf46f52559cc562c3bfb0edf5d7d5ba402a510483ac25d1b05edfa7819071", Hash(Path.Combine(Delivery, "assembly.json")));
         using var assembly = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Delivery, "assembly.json")));
         Assert.True(assembly.RootElement.GetProperty("complete_pack_assembled").GetBoolean());
         Assert.False(assembly.RootElement.GetProperty("complete_native_source_derivation").GetBoolean());
         var outputs = assembly.RootElement.GetProperty("outputs").EnumerateObject().ToArray();
-        Assert.Equal(36, outputs.Length);
+        Assert.Equal(49, outputs.Length);
         var evidence = outputs.Where(output => output.Name.StartsWith(Evidence, StringComparison.Ordinal)).ToArray();
-        Assert.Equal(11, evidence.Length);
-        Assert.Equal("566f8113bcf029546ef097fd2de4b05f75bcd4e38ec067437e3af0464a999299",
+        Assert.Equal(24, evidence.Length);
+        Assert.Equal("ee36023371c69891dae54566b6a178b0c7cd25413cc75c12800eecfcd43cbe1f",
             evidence.Single(output => output.Name == Evidence + "packet.json").Value.GetProperty("sha256").GetString());
         var adopted = outputs.Except(evidence).ToArray();
         foreach (var output in adopted)
@@ -69,12 +69,12 @@ public sealed class ProducerDeliveryTests
         using var report = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Delivery, "reports", "talent-overlay.json")));
         var root = report.RootElement;
         Assert.True(root.GetProperty("ok").GetBoolean());
-        Assert.Equal("22c44149c506353c66cfb180a7a4fdc84af799dbe0a73229304f9a8216c04dbc", root.GetProperty("pack_manifest_sha256").GetString());
-        // This sits on r281.candidate.1 (text only, on the adopted r279.candidate.1), adopted with it.
-        Assert.Equal("771c4ad41e92f6738898c7f761065f234e914b14cdc28b4bdb24b8e6b565e3d5", root.GetProperty("base_manifest_sha256").GetString());
+        Assert.Equal("d44057cbff8379f4158d70fa3bd0f782e6f759bd96f4d42f51adac0b050f7cea", root.GetProperty("pack_manifest_sha256").GetString());
+        // This sits on the adopted sticky-blast.candidate.1.
+        Assert.Equal("22553890d1e35dcd52948502b2de1b73b679d8b1cd997c39cffb878ec7db3a05", root.GetProperty("base_manifest_sha256").GetString());
         Assert.Equal(Hash(Path.Combine(Delivery, "overlay-plan.json")), root.GetProperty("overlay_plan_sha256").GetString());
-        // Glass Cannon's damage taken: 2 stats' formulas, 1 stat's text and both talents' coverage.
-        Assert.Equal(5, root.GetProperty("changes").GetArrayLength());
+        // Explosive damage's receiverFactor on seven rows, six stats' texts, and eight talents' coverage.
+        Assert.Equal(21, root.GetProperty("changes").GetArrayLength());
         Assert.True(root.GetProperty("assets_sha256_unchanged").GetBoolean());
         Assert.True(root.GetProperty("presentation_and_share_bytes_unchanged").GetBoolean());
         // Every row of these collections that differs from the base or is new is one the plan names, and every one it names does; a row is gone exactly when the

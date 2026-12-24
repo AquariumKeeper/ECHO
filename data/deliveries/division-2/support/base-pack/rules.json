@@ -573,7 +573,7 @@
     {
       "id": "augment_anomaly",
       "name": "Anomaly Augment",
-      "description": "(1 + Augment Efficiency) x the sum of the equipped Prototype items' Anomaly augment values (G390): \"Receive healing of X of the damage dealt by your Skills\", where X is 4.0% at level 1 to 8.5% at level 10. Copies on several items add, up to the six gear pieces and the active weapon. Raids, the Incursion and the Toxic Dark Zone disable augments. Static results don't use it. Fights with talent triggers, skills and enemy fire play it: the damage the player's skills deal as they hit (an impact's on each enemy it reaches, and continuous damage, each cut to what the enemy has left) heals the player at once by the share, armor first, then health; a heal past full is lost, and a downed player gains nothing. Status ticks don't heal, nor does the Oxidizer's cloud (a talent rule's damage, not a skill script's). The Assault and Sniper Turrets' shots are their own, so they heal only from 2 s after a skill use made while the turret is out (the source runs its listener on owned agents within 100 m 2 s after each use; fights take the turret as near). Copies add only the share; Repair Skills and Incoming Repairs don't scale it (R241, R240; the owner's calls of 2026-12-11). Each heal is a repair of the player's own, which talents on the player's repairs hear: Empathic Resolve below full armor, its gate reading the armor before the heal (R218, inference; the owner's call of 2026-12-13). Augment Efficiency multiplies the sum: the game reads the value as (1 + Augment_Efficiency_Final) \u00d7 talent_augment_anomaly_heal_from_skill_damage_value, uncapped; the 2 s agent delay isn't scaled (R241, R249).",
+      "description": "(1 + Augment Efficiency) x the sum of the equipped Prototype items' Anomaly augment values (G390): \"Receive healing of X of the damage dealt by your Skills\", where X is 4.0% at level 1 to 8.5% at level 10. Copies on several items add, up to the six gear pieces and the active weapon. Raids, the Incursion and the Toxic Dark Zone disable augments. Static results don't use it. Fights with talent triggers, skills and enemy fire play it: the damage the player's skills deal as they hit (an impact's on each enemy it reaches, and continuous damage, each cut to what the enemy has left) heals the player at once by the share, armor first, then health; a heal past full is lost, and a downed player gains nothing. Status ticks don't heal, nor do the Oxidizer's and Corrosive Trap's clouds (a talent rule's damage, not a skill script's). The Assault and Sniper Turrets' and Striker Drone's shots are their own, so they heal only from 2 s after a skill use made while the turret or drone is out (the source runs its listener on owned agents within 100 m 2 s after each use; fights take it as near). Copies add only the share; Repair Skills and Incoming Repairs don't scale it (R241, R240; the owner's calls of 2026-12-11). Each heal is a repair of the player's own, which talents on the player's repairs hear: Empathic Resolve below full armor, its gate reading the armor before the heal (R218, inference; the owner's call of 2026-12-13). Augment Efficiency multiplies the sum: the game reads the value as (1 + Augment_Efficiency_Final) \u00d7 talent_augment_anomaly_heal_from_skill_damage_value, uncapped; the 2 s agent delay isn't scaled (R241, R249).",
       "format": "percent",
       "formula": "(1 + augment_efficiency) * augment_anomaly_sum"
     },
@@ -643,7 +643,7 @@
     {
       "id": "incoming_damage_multiplier",
       "name": "Incoming Damage Multiplier",
-      "description": "Raw incoming-damage multiplier from modeled effects (1.0 means unchanged; 1.5 means 50% more damage taken). Incoming damage events and mitigation are not simulated.",
+      "description": "What Glass Cannon multiplies the damage you take by (1.0 means unchanged; 1.5 means 50% more). Your Damage Taken vs Target and Effective HP read it, so fights under enemy fire do too. It's outside the damage taken cap, and status ticks on you don't take it.",
       "format": "decimal",
       "formula": "1"
     },
@@ -907,9 +907,9 @@
     {
       "id": "enemy_damage_taken_factor",
       "name": "Your Damage Taken vs Target",
-      "description": "Share of the target's damage you take: the damage taken multiplier, and Protection from Elites against elite and named enemies. Then the Defender Drone's cut while it's out, True Patriot's Blue on the target, Aegis's Stoic and Ostracize's x7 from the marked target, each multiplied after both and outside the damage taken cap (R153, R179, R203, R224).",
+      "description": "Share of the target's damage you take: the damage taken multiplier, and Protection from Elites against elite and named enemies. Then the Defender Drone's cut while it's out, True Patriot's Blue on the target, Aegis's Stoic, Ostracize's x7 from the marked target and Glass Cannon's x1.5 (Perfect x1.6), each multiplied after both and outside the damage taken cap (R153, R179, R203, R224, GLASS_CANNON_SOURCE_REVIEW.md).",
       "format": "percent",
-      "formula": "(effective_damage_taken * (enemy_target_role_index >= 3 ? max(0.2, 1 - max(0, protection_from_elites)) : 1)) * (1 - min(1, max(0, defender_drone_cut))) * true_patriot_blue_enemy_damage_factor * stoic_damage_taken_factor * ostracize_marked_enemy_damage_factor",
+      "formula": "(effective_damage_taken * (enemy_target_role_index >= 3 ? max(0.2, 1 - max(0, protection_from_elites)) : 1)) * (1 - min(1, max(0, defender_drone_cut))) * true_patriot_blue_enemy_damage_factor * stoic_damage_taken_factor * ostracize_marked_enemy_damage_factor * incoming_damage_multiplier",
       "min": 0
     },
     {
@@ -1110,9 +1110,9 @@
     {
       "id": "effective_hp",
       "name": "Effective HP",
-      "description": "Damage the agent can take before going down: (armor + bonus armor + health) divided by the damage taken multiplier and Aegis's Stoic, which multiplies outside its cap (R203). Armor absorbs damage before health. The pools and caps follow the game's formulas as traced from the game files; the order in which the engine combines the layers, and whether every layer applies to armor and health alike, are not in the data. Excludes regeneration, healing, armor kits, hit zones and cover.",
+      "description": "Damage the agent can take before going down: (armor + bonus armor + health) divided by the damage taken multiplier, Aegis's Stoic and Glass Cannon's damage taken, which multiply outside its cap (R203, GLASS_CANNON_SOURCE_REVIEW.md). Armor absorbs damage before health. The pools and caps follow the game's formulas as traced from the game files; the order in which the engine combines the layers, and whether every layer applies to armor and health alike, are not in the data. Excludes regeneration, healing, armor kits, hit zones and cover.",
       "format": "integer",
-      "formula": "(max(0, character_armor) + max(0, estimated_bonus_armor) + max(0, character_health)) / (effective_damage_taken * stoic_damage_taken_factor)",
+      "formula": "(max(0, character_armor) + max(0, estimated_bonus_armor) + max(0, character_health)) / (effective_damage_taken * stoic_damage_taken_factor * incoming_damage_multiplier)",
       "min": 0
     },
     {
@@ -2763,6 +2763,15 @@
       "format": "decimal",
       "formula": "1",
       "description": "Septic Shock's debuff as a factor: 1, or 1.2 with septic_shock_nine_stacks set. The source's debuff is a multiplicative damage-taken modifier on the enemy, from any source type and any source agent (SCORPIO_EAGLE_SOURCE_REVIEW.md section 2). Fights that drive talent triggers read it once with the key on, and multiply all your damage to an enemy holding the debuff by it (simulation.takenFactors); elsewhere the talent's weapon and skill damage multipliers read the setting."
+    },
+    {
+      "id": "enemy_target_explosive_damage_factor",
+      "name": "Explosive Damage This Enemy Takes",
+      "description": "The share of an explosive hit's damage the selected enemy takes: 0.5 for Hunters, Rogue Agents and Aaron Keener (profiles 6, 11 and 14), 1 for every other profile. 1 minus the source's NPCBlastDamageMitigationPercentageFinal, which is 0 or 0.5 on people and doesn't change with difficulty; that a mitigation of 0.5 halves the damage is inferred (R284, R286). Left out: two Hunter declarations at 1, which take nothing. Turrets (profile 2) are at 1 because their values can't be what applies while they can be shot.",
+      "format": "percent",
+      "formula": "context_value('enemy_target') == 6 || context_value('enemy_target') == 11 || context_value('enemy_target') == 14 ? 0.5 : 1",
+      "min": 0,
+      "max": 1
     }
   ],
   "curves": {
@@ -11781,7 +11790,7 @@
         "true"
       ],
       "section": "Enemy target",
-      "description": "Assume the target is pulsed for effects that require a pulsed target. Fights with talent triggers and the Achilles Pulse set it on the marked enemy while the mark lasts, and with Heartstopper on an enemy for 5 s from a headshot. Set by you, it stays on throughout, as from an ally, and gives Heartstopper no stacks."
+      "description": "Assume the target is pulsed for effects that require a pulsed target. Fights with talent triggers and the Achilles Pulse set it on the marked enemy while the mark lasts, with Heartstopper on an enemy for 5 s from a headshot, and with Flatline for 5 s on the enemy its first hit after 4 kills lands on (Perfect 3). Set by you, it stays on throughout, as from an ally, and gives Heartstopper no stacks."
     },
     {
       "id": "target_shocked",
@@ -12912,7 +12921,7 @@
     {
       "id": "camaraderie_stacks",
       "name": "Camaraderie Stacks",
-      "description": "Concentrated Company's stacks (0-35), each 4% weapon damage (7% with One for All) and 3% critical hit damage. Driven fights (with talent triggers) start it at 0 and drive it: a marked enemy's death gives 1 (you) plus one for each listed deployed skill (a turret, the Stinger or Leech Hive, the Gas Bomber drone, a seeker, the Burster or Demolisher Firefly) whose damage reached it since its mark began, up to 35, and 1 is lost every 10 s on a clock from the gain that raised them from 0, not restarted by gains (R205). Dummy fights have no deaths, so it stays at 0 there. Fights without talent triggers, and static and preview results, keep your setting. Allies, sticky bombs, chem launchers and outright kills add nothing in fights.",
+      "description": "Concentrated Company's stacks (0-35), each 4% weapon damage (7% with One for All) and 3% critical hit damage. Driven fights (with talent triggers) start it at 0 and drive it: a marked enemy's death gives 1 (you) plus one for each listed deployed skill (the Assault, Incinerator or Sniper Turret, the Striker or Bombardier Drone, the Explosive, Airburst, Cluster or Blackout Seeker) whose damage reached it since its mark began, up to 35, and 1 is lost every 10 s on a clock from the gain that raised them from 0, not restarted by gains (R205). Dummy fights have no deaths, so it stays at 0 there. Fights without talent triggers, and static and preview results, keep your setting. Skills that deal their damage as you add nothing: the Artillery Turret, the Stinger and Leech Hives, the Gas Bomber Drone, the Burster and Demolisher Fireflies, sticky bombs, chem launchers and traps (R287). Allies and outright kills add nothing in fights.",
       "min": 0,
       "max": 35,
       "default": 0
@@ -12992,7 +13001,7 @@
     {
       "id": "unnerve_marks",
       "name": "Unnerve Target Marks",
-      "description": "Assumed Unnerve marks on this target (0\u20135), each adding 25% amplified damage, applied to weapon damage. Driven fights take the marks from the fight (Unnerve's kills mark enemies within 20 m for 10 s); this assumption is for static comparisons and fights without talent triggers.",
+      "description": "Assumed Unnerve marks on this target (0\u20135), each adding 25% amplified damage, applied to all your damage: weapons, skills and status ticks. Driven fights take the marks from the fight (Unnerve's kills mark enemies within 20 m for 10 s); this assumption is for static comparisons and fights without talent triggers.",
       "min": 0,
       "max": 5,
       "default": 0
@@ -13445,7 +13454,7 @@
     {
       "id": "ardent_heat_stacks",
       "name": "Ardent Heat",
-      "description": "Assumed Ardent heat meter (0-100). The meter holds half the weapon's magazine; one per bullet fired, emptied by a completed reload and draining 12 a second after 0.5 s without firing. While it is full, every hit burns the target.",
+      "description": "Ardent's heat meter (0-100). Fights with talent triggers drive it. The meter holds 40% of the weapon's magazine; one per bullet fired, emptied by a completed reload and draining 12 a second after 0.5 s without firing. While it is full, every hit burns the target.",
       "min": 0,
       "max": 100,
       "default": 0
@@ -13670,6 +13679,15 @@
       "description": "Adaptive Instincts' leg-shot count toward its 20 (0 to 20). Driven fights with talent triggers count each bullet's leg hit from 0 at the start; at 20 the leg-shot bonus starts and the count holds, gaining none, until the bonus ends and it empties. Fights have leg hits only with a Leg Hits among Body Hits share above 0. Nothing else reads it.",
       "min": 0,
       "max": 20,
+      "default": 0
+    },
+    {
+      "id": "flatline_pulse_armed",
+      "name": "Flatline Pulse Armed",
+      "description": "Flatline's armed pulse (0 or 1), Perfect Flatline's too. Fights with talent triggers drive it: 4 kills (Perfect 3) with the Flatline weapon in hand arm it, skill kills included, and that weapon's next hit spends it and pulses its enemy for 5 s. It changes no stat.",
+      "min": 0,
+      "max": 1,
+      "step": 1,
       "default": 0
     }
   ],
@@ -52532,7 +52550,7 @@
       ],
       "coverage": {
         "status": "complete",
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta)"
+        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); R286_SOURCE_REVIEW.md section 3: notSkills names the two skills whose damage is a talent rule's (inference; IN_GAME_CHECKS, skill lists)"
       }
     },
     {
@@ -52551,7 +52569,7 @@
       ],
       "coverage": {
         "status": "complete",
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta)"
+        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); R286_SOURCE_REVIEW.md section 3: notSkills names the two skills whose damage is a talent rule's (inference; IN_GAME_CHECKS, skill lists)"
       }
     },
     {
@@ -52913,9 +52931,12 @@
       ],
       "coverage": {
         "status": "partial",
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta). R129_SOURCE_REVIEW.md: the dealt modifier has no source or damage-type filter, but who deals a status tick is native; it multiplies weapon and skill damage. R130_SOURCE_REVIEW.md: a skill's own burn or bleed takes it with skill damage; Afterburn, Plague of the Outcasts and Regicide take it through weapon damage, which matches the source's single application at the hit for Afterburn and Regicide.",
+        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta). R129_SOURCE_REVIEW.md: the dealt modifier has no source or damage-type filter, but who deals a status tick is native; it multiplies weapon and skill damage. R130_SOURCE_REVIEW.md: a skill's own burn or bleed takes it with skill damage; Afterburn, Plague of the Outcasts and Regicide take it through weapon damage, which matches the source's single application at the hit for Afterburn and Regicide. GLASS_CANNON_SOURCE_REVIEW.md: the damage taken half, a multiplicative modifier outside the damage taken cap, read by enemy_damage_taken_factor and effective_hp.",
         "omits": [
-          "burn and bleed ticks from statuses your weapons and talents apply (burn_tick_damage, bleed_tick_damage) and Toxic Delivery (toxic_delivery_total_damage): whether the dealt modifier reaches them isn't in the source (R129, R130)"
+          "burn and bleed ticks from statuses your weapons and talents apply (burn_tick_damage, bleed_tick_damage) and Toxic Delivery (toxic_delivery_total_damage): whether the dealt modifier reaches them isn't in the source (R129, R130)",
+          "status ticks on you: fights leave them without the damage taken bonus, as without Stoic (the owner's call, planner ADR 0051); the source has no filter that would leave them out (inference)",
+          "how the damage taken bonus combines with other such modifiers (the Defender's cut, Stoic): fights multiply them (inference)",
+          "the PvP values (15% dealt, 30% taken)"
         ]
       }
     },
@@ -52942,9 +52963,12 @@
       ],
       "coverage": {
         "status": "partial",
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta). R129_SOURCE_REVIEW.md: the dealt modifier has no source or damage-type filter, but who deals a status tick is native; it multiplies weapon and skill damage. R130_SOURCE_REVIEW.md: a skill's own burn or bleed takes it with skill damage; Afterburn, Plague of the Outcasts and Regicide take it through weapon damage, which matches the source's single application at the hit for Afterburn and Regicide.",
+        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta). R129_SOURCE_REVIEW.md: the dealt modifier has no source or damage-type filter, but who deals a status tick is native; it multiplies weapon and skill damage. R130_SOURCE_REVIEW.md: a skill's own burn or bleed takes it with skill damage; Afterburn, Plague of the Outcasts and Regicide take it through weapon damage, which matches the source's single application at the hit for Afterburn and Regicide. GLASS_CANNON_SOURCE_REVIEW.md: the damage taken half, a multiplicative modifier outside the damage taken cap, read by enemy_damage_taken_factor and effective_hp.",
         "omits": [
-          "burn and bleed ticks from statuses your weapons and talents apply (burn_tick_damage, bleed_tick_damage) and Toxic Delivery (toxic_delivery_total_damage): whether the dealt modifier reaches them isn't in the source (R129, R130)"
+          "burn and bleed ticks from statuses your weapons and talents apply (burn_tick_damage, bleed_tick_damage) and Toxic Delivery (toxic_delivery_total_damage): whether the dealt modifier reaches them isn't in the source (R129, R130)",
+          "status ticks on you: fights leave them without the damage taken bonus, as without Stoic (the owner's call, planner ADR 0051); the source has no filter that would leave them out (inference)",
+          "how the damage taken bonus combines with other such modifiers (the Defender's cut, Stoic): fights multiply them (inference)",
+          "the PvP values (20% dealt, 40% taken)"
         ]
       }
     },
@@ -52972,7 +52996,7 @@
       ],
       "coverage": {
         "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input; fights with talent triggers and the Achilles Pulse also set it on the marked enemy, and with Heartstopper on an enemy a headshot pulses (R162, R169)"
+        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input; fights with talent triggers and the Achilles Pulse also set it on the marked enemy, and with Heartstopper on an enemy a headshot pulses (R162, R169); with Flatline, on the enemy its armed hit pulses (COMPLETE_TALENTS_SOURCE_REVIEW.md section 2)"
       }
     },
     {
@@ -52999,7 +53023,7 @@
       ],
       "coverage": {
         "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input; fights with talent triggers and the Achilles Pulse also set it on the marked enemy, and with Heartstopper on an enemy a headshot pulses (R162, R169)"
+        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input; fights with talent triggers and the Achilles Pulse also set it on the marked enemy, and with Heartstopper on an enemy a headshot pulses (R162, R169); with Flatline, on the enemy its armed hit pulses (COMPLETE_TALENTS_SOURCE_REVIEW.md section 2)"
       }
     },
     {
@@ -53076,8 +53100,14 @@
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta)"
+        "status": "partial",
+        "omits": [
+          "allies in fights: their bonus armor serves party results",
+          "opening the shield again after a swap or a climb, which should count as a raise too (inf); fights raise it at the start and as its cooldown ends",
+          "whether the rule for others, with its shorter cooldown, ever reaches the wearer: by its target it doesn't (inf; IN_GAME_CHECKS, Vanguard's 5 s)",
+          "the PvP values (2 s, every 35 s)"
+        ],
+        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); COMPLETE_TALENTS_SOURCE_REVIEW.md section 1; VANGUARD_SOURCE_REVIEW.md section 1: a raised shield takes no damage for 5 s, again from a raise 25 s after the one that gave it, in simulation.shieldImmunities (R283)"
       }
     },
     {
@@ -53100,8 +53130,14 @@
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta)"
+        "status": "partial",
+        "omits": [
+          "allies in fights: their bonus armor serves party results",
+          "opening the shield again after a swap or a climb, which should count as a raise too (inf); fights raise it at the start and as its cooldown ends",
+          "whether the rule for others, with its shorter cooldown, ever reaches the wearer: by its target it doesn't (inf; IN_GAME_CHECKS, Vanguard's 5 s)",
+          "the PvP values (2 s, every 35 s)"
+        ],
+        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); COMPLETE_TALENTS_SOURCE_REVIEW.md section 1; VANGUARD_SOURCE_REVIEW.md section 1: a raised shield takes no damage for 5 s, again from a raise 25 s after the one that gave it, in simulation.shieldImmunities (R283)"
       }
     },
     {
@@ -53359,9 +53395,10 @@
       "coverage": {
         "status": "partial",
         "omits": [
-          "Burn and bleed kills: the source's reset counts only kills from skill-family scripts, owned agents and shield ricochets, which by the source's reading leaves status ticks out; fights count them."
+          "that a status tick's kill goes to the agent its status names is inferred, not read in game (IN_GAME_CHECKS, R212 and R284): the Incinerator Turret's and Airburst Seeker's burns and the Explosive Seeker's bleed name the player's own agent, so their kills count; the other skills' name the player, so theirs don't",
+          "that a kill by the Oxidizer's or Corrosive Trap's cloud doesn't count is inferred: a talent rule deals the cloud's damage, not a skill script (SKILL_LISTS_SOURCE_REVIEW.md section 3; IN_GAME_CHECKS, R237 item 2 and skill lists)"
         ],
-        "evidence": "R77_SOURCE_REVIEW.md (talent rules v2 and part2); R82_R84_SOURCE_REVIEW.md, the banked reset; R270_SOURCE_REVIEW.md section 1: the kill listener tests no target; fights hear a skill's impact kill of any enemy with anyEnemy (planner ADR 0076, R272_HANDOFF.md), and a tick's kill of another enemy is never one"
+        "evidence": "R77_SOURCE_REVIEW.md (talent rules v2 and part2); R82_R84_SOURCE_REVIEW.md, the banked reset; R270_SOURCE_REVIEW.md section 1: the kill listener tests no target; fights hear a skill's impact kill of any enemy with anyEnemy (planner ADR 0076, R272_HANDOFF.md), and a tick's kill of another enemy is never one; R285_SOURCE_REVIEW.md section 1: notTicksOf names the five skills whose status names the player (R285); SKILL_LISTS_SOURCE_REVIEW.md section 2: notSkills names the two skills whose damage is a talent rule's"
       }
     },
     {
@@ -53371,9 +53408,10 @@
       "coverage": {
         "status": "partial",
         "omits": [
-          "Burn and bleed kills: the source's reset counts only kills from skill-family scripts, owned agents and shield ricochets, which by the source's reading leaves status ticks out; fights count them."
+          "that a status tick's kill goes to the agent its status names is inferred, not read in game (IN_GAME_CHECKS, R212 and R284): the Incinerator Turret's and Airburst Seeker's burns and the Explosive Seeker's bleed name the player's own agent, so their kills count; the other skills' name the player, so theirs don't",
+          "that a kill by the Oxidizer's or Corrosive Trap's cloud doesn't count is inferred: a talent rule deals the cloud's damage, not a skill script (SKILL_LISTS_SOURCE_REVIEW.md section 3; IN_GAME_CHECKS, R237 item 2 and skill lists)"
         ],
-        "evidence": "R77_SOURCE_REVIEW.md (talent rules v2 and part2); R82_R84_SOURCE_REVIEW.md, the banked reset; R270_SOURCE_REVIEW.md section 1: the kill listener tests no target; fights hear a skill's impact kill of any enemy with anyEnemy (planner ADR 0076, R272_HANDOFF.md), and a tick's kill of another enemy is never one"
+        "evidence": "R77_SOURCE_REVIEW.md (talent rules v2 and part2); R82_R84_SOURCE_REVIEW.md, the banked reset; R270_SOURCE_REVIEW.md section 1: the kill listener tests no target; fights hear a skill's impact kill of any enemy with anyEnemy (planner ADR 0076, R272_HANDOFF.md), and a tick's kill of another enemy is never one; R285_SOURCE_REVIEW.md section 1: notTicksOf names the five skills whose status names the player (R285); SKILL_LISTS_SOURCE_REVIEW.md section 2: notSkills names the two skills whose damage is a talent rule's"
       }
     },
     {
@@ -53383,9 +53421,13 @@
       "coverage": {
         "status": "partial",
         "omits": [
-          "The source places no mark during the 4 s cooldown, and keeps the mark when a hit lands with no cooldown running; the rows spend it on any hit."
+          "one mark, on the last enemy a skill hit: a blast that hits several marks the one being shot in fights, where the source marks whichever it hit last; a skill that hits only other enemies marks none in fights",
+          "during the 4 s the source places no mark; fights place one, and the next bullet spends it for nothing",
+          "a cut held while no cooldown runs stays if the marked enemy dies, where the source's mark goes with it",
+          "with one skill cooling and another still out, fights cut the second one's coming cooldown too (planner engine; R286_SOURCE_REVIEW.md section 2)",
+          "that a hit by the Oxidizer's or Corrosive Trap's cloud doesn't count is inferred: a talent rule deals the cloud's damage, not a skill script (SKILL_LISTS_SOURCE_REVIEW.md section 4; IN_GAME_CHECKS, skill lists)"
         ],
-        "evidence": "R74_R76_SOURCE_REVIEW.md (talent skill script)"
+        "evidence": "R74_R76_SOURCE_REVIEW.md (talent skill script); R286_SOURCE_REVIEW.md section 1: the mark is a buff a skill's hit puts on, and the cut waits for a running cooldown; section 3: notSkills names the two skills whose damage is a talent rule's"
       }
     },
     {
@@ -53395,9 +53437,13 @@
       "coverage": {
         "status": "partial",
         "omits": [
-          "The source places no mark during the 4 s cooldown, and keeps the mark when a hit lands with no cooldown running; the rows spend it on any hit."
+          "one mark, on the last enemy a skill hit: a blast that hits several marks the one being shot in fights, where the source marks whichever it hit last; a skill that hits only other enemies marks none in fights",
+          "during the 4 s the source places no mark; fights place one, and the next bullet spends it for nothing",
+          "a cut held while no cooldown runs stays if the marked enemy dies, where the source's mark goes with it",
+          "with one skill cooling and another still out, fights cut the second one's coming cooldown too (planner engine; R286_SOURCE_REVIEW.md section 2)",
+          "that a hit by the Oxidizer's or Corrosive Trap's cloud doesn't count is inferred: a talent rule deals the cloud's damage, not a skill script (SKILL_LISTS_SOURCE_REVIEW.md section 4; IN_GAME_CHECKS, skill lists)"
         ],
-        "evidence": "R74_R76_SOURCE_REVIEW.md (talent skill script)"
+        "evidence": "R74_R76_SOURCE_REVIEW.md (talent skill script); R286_SOURCE_REVIEW.md section 1: the mark is a buff a skill's hit puts on, and the cut waits for a running cooldown; section 3: notSkills names the two skills whose damage is a talent rule's"
       }
     },
     {
@@ -53551,11 +53597,12 @@
       "coverage": {
         "status": "partial",
         "omits": [
-          "a skill's own burn, bleed or poison tick: fights count its kill as a skill kill; by the source it comes from the status's own rule, not a listed skill script, so it doesn't (R212 section 1, as Skilled; IN_GAME_CHECKS R212 item 1)",
+          "that a status tick's kill goes to the agent its status names is inferred, not read in game (IN_GAME_CHECKS, R212 and R284): the Incinerator Turret's and Airburst Seeker's burns and the Explosive Seeker's bleed name the player's own agent, so their kills count; the other skills' name the player, so theirs don't",
+          "that a kill by the Oxidizer's or Corrosive Trap's cloud doesn't count is inferred: a talent rule deals the cloud's damage, not a skill script (SKILL_LISTS_SOURCE_REVIEW.md section 3; IN_GAME_CHECKS, R237 item 2 and skill lists)",
           "ricochet kills and downs: the source hears a listed skill script's, an owned agent's or a shield ricochet's kill or down of any hostile; fights hear a skill's impact kill of any enemy, but not a ricochet's kill or a down (R212 section 1, R270 section 1)",
           "the PvP values (12% for 8 s)"
         ],
-        "evidence": "R212_SOURCE_REVIEW.md sections 0 and 1: Skilled's kill listener, condition for condition; Total Skill Damage (GearTalentAllSkillsDamageModBonus) for 20 s, each kill restarting it. Fights' skill_kill (ADR 0055); R270_SOURCE_REVIEW.md section 1: fights hear a skill's impact kill of any enemy with anyEnemy (planner ADR 0076, R272_HANDOFF.md)"
+        "evidence": "R212_SOURCE_REVIEW.md sections 0 and 1: Skilled's kill listener, condition for condition; Total Skill Damage (GearTalentAllSkillsDamageModBonus) for 20 s, each kill restarting it. Fights' skill_kill (ADR 0055); R270_SOURCE_REVIEW.md section 1: fights hear a skill's impact kill of any enemy with anyEnemy (planner ADR 0076, R272_HANDOFF.md); R285_SOURCE_REVIEW.md section 1: notTicksOf names the five skills whose status names the player (R285); SKILL_LISTS_SOURCE_REVIEW.md section 2: notSkills names the two skills whose damage is a talent rule's"
       }
     },
     {
@@ -53575,11 +53622,12 @@
       "coverage": {
         "status": "partial",
         "omits": [
-          "a skill's own burn, bleed or poison tick: fights count its kill as a skill kill; by the source it comes from the status's own rule, not a listed skill script, so it doesn't (R212 section 1, as Skilled; IN_GAME_CHECKS R212 item 1)",
+          "that a status tick's kill goes to the agent its status names is inferred, not read in game (IN_GAME_CHECKS, R212 and R284): the Incinerator Turret's and Airburst Seeker's burns and the Explosive Seeker's bleed name the player's own agent, so their kills count; the other skills' name the player, so theirs don't",
+          "that a kill by the Oxidizer's or Corrosive Trap's cloud doesn't count is inferred: a talent rule deals the cloud's damage, not a skill script (SKILL_LISTS_SOURCE_REVIEW.md section 3; IN_GAME_CHECKS, R237 item 2 and skill lists)",
           "ricochet kills and downs: the source hears a listed skill script's, an owned agent's or a shield ricochet's kill or down of any hostile; fights hear a skill's impact kill of any enemy, but not a ricochet's kill or a down (R212 section 1, R270 section 1)",
           "the PvP values (16% for 12 s)"
         ],
-        "evidence": "R212_SOURCE_REVIEW.md sections 0 and 1: Skilled's kill listener, condition for condition; Total Skill Damage (GearTalentAllSkillsDamageModBonus) for 27 s, each kill restarting it. Fights' skill_kill (ADR 0055); R270_SOURCE_REVIEW.md section 1: fights hear a skill's impact kill of any enemy with anyEnemy (planner ADR 0076, R272_HANDOFF.md)"
+        "evidence": "R212_SOURCE_REVIEW.md sections 0 and 1: Skilled's kill listener, condition for condition; Total Skill Damage (GearTalentAllSkillsDamageModBonus) for 27 s, each kill restarting it. Fights' skill_kill (ADR 0055); R270_SOURCE_REVIEW.md section 1: fights hear a skill's impact kill of any enemy with anyEnemy (planner ADR 0076, R272_HANDOFF.md); R285_SOURCE_REVIEW.md section 1: notTicksOf names the five skills whose status names the player (R285); SKILL_LISTS_SOURCE_REVIEW.md section 2: notSkills names the two skills whose damage is a talent rule's"
       }
     },
     {
@@ -53758,7 +53806,7 @@
     {
       "id": "gear_talent_perfect_versatile",
       "name": "Perfect Versatile",
-      "description": "Amplifies total weapon damage for 10s when swapping between your primary and secondary weapons if they are different. 45% to enemies within 15m for Shotguns and SMGs 45% to enemies further than 25m for Rifles and MMRs 20% to enemies between 15-25m for LMGs and Assault Rifles. At most once per 5s per weapon type.",
+      "description": "Amplifies total weapon damage for 10s when swapping between your primary and secondary weapons if they are different. 45% to enemies within 15m for Shotguns and SMGs 40% to enemies further than 25m for Rifles and MMRs 15% to enemies between 15-25m for LMGs and Assault Rifles. At most once per 5s per weapon type.",
       "modifiers": [
         {
           "stat": "projectile_weapon_damage_multiplier",
@@ -53783,7 +53831,7 @@
         {
           "stat": "projectile_weapon_damage_multiplier",
           "op": "mult",
-          "value": 0.45,
+          "value": 0.4,
           "when": "has_selected_tag('weapon_type_rifle') || has_selected_tag('weapon_type_marksman_rifle')",
           "requires": {
             "versatile_active": "true",
@@ -53793,7 +53841,7 @@
         {
           "stat": "projectile_weapon_damage_multiplier",
           "op": "mult",
-          "value": 0.45,
+          "value": 0.4,
           "when": "has_selected_tag('weapon_type_rifle') || has_selected_tag('weapon_type_marksman_rifle')",
           "requires": {
             "versatile_active": "true",
@@ -53803,7 +53851,7 @@
         {
           "stat": "projectile_weapon_damage_multiplier",
           "op": "mult",
-          "value": 0.2,
+          "value": 0.15,
           "when": "has_selected_tag('weapon_type_lmg') || has_selected_tag('weapon_type_assault_rifle')",
           "requires": {
             "versatile_active": "true",
@@ -53813,7 +53861,7 @@
         {
           "stat": "projectile_weapon_damage_multiplier",
           "op": "mult",
-          "value": 0.2,
+          "value": 0.15,
           "when": "has_selected_tag('weapon_type_lmg') || has_selected_tag('weapon_type_assault_rifle')",
           "requires": {
             "versatile_active": "true",
@@ -53822,12 +53870,8 @@
         }
       ],
       "coverage": {
-        "status": "partial",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent parameters); R116_SOURCE_REVIEW.md (R116); R117_SOURCE_REVIEW.md (R117): the rule has one branch per weapon type. Each fires on a swap between the primary and secondary that puts its type in hand from another (two weapons of one type never trigger it), with its own 5 s cooldown, and any weapon swap removes the bonus. Each type's bonus reaches enemies in its band only: within 15 m for shotguns and SMGs, 15 to 25 m for LMGs and ARs, beyond 25 m for rifles and marksman rifles. Fights with a distance read the band from it, exactly 15 m and 25 m falling in the farther band by choice; without one the band assumes the weapon's own",
-        "omits": [
-          "long-range bonus: source 40%, pack 45%",
-          "mid-range bonus: source 15%, pack 20% (R9)"
-        ]
+        "status": "complete",
+        "evidence": "R35_PRIORITY2_REVIEW.md (talent parameters); R116_SOURCE_REVIEW.md (R116); R117_SOURCE_REVIEW.md (R117): the rule has one branch per weapon type. Each fires on a swap between the primary and secondary that puts its type in hand from another (two weapons of one type never trigger it), with its own 5 s cooldown, and any weapon swap removes the bonus. Each type's bonus reaches enemies in its band only: within 15 m for shotguns and SMGs, 15 to 25 m for LMGs and ARs, beyond 25 m for rifles and marksman rifles. Fights with a distance read the band from it, exactly 15 m and 25 m falling in the farther band by choice; without one the band assumes the weapon's own; PERFECT_VALUES_SOURCE_REVIEW.md: the value is the source parameter the game's own tooltip prints; not yet read in game"
       }
     },
     {
@@ -55185,7 +55229,7 @@
       "coverage": {
         "status": "partial",
         "omits": [
-          "what Camaraderie's coverage names: fights drive the stacks it raises from 0, without allies, sticky bombs, chem launchers or outright kills",
+          "what Camaraderie's coverage names: fights drive the stacks it raises from 0, without allies or outright kills, and with nothing for skills that deal their damage as the wearer (R287)",
           "the PvP value (6% a stack)"
         ],
         "evidence": "R205_SOURCE_REVIEW.md section 0: 7% a stack (WeaponDamageModBonus); the stacks as Camaraderie's (ADR 0052)"
@@ -55718,8 +55762,11 @@
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
+        "status": "partial",
+        "omits": [
+          "the heal over 10 s of the damage taken during a cover-to-cover move: fights model no movement"
+        ],
+        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input; COMPLETE_TALENTS_SOURCE_REVIEW.md section 1"
       }
     },
     {
@@ -55821,12 +55868,12 @@
           "status copies ticking on an enemy you've left (spreads, clouds, traps): they carry no skill in fights, so they don't count; the source counts their dealer (inf; IN_GAME_CHECKS R205 item 4)",
           "outright kills (The Howl): no talent credit in fights (ADR 0029); the source would count a marked one (inf)",
           "several agents of one skill (a Cluster Seeker's small seekers): fights count each listed skill once a mark; the source counts agents (inf; IN_GAME_CHECKS R205 item 2)",
-          "a skill's damage as its own agent's: fights count the listed skills (turrets, hives, the Gas Bomber, seekers, the Burster and Demolisher Fireflies) because their scripts spawn agents of their own (R207_SKILL_AGENTS.md); that the agent, not the wearer, deals the damage is inferred (inf; IN_GAME_CHECKS R205 item 2, R207)",
+          "a skill's damage as its own agent's: fights count nine listed skills (the Assault, Incinerator and Sniper Turrets, the Striker and Bombardier Drones, the four seekers), whose damage names their own agent; the Artillery Turret, both hives, the Gas Bomber and both fireflies spawn agents too, but their scripts name the wearer as the source, so they add nothing (R284 section 2; the owner's call of 2026-12-23, R287). That a contributor is the agent named is inferred (IN_GAME_CHECKS R205 item 2, R207, R284)",
           "the wearer alone: fights give 1 a marked death, as the source does; the text's 'each Ally or Skill' would give 0 (IN_GAME_CHECKS R205 item 1)",
           "a one-shot kill: fights mark at the killing pellet, so it gives a stack; the source's order is engine timing (IN_GAME_CHECKS R205 item 9)",
           "the PvP values (8 s marks, 2 marks, 5% critical hit damage, 6 stacks, 1 lost every 8 s) and the UI buff"
         ],
-        "evidence": "R205_SOURCE_REVIEW.md sections 1 to 3: the weapon-hit mark of 10 s, not renewed, new enemies unmarked at the limit; contributors counted by agent, the wearer from the mark; the whole count at once, capped at 35; one stack lost every 10 s from the rise above 0. R207_SKILL_AGENTS.md: which skills deploy an agent of their own; the fireflies added on the owner's call (R210). The mark and stacks rules, limitBlocks, lossFromRise and gainPerSkill (ADR 0052)"
+        "evidence": "R205_SOURCE_REVIEW.md sections 1 to 3: the weapon-hit mark of 10 s, not renewed, new enemies unmarked at the limit; contributors counted by agent, the wearer from the mark; the whole count at once, capped at 35; one stack lost every 10 s from the rise above 0. R207_SKILL_AGENTS.md: which skills deploy an agent of their own; the fireflies were added on the owner's call (R210) and taken off again (R287). The mark and stacks rules, limitBlocks, lossFromRise and gainPerSkill (ADR 0052); SKILL_LISTS_SOURCE_REVIEW.md section 2: the Striker and Bombardier Drones join the list; R284_SOURCE_REVIEW.md section 2: which skills' damage names the player, so six come off the list (the owner's call, R287)"
       }
     },
     {
@@ -56712,8 +56759,11 @@
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input"
+        "status": "partial",
+        "omits": [
+          "the reload of the weapon in hand on a vault or cover-to-cover move: fights model no movement"
+        ],
+        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input; COMPLETE_TALENTS_SOURCE_REVIEW.md section 1"
       }
     },
     {
@@ -56810,7 +56860,7 @@
         "status": "partial",
         "omits": [
           "allies' repairs (20%, or 35% with Increased Interest, within 45 m): fights have no allies",
-          "status ticks and the Oxidizer's cloud repair nothing (the owner's call, ADR 0066, on an inference; R237 section 2, item 2)",
+          "status ticks and the Oxidizer's and Corrosive Trap's clouds repair nothing (the owner's call, ADR 0066, on an inference; R237 section 2, item 2)",
           "the Incinerator Turret's flame hits, which probably repair (inference): fights deal only its burn (R237 section 2, item 1)",
           "a killing hit repairs from what the enemy had left (the owner's call, ADR 0066; R237 section 3, item 4)",
           "whether a hit counts before or after the enemy's mitigation isn't in the data, and the source reads turrets' shots another way; fights count what they deal (R237 section 3, item 3)",
@@ -56818,7 +56868,7 @@
           "whether a downed player's armor takes a repair isn't in the data: in fights it's lost (R237 section 4, item 12)",
           "the PvP values (10%, allies 15% within 30 m)"
         ],
-        "evidence": "R237_SOURCE_REVIEW.md sections 1 to 4 and 6: the script gathers the damage of the player's skills and repairs armor with its share every 0.5 s; fights with skills under enemy fire with simulation.skillDamageRepairs (ADR 0066)"
+        "evidence": "R237_SOURCE_REVIEW.md sections 1 to 4 and 6: the script gathers the damage of the player's skills and repairs armor with its share every 0.5 s; fights with skills under enemy fire with simulation.skillDamageRepairs (ADR 0066); SKILL_LISTS_SOURCE_REVIEW.md section 2: the Corrosive Trap's cloud, as the Oxidizer's"
       }
     },
     {
@@ -57265,11 +57315,10 @@
       "coverage": {
         "status": "partial",
         "omits": [
-          "Kills by owned agents (a turret, drone or hive): the source's kill conditions exclude them (myTriggeredByRuleAgentsOwnedAgents FALSE); fights count every skill's kill.",
-          "Whether a skill's kill counts as the player's (myTriggeredByRuleAgent) isn't in the data; fights count it.",
+          "That a skill's kill goes to the agent its script names as the damage's source is inferred, not read in game (IN_GAME_CHECKS, R284). The Artillery Turret, Stinger and Leech Hives, Gas Bomber, Burster and Demolisher Fireflies and Shrapnel and Corrosive Traps name the player, so their kills count.",
           "whether the game credits a kill by a blast, a detonation or a tick to the player isn't in the files: fights count it, on any enemy, as the source's filters say (R270 section 6; the owner's call, planner ADR 0076; IN_GAME_CHECKS R270)"
         ],
-        "evidence": "R41_REPAIR_TALENT_SOURCE_REVIEW.md; simulation rules on kill and headshot_kill with independent armor_repair grants (R43); R82_R84_SOURCE_REVIEW.md and R85_SOURCE_REVIEW.md (skill kills); R270_SOURCE_REVIEW.md sections 1 and 6: no source filter and no target test; fights hear a kill of any enemy by a blast, the detonation or a tick with anyEnemy on kill (planner ADR 0076, R272_HANDOFF.md); R270_SOURCE_REVIEW.md section 1: a skill's kill of any hostile counts; fights hear it with anyEnemy on skill_kill (the owner's call, R273 addendum; R273_HANDOFF.md)"
+        "evidence": "R41_REPAIR_TALENT_SOURCE_REVIEW.md; simulation rules on kill and headshot_kill with independent armor_repair grants (R43); R82_R84_SOURCE_REVIEW.md and R85_SOURCE_REVIEW.md (skill kills); R270_SOURCE_REVIEW.md sections 1 and 6: no source filter and no target test; fights hear a kill of any enemy by a blast, the detonation or a tick with anyEnemy on kill (planner ADR 0076, R272_HANDOFF.md); R270_SOURCE_REVIEW.md section 1: a skill's kill of any hostile counts; fights hear it with anyEnemy on skill_kill (the owner's call, R273 addendum; R273_HANDOFF.md); R284_SOURCE_REVIEW.md sections 1 and 2: kills by the player's owned agents don't count, and notSkills names the nine skills whose damage is their agent's (R284)"
       }
     },
     {
@@ -57297,11 +57346,10 @@
       "coverage": {
         "status": "partial",
         "omits": [
-          "Kills by owned agents (a turret, drone or hive): the source's kill conditions exclude them (myTriggeredByRuleAgentsOwnedAgents FALSE); fights count every skill's kill.",
-          "Whether a skill's kill counts as the player's (myTriggeredByRuleAgent) isn't in the data; fights count it.",
+          "That a skill's kill goes to the agent its script names as the damage's source is inferred, not read in game (IN_GAME_CHECKS, R284). The Artillery Turret, Stinger and Leech Hives, Gas Bomber, Burster and Demolisher Fireflies and Shrapnel and Corrosive Traps name the player, so their kills count.",
           "whether the game credits a kill by a blast, a detonation or a tick to the player isn't in the files: fights count it, on any enemy, as the source's filters say (R270 section 6; the owner's call, planner ADR 0076; IN_GAME_CHECKS R270)"
         ],
-        "evidence": "R41_REPAIR_TALENT_SOURCE_REVIEW.md; simulation rules on kill and headshot_kill with independent armor_repair grants (R43); R82_R84_SOURCE_REVIEW.md and R85_SOURCE_REVIEW.md (skill kills); R270_SOURCE_REVIEW.md sections 1 and 6: no source filter and no target test; fights hear a kill of any enemy by a blast, the detonation or a tick with anyEnemy on kill (planner ADR 0076, R272_HANDOFF.md); R270_SOURCE_REVIEW.md section 1: a skill's kill of any hostile counts; fights hear it with anyEnemy on skill_kill (the owner's call, R273 addendum; R273_HANDOFF.md)"
+        "evidence": "R41_REPAIR_TALENT_SOURCE_REVIEW.md; simulation rules on kill and headshot_kill with independent armor_repair grants (R43); R82_R84_SOURCE_REVIEW.md and R85_SOURCE_REVIEW.md (skill kills); R270_SOURCE_REVIEW.md sections 1 and 6: no source filter and no target test; fights hear a kill of any enemy by a blast, the detonation or a tick with anyEnemy on kill (planner ADR 0076, R272_HANDOFF.md); R270_SOURCE_REVIEW.md section 1: a skill's kill of any hostile counts; fights hear it with anyEnemy on skill_kill (the owner's call, R273 addendum; R273_HANDOFF.md); R284_SOURCE_REVIEW.md sections 1 and 2: kills by the player's owned agents don't count, and notSkills names the nine skills whose damage is their agent's (R284)"
       }
     },
     {
@@ -57316,11 +57364,8 @@
         }
       ],
       "coverage": {
-        "status": "partial",
-        "omits": [
-          "weapon damage per 10% ammo missing: source 3%, pack text 3.5%"
-        ],
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle)"
+        "status": "complete",
+        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); PERFECT_VALUES_SOURCE_REVIEW.md section 3: the ordinary talent's file has 3.5%; the 3% that R35 compared with is the Survival mode copy's"
       }
     },
     {
@@ -57541,11 +57586,10 @@
         "status": "partial",
         "omits": [
           "Damage to Armor on armor ticks (observed for skill burns, untested for talent burns)",
-          "Kills by owned agents (a turret, drone or hive): the source's kill conditions exclude them (myTriggeredByRuleAgentsOwnedAgents FALSE); fights count every skill's kill.",
-          "Whether a skill's kill counts as the player's (myTriggeredByRuleAgent) isn't in the data; fights count it.",
+          "That a skill's kill goes to the agent its script names as the damage's source is inferred, not read in game (IN_GAME_CHECKS, R284). The Artillery Turret, Stinger and Leech Hives, Gas Bomber, Burster and Demolisher Fireflies and Shrapnel and Corrosive Traps name the player, so their kills count.",
           "whether the game credits a kill by a blast, a detonation or a tick to the player isn't in the files: fights count it, on any enemy, as the source's filters say (R270 section 6; the owner's call, planner ADR 0076; IN_GAME_CHECKS R270)"
         ],
-        "evidence": "R27_STATUS_DURATIONS.md, Damage per tick; R20_DAMAGE_APPLICATION.md, In-game reading; this pack carries the R30 ticks (R30_PACK_HANDOFF.md), the Rebalance cap (REBALANCE_CAP_HANDOFF.md) and the Unstoppable Force refresh (UNSTOPPABLE_FORCE_HANDOFF.md); R85_SOURCE_REVIEW.md and R86_SOURCE_REVIEW.md (skill kills); R270_SOURCE_REVIEW.md sections 1 and 6: no source filter and no target test; fights hear a kill of any enemy by a blast, the detonation or a tick with anyEnemy on kill (planner ADR 0076, R272_HANDOFF.md); its rule hears any enemy since r272, its also on skill_kill included, so a skill's kill of another enemy counts (planner PACK_SCHEMA_V2.md anyEnemy; R273 addendum, R273_HANDOFF.md)"
+        "evidence": "R27_STATUS_DURATIONS.md, Damage per tick; R20_DAMAGE_APPLICATION.md, In-game reading; this pack carries the R30 ticks (R30_PACK_HANDOFF.md), the Rebalance cap (REBALANCE_CAP_HANDOFF.md) and the Unstoppable Force refresh (UNSTOPPABLE_FORCE_HANDOFF.md); R85_SOURCE_REVIEW.md and R86_SOURCE_REVIEW.md (skill kills); R270_SOURCE_REVIEW.md sections 1 and 6: no source filter and no target test; fights hear a kill of any enemy by a blast, the detonation or a tick with anyEnemy on kill (planner ADR 0076, R272_HANDOFF.md); its rule hears any enemy since r272, its also on skill_kill included, so a skill's kill of another enemy counts (planner PACK_SCHEMA_V2.md anyEnemy; R273 addendum, R273_HANDOFF.md); R284_SOURCE_REVIEW.md sections 1 and 2: kills by the player's owned agents don't count, and notSkills names the nine skills whose damage is their agent's (R284)"
       }
     },
     {
@@ -57566,11 +57610,10 @@
         "status": "partial",
         "omits": [
           "Damage to Armor on armor ticks (untested for talent burns)",
-          "Kills by owned agents (a turret, drone or hive): the source's kill conditions exclude them (myTriggeredByRuleAgentsOwnedAgents FALSE); fights count every skill's kill.",
-          "Whether a skill's kill counts as the player's (myTriggeredByRuleAgent) isn't in the data; fights count it.",
+          "That a skill's kill goes to the agent its script names as the damage's source is inferred, not read in game (IN_GAME_CHECKS, R284). The Artillery Turret, Stinger and Leech Hives, Gas Bomber, Burster and Demolisher Fireflies and Shrapnel and Corrosive Traps name the player, so their kills count.",
           "whether the game credits a kill by a blast, a detonation or a tick to the player isn't in the files: fights count it, on any enemy, as the source's filters say (R270 section 6; the owner's call, planner ADR 0076; IN_GAME_CHECKS R270)"
         ],
-        "evidence": "R27_STATUS_DURATIONS.md, Damage per tick; this pack carries the R30 ticks (R30_PACK_HANDOFF.md), the Rebalance cap (REBALANCE_CAP_HANDOFF.md) and the Unstoppable Force refresh (UNSTOPPABLE_FORCE_HANDOFF.md); R85_SOURCE_REVIEW.md and R86_SOURCE_REVIEW.md (skill kills); R270_SOURCE_REVIEW.md sections 1 and 6: no source filter and no target test; fights hear a kill of any enemy by a blast, the detonation or a tick with anyEnemy on kill (planner ADR 0076, R272_HANDOFF.md); its rule hears any enemy since r272, its also on skill_kill included, so a skill's kill of another enemy counts (planner PACK_SCHEMA_V2.md anyEnemy; R273 addendum, R273_HANDOFF.md)"
+        "evidence": "R27_STATUS_DURATIONS.md, Damage per tick; this pack carries the R30 ticks (R30_PACK_HANDOFF.md), the Rebalance cap (REBALANCE_CAP_HANDOFF.md) and the Unstoppable Force refresh (UNSTOPPABLE_FORCE_HANDOFF.md); R85_SOURCE_REVIEW.md and R86_SOURCE_REVIEW.md (skill kills); R270_SOURCE_REVIEW.md sections 1 and 6: no source filter and no target test; fights hear a kill of any enemy by a blast, the detonation or a tick with anyEnemy on kill (planner ADR 0076, R272_HANDOFF.md); its rule hears any enemy since r272, its also on skill_kill included, so a skill's kill of another enemy counts (planner PACK_SCHEMA_V2.md anyEnemy; R273 addendum, R273_HANDOFF.md); R284_SOURCE_REVIEW.md sections 1 and 2: kills by the player's owned agents don't count, and notSkills names the nine skills whose damage is their agent's (R284)"
       }
     },
     {
@@ -57918,8 +57961,14 @@
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input; fights with talent triggers and the Achilles Pulse also set it on the marked enemy, and with Heartstopper on an enemy a headshot pulses (R162, R169)"
+        "status": "partial",
+        "omits": [
+          "kills by owned agents (a turret or drone): whether the source's listener reports them isn't settled (R270 section 1); fights count every skill's kill",
+          "whether the game credits a kill by a blast, a detonation or a tick to the player isn't in the files (R270 section 6); fights count it, on any enemy",
+          "a weapon swap: the source's script starts its count at 0 each time it starts, and whether that's each time the weapon comes back out isn't in the data; fights keep the count",
+          "the PvP values"
+        ],
+        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input; fights with talent triggers and the Achilles Pulse also set it on the marked enemy, and with Heartstopper on an enemy a headshot pulses (R162, R169); COMPLETE_TALENTS_SOURCE_REVIEW.md section 2: after 4 kills the next bullet that hits pulses its enemy for 5 s, in simulation.triggers"
       }
     },
     {
@@ -57937,8 +57986,14 @@
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input; fights with talent triggers and the Achilles Pulse also set it on the marked enemy, and with Heartstopper on an enemy a headshot pulses (R162, R169)"
+        "status": "partial",
+        "omits": [
+          "kills by owned agents (a turret or drone): whether the source's listener reports them isn't settled (R270 section 1); fights count every skill's kill",
+          "whether the game credits a kill by a blast, a detonation or a tick to the player isn't in the files (R270 section 6); fights count it, on any enemy",
+          "a weapon swap: the source's script starts its count at 0 each time it starts, and whether that's each time the weapon comes back out isn't in the data; fights keep the count",
+          "the PvP values"
+        ],
+        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input; fights with talent triggers and the Achilles Pulse also set it on the marked enemy, and with Heartstopper on an enemy a headshot pulses (R162, R169); COMPLETE_TALENTS_SOURCE_REVIEW.md section 2: after 3 kills the next bullet that hits pulses its enemy for 5 s, in simulation.triggers"
       }
     },
     {
@@ -58071,10 +58126,11 @@
         "status": "partial",
         "omits": [
           "owned agents' damage other than bullets (a hive's stings, a seeker's blast): the source hears an owned agent's projectile damage; fights count every skill hit (inf; IN_GAME_CHECKS R212 item 8)",
+          "that a hit by the Oxidizer's or Corrosive Trap's cloud doesn't count is inferred: a talent rule deals the cloud's damage, not a skill script (SKILL_LISTS_SOURCE_REVIEW.md section 4; IN_GAME_CHECKS, skill lists)",
           "while In Sync's weapon is holstered: fights hear a weapon talent only in hand; the source's rules don't test the weapon, and whether they run holstered is engine code (IN_GAME_CHECKS R212 item 7)",
           "the PvP values (14% skill damage for 4 s, 6% weapon damage for 4 s)"
         ],
-        "evidence": "R212_SOURCE_REVIEW.md sections 0 and 4: the hit half on the weapon's bullets; the skill half on a listed skill script's damage, an owned agent's projectile damage, or RanSkill but the four shields; each 5 s, restarting; the doubling while both are on. Fights' hit, skill_use and skill_hit (ADR 0055)"
+        "evidence": "R212_SOURCE_REVIEW.md sections 0 and 4: the hit half on the weapon's bullets; the skill half on a listed skill script's damage, an owned agent's projectile damage, or RanSkill but the four shields; each 5 s, restarting; the doubling while both are on. Fights' hit, skill_use and skill_hit (ADR 0055); R286_SOURCE_REVIEW.md section 3: notSkills names the two skills whose damage is a talent rule's"
       }
     },
     {
@@ -58121,10 +58177,11 @@
         "status": "partial",
         "omits": [
           "owned agents' damage other than bullets (a hive's stings, a seeker's blast): the source hears an owned agent's projectile damage; fights count every skill hit (inf; IN_GAME_CHECKS R212 item 8)",
+          "that a hit by the Oxidizer's or Corrosive Trap's cloud doesn't count is inferred: a talent rule deals the cloud's damage, not a skill script (SKILL_LISTS_SOURCE_REVIEW.md section 4; IN_GAME_CHECKS, skill lists)",
           "while In Sync's weapon is holstered: fights hear a weapon talent only in hand; the source's rules don't test the weapon, and whether they run holstered is engine code (IN_GAME_CHECKS R212 item 7)",
           "the PvP values (18% skill damage for 4 s, 10% weapon damage for 4 s)"
         ],
-        "evidence": "R212_SOURCE_REVIEW.md sections 0 and 4: the hit half on the weapon's bullets; the skill half on a listed skill script's damage, an owned agent's projectile damage, or RanSkill but the four shields; each 5 s, restarting; the doubling while both are on. Fights' hit, skill_use and skill_hit (ADR 0055)"
+        "evidence": "R212_SOURCE_REVIEW.md sections 0 and 4: the hit half on the weapon's bullets; the skill half on a listed skill script's damage, an owned agent's projectile damage, or RanSkill but the four shields; each 5 s, restarting; the doubling while both are on. Fights' hit, skill_use and skill_hit (ADR 0055); R286_SOURCE_REVIEW.md section 3: notSkills names the two skills whose damage is a talent rule's"
       }
     },
     {
@@ -58421,8 +58478,11 @@
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta)"
+        "status": "partial",
+        "omits": [
+          "missed shots from cover coming back to the magazine: game code, and the data doesn't define a miss or \"from cover\" (R233 section 7); fights return none (planner ADR 0065)"
+        ],
+        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); R233_SOURCE_REVIEW.md section 7"
       }
     },
     {
@@ -58437,8 +58497,11 @@
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta)"
+        "status": "partial",
+        "omits": [
+          "missed shots from cover coming back to the magazine: game code, and the data doesn't define a miss or \"from cover\" (R233 section 7); fights return none (planner ADR 0065)"
+        ],
+        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); R233_SOURCE_REVIEW.md section 7"
       }
     },
     {
@@ -58984,11 +59047,10 @@
       "coverage": {
         "status": "partial",
         "omits": [
-          "Kills by owned agents (a turret, drone or hive): the source's kill conditions exclude them (myTriggeredByRuleAgentsOwnedAgents FALSE); fights count every skill's kill.",
-          "Whether a skill's kill counts as the player's (myTriggeredByRuleAgent) isn't in the data; fights count it.",
+          "That a skill's kill goes to the agent its script names as the damage's source is inferred, not read in game (IN_GAME_CHECKS, R284). The Artillery Turret, Stinger and Leech Hives, Gas Bomber, Burster and Demolisher Fireflies and Shrapnel and Corrosive Traps name the player, so their kills count.",
           "whether the game credits a kill by a blast, a detonation or a tick to the player isn't in the files: fights count it, on any enemy, as the source's filters say (R270 section 6; the owner's call, planner ADR 0076; IN_GAME_CHECKS R270)"
         ],
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); buff refresh reviewed in BUFF_REFRESH_SOURCE_REVIEW.md (no refresh while active); R82_R84_SOURCE_REVIEW.md and R85_SOURCE_REVIEW.md (skill kills); R270_SOURCE_REVIEW.md sections 1 and 6: no source filter and no target test; fights hear a kill of any enemy by a blast, the detonation or a tick with anyEnemy on kill (planner ADR 0076, R272_HANDOFF.md); R270_SOURCE_REVIEW.md section 1: a skill's kill of any hostile counts; fights hear it with anyEnemy on skill_kill (the owner's call, R273 addendum; R273_HANDOFF.md)"
+        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); buff refresh reviewed in BUFF_REFRESH_SOURCE_REVIEW.md (no refresh while active); R82_R84_SOURCE_REVIEW.md and R85_SOURCE_REVIEW.md (skill kills); R270_SOURCE_REVIEW.md sections 1 and 6: no source filter and no target test; fights hear a kill of any enemy by a blast, the detonation or a tick with anyEnemy on kill (planner ADR 0076, R272_HANDOFF.md); R270_SOURCE_REVIEW.md section 1: a skill's kill of any hostile counts; fights hear it with anyEnemy on skill_kill (the owner's call, R273 addendum; R273_HANDOFF.md); R284_SOURCE_REVIEW.md sections 1 and 2: kills by the player's owned agents don't count, and notSkills names the nine skills whose damage is their agent's (R284)"
       }
     },
     {
@@ -59016,11 +59078,10 @@
       "coverage": {
         "status": "partial",
         "omits": [
-          "Kills by owned agents (a turret, drone or hive): the source's kill conditions exclude them (myTriggeredByRuleAgentsOwnedAgents FALSE); fights count every skill's kill.",
-          "Whether a skill's kill counts as the player's (myTriggeredByRuleAgent) isn't in the data; fights count it.",
+          "That a skill's kill goes to the agent its script names as the damage's source is inferred, not read in game (IN_GAME_CHECKS, R284). The Artillery Turret, Stinger and Leech Hives, Gas Bomber, Burster and Demolisher Fireflies and Shrapnel and Corrosive Traps name the player, so their kills count.",
           "whether the game credits a kill by a blast, a detonation or a tick to the player isn't in the files: fights count it, on any enemy, as the source's filters say (R270 section 6; the owner's call, planner ADR 0076; IN_GAME_CHECKS R270)"
         ],
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); buff refresh reviewed in BUFF_REFRESH_SOURCE_REVIEW.md (no refresh while active); R82_R84_SOURCE_REVIEW.md and R85_SOURCE_REVIEW.md (skill kills); R270_SOURCE_REVIEW.md sections 1 and 6: no source filter and no target test; fights hear a kill of any enemy by a blast, the detonation or a tick with anyEnemy on kill (planner ADR 0076, R272_HANDOFF.md); R270_SOURCE_REVIEW.md section 1: a skill's kill of any hostile counts; fights hear it with anyEnemy on skill_kill (the owner's call, R273 addendum; R273_HANDOFF.md)"
+        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); buff refresh reviewed in BUFF_REFRESH_SOURCE_REVIEW.md (no refresh while active); R82_R84_SOURCE_REVIEW.md and R85_SOURCE_REVIEW.md (skill kills); R270_SOURCE_REVIEW.md sections 1 and 6: no source filter and no target test; fights hear a kill of any enemy by a blast, the detonation or a tick with anyEnemy on kill (planner ADR 0076, R272_HANDOFF.md); R270_SOURCE_REVIEW.md section 1: a skill's kill of any hostile counts; fights hear it with anyEnemy on skill_kill (the owner's call, R273 addendum; R273_HANDOFF.md); R284_SOURCE_REVIEW.md sections 1 and 2: kills by the player's owned agents don't count, and notSkills names the nine skills whose damage is their agent's (R284)"
       }
     },
     {
@@ -59574,36 +59635,33 @@
     {
       "id": "weapon_talent_perfect_extra",
       "name": "Perfect Extra",
-      "description": "+30% magazine capacity.",
+      "description": "+50% magazine capacity.",
       "modifiers": [
         {
           "stat": "magazine_size_percent",
           "op": "flat",
-          "value": 0.3
+          "value": 0.5
         }
       ],
       "coverage": {
-        "status": "partial",
-        "omits": [
-          "magazine capacity: source 50% (WeaponClipSizeModBonus 0.5), pack 30%; check the in-game tooltip"
-        ],
-        "evidence": "R35_PRIORITY3_REVIEW.md, Explicit source mapping (talent-parameter comparison against the mapped declarations)"
+        "status": "complete",
+        "evidence": "R35_PRIORITY3_REVIEW.md, Explicit source mapping (talent-parameter comparison against the mapped declarations); PERFECT_VALUES_SOURCE_REVIEW.md: the value is the source parameter the game's own tooltip prints; not yet read in game"
       }
     },
     {
       "id": "weapon_talent_perfect_distance",
       "name": "Perfect Distance",
-      "description": "+25% optimal range.",
+      "description": "+100% optimal range.",
       "modifiers": [
         {
           "stat": "optimal_range",
           "op": "flat",
-          "value": 0.25
+          "value": 1
         }
       ],
       "coverage": {
         "status": "complete",
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta)"
+        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); TALENT_PARAMETER_EVIDENCE.md, R6 (1.0 is +100%, on optimal and long range); PERFECT_VALUES_SOURCE_REVIEW.md: the value is the source parameter the game's own tooltip prints; not yet read in game"
       }
     },
     {
@@ -59625,20 +59683,17 @@
     {
       "id": "weapon_talent_perfect_optimized",
       "name": "Perfect Optimized",
-      "description": "20% weapon handling.",
+      "description": "40% weapon handling.",
       "modifiers": [
         {
           "stat": "weapon_handling",
           "op": "flat",
-          "value": 0.2
+          "value": 0.4
         }
       ],
       "coverage": {
-        "status": "partial",
-        "omits": [
-          "weapon handling: source 40% (\"Weapon Handling\" 0.4), pack 20%; check the in-game tooltip"
-        ],
-        "evidence": "R35_PRIORITY3_REVIEW.md, Explicit source mapping (talent-parameter comparison against the mapped declarations)"
+        "status": "complete",
+        "evidence": "R35_PRIORITY3_REVIEW.md, Explicit source mapping (talent-parameter comparison against the mapped declarations); PERFECT_VALUES_SOURCE_REVIEW.md: the value is the source parameter the game's own tooltip prints; not yet read in game"
       }
     },
     {
@@ -59774,8 +59829,12 @@
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle)"
+        "status": "partial",
+        "omits": [
+          "the scoped semi-automatic shot at 450% weapon damage: fights and figures use the automatic fire",
+          "how stacks are gained and lost: the count is your setting (planner ADR 0059)"
+        ],
+        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); R219_SOURCE_REVIEW.md section 5"
       }
     },
     {
@@ -59836,8 +59895,12 @@
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input; build 6644249 (UPDATE_6644249_SOURCE_REVIEW.md): damage boost 120%"
+        "status": "partial",
+        "omits": [
+          "the stacks: fights model no movement, so whether a round spends one is your setting",
+          "+20% movement speed for 10 s on a kill"
+        ],
+        "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input; build 6644249 (UPDATE_6644249_SOURCE_REVIEW.md): damage boost 120%; COMPLETE_TALENTS_SOURCE_REVIEW.md section 1"
       }
     },
     {
@@ -60620,14 +60683,39 @@
           "stat": "weapon_damage_multiplier",
           "op": "mult",
           "value": "0.25 * context_value('unnerve_marks')"
+        },
+        {
+          "stat": "skill_damage_multiplier",
+          "op": "mult",
+          "value": "0.25 * context_value('unnerve_marks')"
+        },
+        {
+          "stat": "burn_tick_damage",
+          "op": "mult",
+          "value": "0.25 * context_value('unnerve_marks')"
+        },
+        {
+          "stat": "bleed_tick_damage",
+          "op": "mult",
+          "value": "0.25 * context_value('unnerve_marks')"
+        },
+        {
+          "stat": "poison_tick_damage",
+          "op": "mult",
+          "value": "0.25 * context_value('unnerve_marks')"
+        },
+        {
+          "stat": "toxic_delivery_total_damage",
+          "op": "mult",
+          "value": "0.25 * context_value('unnerve_marks')"
         }
       ],
       "coverage": {
         "status": "partial",
         "omits": [
-          "The bonus covers all the player's damage to a marked enemy (a Taken combat modifier with no damage or source type), where the pack applies it to weapon damage only (R92)."
+          "whether the marks raise the skills whose damage is their own agent's (the Assault, Incinerator and Sniper Turrets, the Striker and Bombardier Drones and the seekers): the modifier is limited to damage from the player (inference), and fights raise them too, as for Weakest Link (R285 section 2; IN_GAME_CHECKS, R92 and R285)"
         ],
-        "evidence": "R35_PRIORITY2_REVIEW.md (talent parameters); R92_SOURCE_REVIEW.md (skillscript_exotic_unnerve and its enemy debuff); build 6644249 (UPDATE_6644249_SOURCE_REVIEW.md): 25% a mark"
+        "evidence": "R35_PRIORITY2_REVIEW.md (talent parameters); R92_SOURCE_REVIEW.md (skillscript_exotic_unnerve and its enemy debuff); build 6644249 (UPDATE_6644249_SOURCE_REVIEW.md): 25% a mark; R285_SOURCE_REVIEW.md section 2: the marks' damage-taken modifier has no damage or source type, so skills and status ticks take it too (R285)"
       }
     },
     {
@@ -60721,8 +60809,13 @@
         }
       ],
       "coverage": {
-        "status": "complete",
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta)"
+        "status": "partial",
+        "omits": [
+          "other enemies the shot's pellets hit: the source tries each that isn't burning; fights' shots hit only the enemy being shot. A pellet can reach an enemy at 15 m only within about 0.7 m of the one aimed at, center to center (1.5 m from the hip) (R280)",
+          "Damage to Armor on armor ticks (observed for skill burns, untested for talent burns)",
+          "the PvP values (10% and 10%)"
+        ],
+        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); COMPLETE_TALENTS_SOURCE_REVIEW.md section 3; VANGUARD_SOURCE_REVIEW.md section 3 (measured); one 40% draw a shot for the default 7 s burn, never on an enemy already burning, in simulation.triggers (R282)"
       }
     },
     {
@@ -60841,13 +60934,13 @@
       "coverage": {
         "status": "partial",
         "omits": [
-          "which skills mark: the source lists 11 skills' scripts and assault and sniper turret and assault drone shots; fights mark on any skill's impact hit, on the enemy being shot and on each other enemy it damages (R224 section 5, R270 section 5)",
+          "which skills mark: the source lists 11 skills' scripts and assault and sniper turret and assault drone shots; fights mark on any skill's impact hit but the Oxidizer's and Corrosive Trap's clouds' (a talent rule's damage; inference, R286 section 3), on the enemy being shot and on each other enemy it damages (R224 section 5, R270 section 5)",
           "skill ticks and burns, which mark only if their events name a listed script (inference: no; R224 item 14)",
           "the chest put on at full stacks, which arms only after the stacks clear and fill again (inference; R224 section 5)",
           "allies' damage, which the mark doesn't raise (inference: limited to the player's damage; R224 item 15)",
           "the PvP values (5%, at 2 stacks)"
         ],
-        "evidence": "R224_SOURCE_REVIEW.md sections 1, 5 and 7: talent_gearset_apex_protocol_chest, run by group 691 of skillscript_gearset_apex_protocol_4piece from the bonus stacks reaching their maximum until they clear; skillscript_gearset_apex_protocol_chest_marked_enemy, a 10 s multiplicative damage-taken modifier (1 + 0.2, any source type) not refreshed on a clash; a buff trigger per enemy and simulation.takenFactors (ADR 0061); R270_SOURCE_REVIEW.md section 5: a mark on each enemy a listed skill's damage lands on, no range, not renewed (inf); fights put it on each enemy hit with anyEnemy on skill_hit (planner ADR 0076 stage 3, R272_HANDOFF.md)"
+        "evidence": "R224_SOURCE_REVIEW.md sections 1, 5 and 7: talent_gearset_apex_protocol_chest, run by group 691 of skillscript_gearset_apex_protocol_4piece from the bonus stacks reaching their maximum until they clear; skillscript_gearset_apex_protocol_chest_marked_enemy, a 10 s multiplicative damage-taken modifier (1 + 0.2, any source type) not refreshed on a clash; a buff trigger per enemy and simulation.takenFactors (ADR 0061); R270_SOURCE_REVIEW.md section 5: a mark on each enemy a listed skill's damage lands on, no range, not renewed (inf); fights put it on each enemy hit with anyEnemy on skill_hit (planner ADR 0076 stage 3, R272_HANDOFF.md); R286_SOURCE_REVIEW.md section 3: notSkills names the two skills whose damage is a talent rule's"
       },
       "modifiers": [
         {
@@ -62921,7 +63014,7 @@
     {
       "id": "gear_set_concentrated_company",
       "name": "Concentrated Company",
-      "description": "Default core: Weapon Damage. 4pc: Camaraderie. Shooting an enemy marks them for 10 seconds. When a marked enemy dies, receive one stack of 4% Weapon Damage and 3% Critical Hit Damage for each Ally or Skill that has contributed to killing that enemy. Max stacks is 35. Stacks decay every 10 seconds. Maximum amount of marks that can be placed is 4. Modeled 4pc: Weapon Damage is 4% a stack, or 7% with One for All equipped and selected, and Critical Hit Damage 3% a stack, from Camaraderie Stacks (0-35). Driven fights drive the stacks from 0: weapon hits mark enemies for 10 s, not renewed, on at most 4 enemies (8 with All for One), a new enemy unmarked at the limit; a marked enemy's death gives 1 plus one for each listed deployed skill that damaged it since its mark began; 1 stack is lost every 10 s from the first gain after 0 (R205). Fights without talent triggers, and static and preview results, use your setting. Allies, sticky bombs, chem launchers and outright kills give nothing in fights.",
+      "description": "Default core: Weapon Damage. 4pc: Camaraderie. Shooting an enemy marks them for 10 seconds. When a marked enemy dies, receive one stack of 4% Weapon Damage and 3% Critical Hit Damage for each Ally or Skill that has contributed to killing that enemy. Max stacks is 35. Stacks decay every 10 seconds. Maximum amount of marks that can be placed is 4. Modeled 4pc: Weapon Damage is 4% a stack, or 7% with One for All equipped and selected, and Critical Hit Damage 3% a stack, from Camaraderie Stacks (0-35). Driven fights drive the stacks from 0: weapon hits mark enemies for 10 s, not renewed, on at most 4 enemies (8 with All for One), a new enemy unmarked at the limit; a marked enemy's death gives 1 plus one for each skill that damaged it as its own agent since its mark began (the Assault, Incinerator and Sniper Turrets, the Striker and Bombardier Drones, the seekers); 1 stack is lost every 10 s from the first gain after 0 (R205). Fights without talent triggers, and static and preview results, use your setting. Skills that deal their damage as you give nothing (the Artillery Turret, the hives, the Gas Bomber Drone, the fireflies, sticky bombs, chem launchers and traps), nor do allies or outright kills in fights.",
       "items": [
         "mask_concentrated_company_mask",
         "chest_concentrated_company_chest",
@@ -63894,7 +63987,7 @@
     {
       "id": "gear_set_refactor",
       "name": "Refactor",
-      "description": "Default core: Armor. 4pc: Return to Sender. For PvE: Receive repairs of 10% of the damage dealt by your Skills. Your allies will receive repairs of 20% of the damage dealt by your Skills. For PvP: Receive repairs of 10% of the damage dealt by your Skills. Your allies will receive repairs of 15% of the damage dealt by your Skills; the two and three pieces give 8% Status Effects and 16% Skill Damage. Modeled 4pc preview: PvE self/ally repair shares are 10%/20% of skill damage, or 25%/35% with equipped selected Increased Interest. Equipped selected Over-engineered exposes the self-only 80% Total Armor bonus-armor capacity for repairs received while at full armor; capacity itself needs no full-armor flag and does not grant bonus armor. In static and preview results, the explicit return_to_sender_skill_damage input estimates unadjusted PvE self and per-ally budgets. Fights with skills under enemy fire don't read it: every 0.5 s they repair your armor with the self share of what your skills' hits dealt, up to full armor. With Over-engineered, if armor is full after that, the whole repair becomes lasting bonus armor too, until all your bonus armor reaches 80% of max armor. Status ticks and the Oxidizer's cloud repair nothing. PvP shares, allies and repair scaling are not simulated.",
+      "description": "Default core: Armor. 4pc: Return to Sender. For PvE: Receive repairs of 10% of the damage dealt by your Skills. Your allies will receive repairs of 20% of the damage dealt by your Skills. For PvP: Receive repairs of 10% of the damage dealt by your Skills. Your allies will receive repairs of 15% of the damage dealt by your Skills; the two and three pieces give 8% Status Effects and 16% Skill Damage. Modeled 4pc preview: PvE self/ally repair shares are 10%/20% of skill damage, or 25%/35% with equipped selected Increased Interest. Equipped selected Over-engineered exposes the self-only 80% Total Armor bonus-armor capacity for repairs received while at full armor; capacity itself needs no full-armor flag and does not grant bonus armor. In static and preview results, the explicit return_to_sender_skill_damage input estimates unadjusted PvE self and per-ally budgets. Fights with skills under enemy fire don't read it: every 0.5 s they repair your armor with the self share of what your skills' hits dealt, up to full armor. With Over-engineered, if armor is full after that, the whole repair becomes lasting bonus armor too, until all your bonus armor reaches 80% of max armor. Status ticks and the Oxidizer's and Corrosive Trap's clouds repair nothing. PvP shares, allies and repair scaling are not simulated.",
       "items": [
         "mask_refactor_mask",
         "chest_refactor_chest",
@@ -66078,6 +66171,13 @@
           "formula": "((1 + curve('skill_explosive_sticky_bomb_cooldown_seconds_tiers', overcharged_skill_tier) + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 60 / ((1 + curve('skill_explosive_sticky_bomb_cooldown_seconds_tiers', overcharged_skill_tier) + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0) > 0 ? (1327245 * (1 + curve('skill_explosive_sticky_bomb_damage_tiers', overcharged_skill_tier) + skill_mod_damage + skill_upgrade_rank * 0.01 + rigger_skill_bonus) * max(0, 1 + effective_skill_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier * max(0, 1 + explosive_damage)) / ((1 + curve('skill_explosive_sticky_bomb_cooldown_seconds_tiers', overcharged_skill_tier) + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 60 / ((1 + curve('skill_explosive_sticky_bomb_cooldown_seconds_tiers', overcharged_skill_tier) + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0) : 0",
           "kind": "rate",
           "headline": true
+        },
+        {
+          "id": "explosive_damage_taken_factor",
+          "name": "Explosive damage this enemy takes",
+          "description": "The share of this skill's explosive hits the selected enemy takes: 50% for Hunters, Rogue Agents and Aaron Keener, 100% for the rest. Fights multiply the hits by it; the damage shown here doesn't include it.",
+          "format": "percent",
+          "formula": "enemy_target_explosive_damage_factor"
         }
       ],
       "modSlots": [
@@ -66556,6 +66656,13 @@
           "description": "As read, the owner's call on R250: each stuck mine's blast reaches every enemy within 1 m of it at full damage (R250, inference: no filter beyond the sphere is wired).",
           "format": "decimal",
           "formula": "1"
+        },
+        {
+          "id": "explosive_damage_taken_factor",
+          "name": "Explosive damage this enemy takes",
+          "description": "The share of this skill's explosive hits the selected enemy takes: 50% for Hunters, Rogue Agents and Aaron Keener, 100% for the rest. Fights multiply the hits by it; the damage shown here doesn't include it.",
+          "format": "percent",
+          "formula": "enemy_target_explosive_damage_factor"
         }
       ],
       "modSlots": [
@@ -68178,6 +68285,13 @@
           "formula": "((max(0, max(0, floor(3 + curve('skill_artillery_turret_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity)) - 1) * context_value('artillery_shell_interval_seconds')) + (2 + ((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 20 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0))) > 0 ? ((729985 * (1 + curve('skill_artillery_turret_damage_tiers', overcharged_skill_tier) + artificer_skill_bonus + skill_mod_damage + skill_upgrade_rank * 0.01 + rigger_skill_bonus) * max(0, 1 + effective_skill_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier * max(0, 1 + explosive_damage)) * (max(0, floor(3 + curve('skill_artillery_turret_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity))) + ((29863 * (1 + curve('skill_artillery_turret_bleed_damage_tiers', overcharged_skill_tier)) * max(0, 1 + effective_skill_damage + effective_status_effects + artificer_skill_bonus + skill_mod_damage + trauma_bleed_damage_bonus + rigger_skill_bonus) * max(0, 1 + total_skill_damage) * skill_damage_multiplier) / context_value('tick_dps_interval_seconds')) * ((7 * 1 * max(0, 1 + effective_status_effects + status_effect_duration) * max(0, 1 + trauma_bleed_duration_bonus)) + (max(0, max(0, floor(3 + curve('skill_artillery_turret_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity)) - 1) * context_value('artillery_shell_interval_seconds')))) / ((max(0, max(0, floor(3 + curve('skill_artillery_turret_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity)) - 1) * context_value('artillery_shell_interval_seconds')) + (2 + ((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 20 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0))) : 0",
           "kind": "rate",
           "headline": true
+        },
+        {
+          "id": "explosive_damage_taken_factor",
+          "name": "Explosive damage this enemy takes",
+          "description": "The share of this skill's explosive hits the selected enemy takes: 50% for Hunters, Rogue Agents and Aaron Keener, 100% for the rest. Fights multiply the hits by it; the damage shown here doesn't include it.",
+          "format": "percent",
+          "formula": "enemy_target_explosive_damage_factor"
         }
       ],
       "modSlots": [
@@ -68630,6 +68744,13 @@
           "formula": "(min(180 * (1 + skill_mod_duration) * max(0, 1 + effective_skill_duration), max(0, floor(8 + curve('skill_stinger_hive_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity)) * context_value('stinger_repeat_seconds')) + ((1 + curve('skill_stinger_hive_cooldown_seconds_tiers', overcharged_skill_tier) + hive_skill_haste) * (1 + effective_skill_haste) > 0 ? max(3, 80 / ((1 + curve('skill_stinger_hive_cooldown_seconds_tiers', overcharged_skill_tier) + hive_skill_haste) * (1 + effective_skill_haste))) : 0)) > 0 ? ((265449 * (1 + curve('skill_stinger_hive_damage_tiers', overcharged_skill_tier) + artificer_skill_bonus + skill_mod_damage + skill_upgrade_rank * 0.01 + rigger_skill_bonus) * max(0, 1 + effective_skill_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier) / context_value('stinger_repeat_seconds')) * (min(180 * (1 + skill_mod_duration) * max(0, 1 + effective_skill_duration), max(0, floor(8 + curve('skill_stinger_hive_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity)) * context_value('stinger_repeat_seconds'))) / (min(180 * (1 + skill_mod_duration) * max(0, 1 + effective_skill_duration), max(0, floor(8 + curve('skill_stinger_hive_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity)) * context_value('stinger_repeat_seconds')) + ((1 + curve('skill_stinger_hive_cooldown_seconds_tiers', overcharged_skill_tier) + hive_skill_haste) * (1 + effective_skill_haste) > 0 ? max(3, 80 / ((1 + curve('skill_stinger_hive_cooldown_seconds_tiers', overcharged_skill_tier) + hive_skill_haste) * (1 + effective_skill_haste))) : 0)) : ((265449 * (1 + curve('skill_stinger_hive_damage_tiers', overcharged_skill_tier) + artificer_skill_bonus + skill_mod_damage + skill_upgrade_rank * 0.01 + rigger_skill_bonus) * max(0, 1 + effective_skill_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier) / context_value('stinger_repeat_seconds'))",
           "kind": "rate",
           "headline": true
+        },
+        {
+          "id": "explosive_damage_taken_factor",
+          "name": "Explosive damage this enemy takes",
+          "description": "The share of this skill's explosive hits the selected enemy takes: 50% for Hunters, Rogue Agents and Aaron Keener, 100% for the rest. Fights multiply the hits by it; the damage shown here doesn't include it.",
+          "format": "percent",
+          "formula": "enemy_target_explosive_damage_factor"
         }
       ],
       "modSlots": [
@@ -70397,6 +70518,13 @@
           "formula": "((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 30 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0) > 0 ? (663623 * (1 + curve('skill_burster_firefly_damage_tiers', overcharged_skill_tier) + artificer_skill_bonus + skill_mod_damage + skill_upgrade_rank * 0.01 + rigger_skill_bonus) * max(0, 1 + effective_skill_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier * max(0, 1 + explosive_damage)) / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 30 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0) : 0",
           "kind": "rate",
           "headline": true
+        },
+        {
+          "id": "explosive_damage_taken_factor",
+          "name": "Explosive damage this enemy takes",
+          "description": "The share of this skill's explosive hits the selected enemy takes: 50% for Hunters, Rogue Agents and Aaron Keener, 100% for the rest. Fights multiply the hits by it; the damage shown here doesn't include it.",
+          "format": "percent",
+          "formula": "enemy_target_explosive_damage_factor"
         }
       ],
       "modSlots": [
@@ -70772,6 +70900,13 @@
           "formula": "((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 35 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0) > 0 ? ((1061796 * (1 + curve('skill_explosive_seeker_mine_damage_tiers', overcharged_skill_tier) + artificer_skill_bonus + skill_mod_damage + skill_upgrade_rank * 0.01 + rigger_skill_bonus) * max(0, 1 + effective_skill_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier * max(0, 1 + explosive_damage)) + ((29863 * (1 + curve('skill_explosive_seeker_mine_bleed_damage_tiers', overcharged_skill_tier)) * max(0, 1 + effective_skill_damage + effective_status_effects + artificer_skill_bonus + skill_mod_damage + trauma_bleed_damage_bonus + rigger_skill_bonus) * max(0, 1 + total_skill_damage) * skill_damage_multiplier) / context_value('tick_dps_interval_seconds')) * min((7 * 1 * max(0, 1 + effective_status_effects + status_effect_duration) * max(0, 1 + trauma_bleed_duration_bonus)), ((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 35 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0))) / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 35 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0) : ((29863 * (1 + curve('skill_explosive_seeker_mine_bleed_damage_tiers', overcharged_skill_tier)) * max(0, 1 + effective_skill_damage + effective_status_effects + artificer_skill_bonus + skill_mod_damage + trauma_bleed_damage_bonus + rigger_skill_bonus) * max(0, 1 + total_skill_damage) * skill_damage_multiplier) / context_value('tick_dps_interval_seconds'))",
           "kind": "rate",
           "headline": true
+        },
+        {
+          "id": "explosive_damage_taken_factor",
+          "name": "Explosive damage this enemy takes",
+          "description": "The share of this skill's explosive hits the selected enemy takes: 50% for Hunters, Rogue Agents and Aaron Keener, 100% for the rest. Fights multiply the hits by it; the damage shown here doesn't include it.",
+          "format": "percent",
+          "formula": "enemy_target_explosive_damage_factor"
         }
       ],
       "modSlots": [
@@ -71211,6 +71346,13 @@
           "formula": "((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 50 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0) > 0 ? (729985 * (1 + curve('skill_cluster_seeker_mine_damage_tiers', overcharged_skill_tier) + artificer_skill_bonus + skill_mod_damage + skill_upgrade_rank * 0.01 + rigger_skill_bonus) * max(0, 1 + effective_skill_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier * max(0, 1 + explosive_damage)) * (max(0, floor(3 + curve('skill_cluster_seeker_mine_deployable_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity))) / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 50 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0) : 0",
           "kind": "rate",
           "headline": true
+        },
+        {
+          "id": "explosive_damage_taken_factor",
+          "name": "Explosive damage this enemy takes",
+          "description": "The share of this skill's explosive hits the selected enemy takes: 50% for Hunters, Rogue Agents and Aaron Keener, 100% for the rest. Fights multiply the hits by it; the damage shown here doesn't include it.",
+          "format": "percent",
+          "formula": "enemy_target_explosive_damage_factor"
         }
       ],
       "modSlots": [
@@ -71907,6 +72049,13 @@
           "description": "An assumption, the owner's call on R250: 0.375 s, the 4.5 m spacing at the drone's 12 m/s strafing speed. The first gap may be shorter, as it arrives at up to 18 m/s (R250, inference).",
           "format": "decimal",
           "formula": "0.375"
+        },
+        {
+          "id": "explosive_damage_taken_factor",
+          "name": "Explosive damage this enemy takes",
+          "description": "The share of this skill's explosive hits the selected enemy takes: 50% for Hunters, Rogue Agents and Aaron Keener, 100% for the rest. Fights multiply the hits by it; the damage shown here doesn't include it.",
+          "format": "percent",
+          "formula": "enemy_target_explosive_damage_factor"
         }
       ],
       "modSlots": [
@@ -73045,6 +73194,13 @@
           "format": "decimal",
           "formula": "12 * (1 + 0.9)",
           "when": "context_value('overcharge_geometry_preview') == 1"
+        },
+        {
+          "id": "explosive_damage_taken_factor",
+          "name": "Explosive damage this enemy takes",
+          "description": "The share of this skill's explosive hits the selected enemy takes: 50% for Hunters, Rogue Agents and Aaron Keener, 100% for the rest. Fights multiply the hits by it; the damage shown here doesn't include it.",
+          "format": "percent",
+          "formula": "enemy_target_explosive_damage_factor"
         }
       ],
       "modSlots": [
@@ -73325,6 +73481,13 @@
           "format": "decimal",
           "formula": "6 * (1 + 0.9) * max(0, 1 + effective_status_effects + status_effect_duration)",
           "when": "context_value('overcharge_status_preview') == 1"
+        },
+        {
+          "id": "explosive_damage_taken_factor",
+          "name": "Explosive damage this enemy takes",
+          "description": "The share of this skill's explosive hits the selected enemy takes: 50% for Hunters, Rogue Agents and Aaron Keener, 100% for the rest. Fights multiply the hits by it; the damage shown here doesn't include it.",
+          "format": "percent",
+          "formula": "enemy_target_explosive_damage_factor"
         }
       ],
       "modSlots": [

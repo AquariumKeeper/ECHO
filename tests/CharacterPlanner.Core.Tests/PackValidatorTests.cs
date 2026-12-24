@@ -381,6 +381,8 @@ public sealed class PackValidatorTests
         ["requires a driven key"] = (() => Pack with { Simulation = Pack.Simulation with { Triggers = [Pack.Simulation.Triggers[0] with { RequiresContext = ImmutableDictionary<string, string>.Empty.Add(Pack.Simulation.Triggers[0].Key, "true") }] } }, "bad-sim-trigger", "simulation.triggers[0].requires." + Pack.Simulation.Triggers[0].Key),
         ["chance zero"] = (() => Pack with { Simulation = Pack.Simulation with { Triggers = [Pack.Simulation.Triggers[0] with { Chance = 0 }] } }, "bad-sim-trigger", "simulation.triggers[0].chance"),
         ["chance above one"] = (() => Pack with { Simulation = Pack.Simulation with { Triggers = [Pack.Simulation.Triggers[0] with { Chance = 1.5 }] } }, "bad-sim-trigger", "simulation.triggers[0].chance"),
+        ["chance on a status that arms the next hit"] = (() => Pack with { Simulation = Pack.Simulation with { Triggers = [Pack.Simulation.Triggers[0] with { Kind = "status", Status = "burning", On = "hit", Duration = 7, Chance = 0.4 }] } }, "bad-sim-trigger", "simulation.triggers[0].chance"),
+        ["noRenew on a status that arms the next hit"] = (() => Pack with { Simulation = Pack.Simulation with { Triggers = [Pack.Simulation.Triggers[0] with { Kind = "status", Status = "burning", On = "hit", Duration = 7, NoRenew = true }] } }, "bad-sim-trigger", "simulation.triggers[0].noRenew"),
         ["chance on stacks"] = (() => Pack with { Simulation = Pack.Simulation with { Triggers = [Pack.Simulation.Triggers[1] with { Chance = 0.25 }] } }, "bad-sim-trigger", "simulation.triggers[0].chance"),
         ["grant without kind"] = (() => Pack with { Simulation = Pack.Simulation with { Triggers = [Pack.Simulation.Triggers[0] with { GrantAmount = 0.5 }] } }, "bad-sim-trigger", "simulation.triggers[0].grant"),
         ["count window without count"] = (() => Pack with { Simulation = Pack.Simulation with { Triggers = [Pack.Simulation.Triggers[0] with { CountWindow = 20 }] } }, "bad-sim-trigger", "simulation.triggers[0]"),
@@ -2586,6 +2588,29 @@ public sealed class PackValidatorTests
         int Unapplied(GamePack pack) => PackValidator.Validate(pack with { Simulation = pack.Simulation with { EnemyStatuses = [], Triggers = [.. pack.Simulation.Triggers, Pack.Simulation.Triggers[0] with { WhilePlayerStatus = "bleeding" }] } })
             .Diagnostics.Count(diagnostic => diagnostic.Code == "sim-player-status-unapplied");
         Assert.Equal((1, 0), (Unapplied(With()), Unapplied(With(row))));
+    }
+
+    [Fact]
+    public void AShieldImmunityRowIsCheckedAndRoundTrips()
+    {
+        // Vanguard: a known talent, once, above 0 up to 600 s, coming back no sooner than it ends.
+        var row = new SimShieldImmunity { Talent = "talent_killer", Duration = 5, Every = 25 };
+        GamePack With(params SimShieldImmunity[] rows) => Pack with { Simulation = Pack.Simulation with { ShieldImmunities = [.. rows] } };
+        var loaded = PackValidator.Load(PackWriter.Write(With(row)));
+        Assert.Empty(loaded.Diagnostics);
+        Assert.Equal(row, Assert.Single(loaded.Compiled!.Pack.Simulation.ShieldImmunities));
+        Assert.Contains("talent_killer", loaded.Compiled.Pack.Simulation.RuleTalents);
+        Assert.DoesNotContain("shieldImmunities", System.Text.Encoding.UTF8.GetString(PackWriter.Write(Pack)[PackFiles.Simulation].Span), StringComparison.Ordinal);
+        string[] Paths(GamePack pack) => [.. PackValidator.Validate(pack).Diagnostics.Where(diagnostic => diagnostic.Code == "bad-sim-shield-immunity").Select(diagnostic => diagnostic.Path)];
+        void Wrong(string field, SimShieldImmunity changed) => Assert.Equal(["simulation.shieldImmunities[0]." + field], Paths(With(changed)));
+        Wrong("talent", row with { Talent = "nothing" });
+        Assert.Equal(["simulation.shieldImmunities[1].talent"], Paths(With(row, row)));
+        Wrong("duration", row with { Duration = 0 });
+        Wrong("duration", row with { Duration = double.NaN });
+        Wrong("duration", row with { Duration = 601, Every = 601 });
+        Wrong("every", row with { Every = 4 });
+        Wrong("every", row with { Every = 601 });
+        Assert.Empty(Paths(With(row with { Every = 5 })));
     }
 
     [Fact]

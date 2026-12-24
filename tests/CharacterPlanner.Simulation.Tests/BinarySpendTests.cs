@@ -314,10 +314,5 @@ public sealed class BinarySpendTests : FightTests
             Simulation = pack.Simulation with { Blasts = [.. pack.Simulation.Blasts.Select(rule => rule.Talent == BinaryTalent ? rule with { On = "kill" } : rule)] }
         };
         Assert.Contains(PackValidator.Validate(onKill).Diagnostics, d => d.Code == "bad-sim-blast" && d.Path.EndsWith(".onTarget", StringComparison.Ordinal));
-        var factored = pack with
-        {
-            Simulation = pack.Simulation with { Blasts = [.. pack.Simulation.Blasts.Select(rule => rule.Talent == BinaryTalent ? rule with { ReceiverFactor = "weapon_damage" } : rule)] }
-        };
-        Assert.Contains(PackValidator.Validate(factored).Diagnostics, d => d.Code == "bad-sim-blast" && d.Path.EndsWith(".onTarget", StringComparison.Ordinal));
     }
 }

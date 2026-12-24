@@ -14,7 +14,7 @@ public sealed class SkillFights
     private readonly CancellationToken cancellationToken;
     // Fights whose cooldowns follow the state deploy at different times, so what's kept for reuse is bounded.
     private const int MadeLimit = 4096;
-    private readonly Dictionary<(int Slot, double Time, double Window, double Rate, double Impact, double StatusRate, double StatusWindow, double Impacts, double ImpactInterval, string ControlStatus, double Delay, double Repair, double RepairDelay, double RepairEvery), SkillUseEvent[]> made = [];
+    private readonly Dictionary<(int Slot, double Time, double Window, double Rate, double Impact, double StatusRate, double StatusWindow, double Impacts, double ImpactInterval, string ControlStatus, double Delay, double Repair, double RepairDelay, double RepairEvery, (bool Impact, bool Rate) Zeroed), SkillUseEvent[]> made = [];
     private int hitGroups;
 
     internal SkillFights(ImmutableArray<SkillDamageSchedule.Plan> plans, double duration, ImmutableArray<double> boundaries, CancellationToken cancellationToken) =>
@@ -35,7 +35,7 @@ public sealed class SkillFights
     // A use's impact and batches, in order. A batch's pieces carry the time the whole batch ends.
     internal SkillUseEvent[] Use(int index, double time, SkillDamageSchedule.Plan plan)
     {
-        var key = (index, time, plan.Window, plan.Rate, plan.Impact, plan.StatusRate, plan.StatusWindow, plan.Impacts, plan.ImpactInterval, plan.ControlStatus, plan.Delay, plan.ImpactRepair, plan.RepairDelay, plan.RepairEvery);
+        var key = (index, time, plan.Window, plan.Rate, plan.Impact, plan.StatusRate, plan.StatusWindow, plan.Impacts, plan.ImpactInterval, plan.ControlStatus, plan.Delay, plan.ImpactRepair, plan.RepairDelay, plan.RepairEvery, plan.Zeroed);
         if (made.TryGetValue(key, out var events)) { return events; }
         if (made.Count == MadeLimit) { made.Clear(); }
         var builder = new List<SkillUseEvent>();
@@ -224,10 +224,14 @@ public sealed class SkillEventStream
         MoveCooldownStart(index, end);
     }
 
+    /// <summary>Cooldown starts that no longer hold, since the uses they followed now end at another time; whoever waits on one reads it and clears them.</summary>
+    internal HashSet<double> MovedStarts { get; } = [];
+
     // A slot's cooldown after its last use starts at this time instead, its next use moving with it.
     private void MoveCooldownStart(int index, double end)
     {
         if (lastPlan[index] is not { } plan || end == CooldownStart(index, plan)) { return; }
+        MovedStarts.Add(CooldownStart(index, plan));
         var remaining = nextUse[index] - CooldownStart(index, plan);
         endedEarly[index] = end;
         if (double.IsFinite(nextUse[index])) { nextUse[index] = end + remaining; }
@@ -378,14 +382,14 @@ public sealed class SkillEventStream
 
     /// <summary>
     /// Takes time off every skill cooldown running at this time: <paramref name="share"/> of each skill's own cooldown plus
-    /// <paramref name="seconds"/> (a share of 1 is a reset). A cooldown that runs from a use's end can't end before that use
-    /// does, and none ends before now. A stocked skill's next charge comes back sooner, and charges back by now are held. A
-    /// skill not yet used, ready now, or used at this very moment is untouched. Only a stream that reads each use as it deploys has its next uses still to
+    /// <paramref name="seconds"/> (a share of 1 is a reset). None ends before now. A stocked skill's next charge comes back sooner,
+    /// and charges back by now are held. A skill not yet used, ready now, used at this very moment, or still out (its cooldown, from
+    /// its use's end, not started) is untouched. Only a stream that reads each use as it deploys has its next uses still to
     /// make; a fight that drives buffs, the only kind that grants this, always does.
+    /// With <paramref name="only"/>, just those slots' cooldowns are cut (ADR 0053: a grant naming one skill), one starting at this
+    /// very moment included: a held grant with no delay lands as its skill's cooldown starts.
     /// </summary>
-    /// With <paramref name="only"/>, just those slots' cooldowns are cut (ADR 0053: a grant naming one skill). With
-    /// <paramref name="runningOnly"/>, a use whose cooldown hasn't started (one still out) isn't cut (ADR 0056: Overclock).
-    internal void Shorten(double at, double share, double seconds, IReadOnlyCollection<int>? only = null, bool runningOnly = false)
+    internal void Shorten(double at, double share, double seconds, IReadOnlyCollection<int>? only = null)
     {
         if (Read is null) { throw new InvalidOperationException("Cooldowns can be cut only in a fight that reads its skills as they deploy"); }
         if (!double.IsFinite(at) || !double.IsFinite(share) || share < 0 || !double.IsFinite(seconds) || seconds < 0)
@@ -396,12 +400,12 @@ public sealed class SkillEventStream
             // would otherwise deploy again at once, without end.
             // A held skill is ready, waiting only for its condition (ADR 0014), so there's nothing to cut.
             if (only?.Contains(index) == false || lastPlan[index] is not { } plan || lastUse[index] >= at || !double.IsNaN(heldSince[index]) || postponed[index]) { continue; }
-            if (runningOnly && stocks[index] <= 1 && CooldownStart(index, plan) >= at) { continue; }
+            // One still out has no cooldown running to cut (R286: the source's actions name the active cooldowns).
+            if (stocks[index] <= 1 && CooldownStart(index, plan) is var start && (only is null ? start >= at - StartSlack : start > at + StartSlack)) { continue; }
             var amount = share * plan.Cooldown + seconds;
-            var earliest = Math.Max(at, CooldownStart(index, plan));
             if (stocks[index] > 1)
             {
-                if (double.IsFinite(recharges[index]) && recharges[index] > at) { recharges[index] = Math.Max(earliest, recharges[index] - amount); }
+                if (double.IsFinite(recharges[index]) && recharges[index] > at) { recharges[index] = Math.Max(at, recharges[index] - amount); }
                 while (recharges[index] <= at)
                 {
                     held[index]++;
@@ -409,7 +413,7 @@ public sealed class SkillEventStream
                 }
                 if (nextUse[index] > at) { nextUse[index] = Math.Max(lastUse[index] + plan.StockInterval, held[index] >= 1 ? at : recharges[index]); }
             }
-            else if (nextUse[index] > at) { nextUse[index] = Math.Max(earliest, nextUse[index] - amount); }
+            else if (nextUse[index] > at) { nextUse[index] = Math.Max(at, nextUse[index] - amount); }
         }
         // A deployment already announced may now come sooner.
         deployment = null;
@@ -419,6 +423,10 @@ public sealed class SkillEventStream
     /// <summary>When the cooldown after a slot's use made at this time starts; negative infinity for an older use, which a newer one has replaced.</summary>
     internal double CooldownStartOf(int index, double useTime) =>
         index >= 0 && lastPlan[index] is { } plan && lastUse[index] == useTime ? CooldownStart(index, plan) : double.NegativeInfinity;
+
+    // A cooldown from a use's end is worked out as the cycle less the cooldown, a rounding away from the end itself, so one starting at an event
+    // is told from one already running by more than that.
+    private const double StartSlack = 1e-9;
 
     // When a slot's cooldown after its last use starts: at the use, or at its end for one that runs from the end.
     // A use that ended early, its repairs spent (ADR 0030), starts it then.
@@ -435,7 +443,7 @@ public sealed class SkillEventStream
         {
             if (only?.Contains(index) == false || lastPlan[index] is not { } plan || !double.IsNaN(heldSince[index]) || postponed[index]) { continue; }
             if (stocks[index] > 1 ? lastUse[index] < at && double.IsFinite(recharges[index]) && recharges[index] > at
-                : CooldownStart(index, plan) < at && nextUse[index] > at) { return true; }
+                : CooldownStart(index, plan) < at - StartSlack && nextUse[index] > at) { return true; }
         }
         return false;
     }
@@ -452,7 +460,7 @@ public sealed class SkillEventStream
         {
             if (only?.Contains(index) == false || lastPlan[index] is not { } plan) { continue; }
             var start = stocks[index] > 1 ? lastUse[index] : CooldownStart(index, plan);
-            if (start >= since && start < first) { first = start; }
+            if (start >= since - StartSlack && start < first) { first = Math.Max(start, since); }
         }
         return first;
     }

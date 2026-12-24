@@ -37,10 +37,11 @@ public sealed class ArtificerHiveTests : FightTests
         }).Compiled);
     }
 
-    private static DummyFightResult ArtificerFight(CompiledPackExpressions pack, string? other = "skill_assault_turret", double duration = 70, double hiveAfter = 0)
+    private static DummyFightResult ArtificerFight(CompiledPackExpressions pack, string? other = "skill_assault_turret", double duration = 70, double hiveAfter = 0, string? talent = null)
     {
         var build = BuildSnapshot.Create(pack.Pack).WithEquipment("primary_weapon", "primary_weapon_acr").WithActiveSkillSelection("skill_slot_1", ArtificerHive);
         if (other is not null) { build = build.WithActiveSkillSelection("skill_slot_2", other); }
+        if (talent is not null) { build = WithTalent(pack.Pack, build, talent); }
         // No enemy hits, so the player isn't downed. The turret's ticks wait while a killed enemy's replacement arrives.
         return DummyWeaponSimulator.RunAgainstTargets(pack, build, Context.Add("enemy_target", "6").Add("enemy_difficulty", "1").Add("enemy_hit_rate", "0"), new()
         {
@@ -77,6 +78,25 @@ public sealed class ArtificerHiveTests : FightTests
         var uptime = Assert.Contains(ArtificerKey, result.TimedTriggerUptime);
         Assert.Equal(21.2, uptime.Seconds, 6);
         Assert.Contains(result.Limitations, note => note.StartsWith("Hives charging skills reach the build's other skills", StringComparison.Ordinal) && note.EndsWith(": Artificer Hive", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AHeldResetWaitsForALengthenedTurret()
+    {
+        // A reset held from the first hit, due 1 s after the first cooldown it knows of: the turret's, ending at 10 s until the hive's charges move
+        // it. Nothing is cooling at 11 s, so it would be lost then; it follows the start instead: now the hive's, which starts about 14.7 s, once its charges are spent.
+        var pack = ArtificerPack().Pack;
+        var rule = new SimTriggerDefinition { Talent = OverTheTop, Key = "test_held_reset", On = "hit", Kind = "buff", Duration = 0.1, Every = 600, Grant = "skill_cooldown", GrantAmount = 1, GrantHoldDelay = 1 };
+        var held = Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(pack with
+        {
+            Selectors = [.. pack.Selectors, new SelectorDefinition { ID = rule.Key, Name = rule.Key, Values = ["true"] }],
+            Simulation = pack.Simulation with { Triggers = [.. pack.Simulation.Triggers, rule] }
+        }).Compiled);
+        var (plain, reset) = (ArtificerFight(ArtificerPack(), talent: OverTheTop), ArtificerFight(held, talent: OverTheTop));
+        // The bonus of the hive's eight charges; the reset brings it back about 15.7 s, for eight more that keep the turret out past 34 s.
+        Assert.Equal((21.2, 36.9), (Math.Round(plain.TimedTriggerUptime[ArtificerKey].Seconds, 6), Math.Round(reset.TimedTriggerUptime[ArtificerKey].Seconds, 6)));
+        Assert.DoesNotContain(TurretTicks(plain), time => time > 34 + 1e-9 && time <= 59);
+        Assert.Contains(TurretTicks(reset), time => time > 34 + 1e-9 && time <= 35);
     }
 
     [Fact]

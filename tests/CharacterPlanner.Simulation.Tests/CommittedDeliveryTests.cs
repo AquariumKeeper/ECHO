@@ -989,7 +989,7 @@ public sealed class CommittedDeliveryTests : FightTests
         // each case builds its own.
         var pack = CommittedPack();
         var committed = pack.Pack.Simulation.Triggers.Single(entry => entry.Talent == "weapon_talent_ignited");
-        var ignited = committed with { Also = [] };
+        var ignited = committed with { Also = [], NotSkills = [] };
         SimTriggerDefinition[] rules = shared ? [ignited with { Also = [new() { On = "skill_kill" }] }] : [ignited, ignited with { On = "skill_kill" }];
         var changed = Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(pack.Pack with
         { Simulation = pack.Pack.Simulation with { Triggers = [.. pack.Pack.Simulation.Triggers.Where(entry => entry != committed), .. rules] } }).Compiled);
@@ -1019,19 +1019,21 @@ public sealed class CommittedDeliveryTests : FightTests
     [Fact]
     public void IgnitedsAlsoCountsASkillsKillsInAFight()
     {
-        // The committed Ignited row, on an ACR with Cluster Seeker Mine: the mine's kills count too, so it burns longer than without the also.
+        // The committed Ignited row, on an ACR with an Artillery Turret: its kills count too, so it burns longer than without the also. A Cluster
+        // Seeker Mine's don't, its damage being its own (R284).
         var pack = CommittedPack();
         var ignited = pack.Pack.Simulation.Triggers.Single(entry => entry.Talent == "weapon_talent_ignited");
         var changed = Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(pack.Pack with
-        { Simulation = pack.Pack.Simulation with { Triggers = [.. pack.Pack.Simulation.Triggers.Select(entry => entry == ignited ? entry with { Also = [] } : entry)] } }).Compiled);
-        var build = SixTierCores(pack.Pack, "skill_cluster_seeker_mine").WithTalentSelection("primary_weapon", "talent", "weapon_talent_ignited");
+        { Simulation = pack.Pack.Simulation with { Triggers = [.. pack.Pack.Simulation.Triggers.Select(entry => entry == ignited ? entry with { Also = [], NotSkills = [] } : entry)] } }).Compiled);
+        BuildSnapshot Build(string skill) => SixTierCores(pack.Pack, skill).WithTalentSelection("primary_weapon", "talent", "weapon_talent_ignited");
         var context = Context.Add("enemy_target", "1").Add("enemy_difficulty", "1").Add("enemy_hit_rate", "0");
-        double Burning(CompiledPackExpressions fought) => DummyWeaponSimulator.RunAgainstTargets(fought, build, context,
+        double Burning(CompiledPackExpressions fought, string skill) => DummyWeaponSimulator.RunAgainstTargets(fought, Build(skill), context,
             new() { Duration = 120, Mode = SimulationMode.Random, Iterations = 5, Seed = 1, DriveSimpleBuffs = true, IncludeIncoming = true, IncludeSkills = true },
             cancellationToken: TestContext.Current.CancellationToken).TargetStatusUptime["burning"].Seconds;
-        var counted = Burning(pack);
-        var weaponOnly = Burning(changed);
+        var counted = Burning(pack, "skill_artillery_turret");
+        var weaponOnly = Burning(changed, "skill_artillery_turret");
         Assert.True(counted > weaponOnly, $"{counted} vs {weaponOnly}");
+        Assert.Equal(Burning(changed, "skill_cluster_seeker_mine"), Burning(pack, "skill_cluster_seeker_mine"));
     }
 
     [Fact]
@@ -1053,20 +1055,22 @@ public sealed class CommittedDeliveryTests : FightTests
     [Fact]
     public void CommittedPerfectPreservationRepairsOnSkillKills()
     {
-        // R85, ShadeTech's figures: under full enemy fire, Cluster Seeker Mine's kills repair too (12.55M to 16.12M).
+        // R85: under full enemy fire, a skill's kills repair too. An Artillery Turret's do; a Cluster Seeker Mine's don't, its damage being its
+        // own (R284).
         var pack = CommittedPack();
         var talent = "weapon_talent_perfect_preservation";
-        var build = WithTalent(pack.Pack, SixTierCores(pack.Pack, "skill_cluster_seeker_mine"), talent);
+        BuildSnapshot Build(string skill) => WithTalent(pack.Pack, SixTierCores(pack.Pack, skill), talent);
         var context = Context.Add("enemy_target", "1").Add("enemy_difficulty", "1").Add("enemy_hit_rate", "100");
-        DummyFightResult Fight(CompiledPackExpressions fought) => DummyWeaponSimulator.RunAgainstTargets(fought, build, context,
+        double Repaired(CompiledPackExpressions fought, string skill) => DummyWeaponSimulator.RunAgainstTargets(fought, Build(skill), context,
             new() { Duration = 180, Mode = SimulationMode.Random, Iterations = 20, Seed = 1, DriveSimpleBuffs = true, IncludeIncoming = true, IncludeSkills = true },
-            cancellationToken: TestContext.Current.CancellationToken);
-        var both = Fight(pack);
-        var weaponOnly = Fight(Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(pack.Pack with
-        { Simulation = pack.Pack.Simulation with { Triggers = [.. pack.Pack.Simulation.Triggers.Where(entry => !(entry.Talent == talent && entry.On == "skill_kill"))] } }).Compiled));
-        Assert.True(both.Incoming!.ArmorRepaired > weaponOnly.Incoming!.ArmorRepaired, $"{both.Incoming.ArmorRepaired} vs {weaponOnly.Incoming.ArmorRepaired}");
+            cancellationToken: TestContext.Current.CancellationToken).Incoming!.ArmorRepaired;
+        var weaponOnly = Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(pack.Pack with
+        { Simulation = pack.Pack.Simulation with { Triggers = [.. pack.Pack.Simulation.Triggers.Where(entry => !(entry.Talent == talent && entry.On == "skill_kill"))] } }).Compiled);
+        var (both, alone) = (Repaired(pack, "skill_artillery_turret"), Repaired(weaponOnly, "skill_artillery_turret"));
+        Assert.True(both > alone, $"{both} vs {alone}");
+        Assert.Equal(Repaired(weaponOnly, "skill_cluster_seeker_mine"), Repaired(pack, "skill_cluster_seeker_mine"));
         // Without skills the skill row never fires, and the fight says so.
-        var plain = DummyWeaponSimulator.RunAgainstTargets(pack, build, context,
+        var plain = DummyWeaponSimulator.RunAgainstTargets(pack, Build("skill_artillery_turret"), context,
             new() { Duration = 30, Mode = SimulationMode.Random, Iterations = 1, Seed = 1, DriveSimpleBuffs = true, IncludeIncoming = true },
             cancellationToken: TestContext.Current.CancellationToken);
         Assert.Contains(plain.Limitations, note => note.StartsWith("This fight has no skills", StringComparison.Ordinal) && note.Contains("Perfect Preservation", StringComparison.Ordinal));
@@ -1657,6 +1661,22 @@ public sealed class CommittedDeliveryTests : FightTests
         Assert.True(Fight("5", driven: false) > Fight("0", driven: false));
     }
 
+    [Fact]
+    public void CommittedUnnerveMarksRaiseSkillsAndTicksAsMuchAsShots()
+    {
+        // R285: the marks' bonus is on damage of any kind, 25% a mark.
+        var pack = CommittedPack();
+        var build = Equip(pack.Pack, "primary_weapon_strega").WithActiveSkillSelection("skill_slot_1", "skill_artillery_turret");
+        var (none, five) = (BuildResolver.Resolve(pack, build, Context.Add("unnerve_marks", "0")).Calculation.Stats, BuildResolver.Resolve(pack, build, Context.Add("unnerve_marks", "5")).Calculation.Stats);
+        foreach (var stat in new[] { "weapon_damage_multiplier", "skill_damage_multiplier", "burn_tick_damage", "bleed_tick_damage", "poison_tick_damage" })
+        {
+            Assert.True(none[stat] > 0, stat);
+            Assert.Equal(2.25, five[stat] / none[stat], 9);
+        }
+        // Its Toxic Delivery row is there too, though this build has none for it to raise.
+        Assert.Contains(pack.Pack.Talents.Single(talent => talent.ID == "weapon_talent_unnerve").Modifiers, row => row.Stat == "toxic_delivery_total_damage");
+    }
+
     // ShadeTech's R88 to R91 setup, shortened to two fights of 60 s: four enemies at once with no enemy hits, 100% hits, 30% headshots,
     // difficulty 4, against the lightest enemy so kills come often.
     private static DummyFightResult ReachingFight(CompiledPackExpressions pack, BuildSnapshot build, string weapon, double? spacing) =>
@@ -1744,12 +1764,13 @@ public sealed class CommittedDeliveryTests : FightTests
     [InlineData("gear_talent_perfect_tag_team", 12.0)]
     public void CommittedTagTeamCutsCooldownsInAFight(string talent, double seconds)
     {
-        // R76: a skill hit marks the enemy and the next weapon hit takes seconds off every running cooldown, at most every 4 s.
+        // R76 and R286: a skill hit marks the enemy and the next weapon hit takes seconds off every running cooldown, at most every 4 s; with none
+        // running, the cut waits for one. The mark is a buff: as a ready rule it was on until a skill hit.
         var pack = CommittedPack();
         var rules = pack.Pack.Simulation.Triggers.Where(rule => rule.Talent == talent).ToArray();
         Assert.Equal(["tag_team_mark", "tag_team_cut"], rules.Select(rule => rule.Key));
-        Assert.Equal(("ready", "skill_hit", "hit"), (rules[0].Kind, rules[0].On, rules[0].ConsumeOn));
-        Assert.Equal(("skill_cooldown_seconds", seconds, 4.0, "tag_team_mark"), (rules[1].Grant, rules[1].GrantAmount, rules[1].Every, rules[1].WhileKey));
+        Assert.Equal(("buff", "skill_hit", "hit", "target_death"), (rules[0].Kind, rules[0].On, rules[0].ConsumeOn, rules[0].ResetOn));
+        Assert.Equal(("skill_cooldown_seconds", seconds, 4.0, "tag_team_mark", 0.1), (rules[1].Grant, rules[1].GrantAmount, rules[1].Every, rules[1].WhileKey, rules[1].GrantHoldDelay));
         Assert.Equal("partial", pack.Pack.Talents.Single(entry => entry.ID == talent).Coverage!.Status);
         var item = pack.Pack.Items.First(entry => entry.TalentSlots.Any(slot => slot.Choices.Contains(talent)));
         var slot = item.TalentSlots.First(entry => entry.Choices.Contains(talent));

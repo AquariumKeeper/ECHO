@@ -3169,6 +3169,32 @@ public sealed partial class IncomingFightTests
         Assert.Equal(new[] { 10d, 10d }, damaged.FirstFightEvents.Where(e => e.Kind == DummyEventKind.Shot).Select(e => e.Damage));
     }
 
+    [Theory]
+    // Without it the 20-point shield takes 10 each second, breaks on the second hit and returns 2 s later, to a hit at that same moment.
+    [InlineData(0, 0, "0 4 7 10", "")]
+    // Up at 0 s, so the hit at 1 s takes nothing. The raises at 5 s and 8 s give nothing, coming under 9 s after it; the one at 11 s does.
+    [InlineData(1.5, 9, "0 5 8 11", "1 11 12")]
+    // Each raise gives it.
+    [InlineData(1.5, 1.5, "0 5 10", "1 5 6 10 11")]
+    // The hits at 1 s, 5 s and 9 s come just as it ends, so they land.
+    [InlineData(1, 1, "0 4 8 12", "4 8 12")]
+    public void ARaisedShieldTakesNothingForATalentsSeconds(double duration, double every, string raises, string spared)
+    {
+        // Vanguard (simulation.shieldImmunities).
+        var fixture = ShieldFixture(rule: Buff("shield_hit") with { Duration = 0.1 });
+        if (duration > 0)
+        {
+            fixture = (Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(fixture.Pack.Pack with
+            { Simulation = fixture.Pack.Pack.Simulation with { ShieldImmunities = [new() { Talent = "test", Duration = duration, Every = every }] } }).Compiled), fixture.Build);
+        }
+        var result = Run(fixture, Options with { Duration = 12.5, IncludeShield = true, DriveSimpleBuffs = true });
+        string Times(Func<DummyEvent, bool> which) => string.Join(' ', result.FirstFightEvents.Where(which).Select(entry => entry.Time));
+        Assert.Equal(raises, Times(entry => entry.Kind == DummyEventKind.ShieldRaised));
+        Assert.Equal(spared, Times(entry => entry.Kind == DummyEventKind.ShieldHit && entry.Damage == 0));
+        // Only a hit that takes something is a shield_hit.
+        Assert.Equal(0.1 * result.FirstFightEvents.Count(entry => entry.Kind == DummyEventKind.ShieldHit && entry.Damage > 0), result.TimedTriggerUptime["buff"].Seconds, 9);
+    }
+
     [Fact]
     public void ACooldownGrantBringsABrokenShieldBackSooner()
     {

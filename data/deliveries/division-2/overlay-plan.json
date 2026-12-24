@@ -1,255 +1,1373 @@
 {
   "format": "shade-tech.planner-talent-rule-overlay",
   "version": 2,
-  "provenance_heading": "Glass Cannon's damage taken",
-  "base_manifest_sha256": "771c4ad41e92f6738898c7f761065f234e914b14cdc28b4bdb24b8e6b565e3d5",
+  "provenance_heading": "R288: explosive damage from grenades and talents on Hunters",
+  "base_manifest_sha256": "22553890d1e35dcd52948502b2de1b73b679d8b1cd997c39cffb878ec7db3a05",
   "evidence_packet": {
     "path": "packet.json",
-    "sha256": "566f8113bcf029546ef097fd2de4b05f75bcd4e38ec067437e3af0464a999299"
+    "sha256": "ee36023371c69891dae54566b6a178b0c7cd25413cc75c12800eecfcd43cbe1f"
   },
   "changes": [
     {
-      "document": "rules.json",
-      "collection": "stats",
+      "document": "simulation.json",
+      "collection": "grenades",
       "op": "replace",
       "match": {
-        "id": "enemy_damage_taken_factor"
+        "id": "grenade_concussion"
       },
       "before": {
-        "id": "enemy_damage_taken_factor",
-        "name": "Your Damage Taken vs Target",
-        "description": "Share of the target's damage you take: the damage taken multiplier, and Protection from Elites against elite and named enemies. Then the Defender Drone's cut while it's out, True Patriot's Blue on the target, Aegis's Stoic and Ostracize's x7 from the marked target, each multiplied after both and outside the damage taken cap (R153, R179, R203, R224).",
-        "format": "percent",
-        "formula": "(effective_damage_taken * (enemy_target_role_index >= 3 ? max(0.2, 1 - max(0, protection_from_elites)) : 1)) * (1 - min(1, max(0, defender_drone_cut))) * true_patriot_blue_enemy_damage_factor * stoic_damage_taken_factor * ostracize_marked_enemy_damage_factor",
-        "min": 0
+        "id": "grenade_concussion",
+        "name": "Concussion Grenade",
+        "damage": "concussion_grenade_damage",
+        "armorStat": "damage_to_armor",
+        "within": 3,
+        "full": 1,
+        "edge": 0.6,
+        "radiusStat": "grenade_radius",
+        "fuse": 2,
+        "throw": 0.75,
+        "ready": 1.9,
+        "capacity": 3,
+        "capacityStat": "grenade_capacity"
       },
       "after": {
-        "id": "enemy_damage_taken_factor",
-        "name": "Your Damage Taken vs Target",
-        "description": "Share of the target's damage you take: the damage taken multiplier, and Protection from Elites against elite and named enemies. Then the Defender Drone's cut while it's out, True Patriot's Blue on the target, Aegis's Stoic, Ostracize's x7 from the marked target and Glass Cannon's x1.5 (Perfect x1.6), each multiplied after both and outside the damage taken cap (R153, R179, R203, R224, GLASS_CANNON_SOURCE_REVIEW.md).",
-        "format": "percent",
-        "formula": "(effective_damage_taken * (enemy_target_role_index >= 3 ? max(0.2, 1 - max(0, protection_from_elites)) : 1)) * (1 - min(1, max(0, defender_drone_cut))) * true_patriot_blue_enemy_damage_factor * stoic_damage_taken_factor * ostracize_marked_enemy_damage_factor * incoming_damage_multiplier",
-        "min": 0
+        "id": "grenade_concussion",
+        "name": "Concussion Grenade",
+        "damage": "concussion_grenade_damage",
+        "armorStat": "damage_to_armor",
+        "within": 3,
+        "full": 1,
+        "edge": 0.6,
+        "radiusStat": "grenade_radius",
+        "fuse": 2,
+        "throw": 0.75,
+        "ready": 1.9,
+        "capacity": 3,
+        "capacityStat": "grenade_capacity",
+        "receiverFactor": "enemy_target_explosive_damage_factor"
       },
       "evidence_paths": [
-        "docs/GLASS_CANNON_SOURCE_REVIEW.md",
-        "sources/rules/warlock_talentrule_damage_dealt_and_damage_taken_increased.mtalentrules",
-        "docs/R153_SOURCE_REVIEW.md"
+        "docs/R284_SOURCE_REVIEW.md",
+        "docs/R286_SOURCE_REVIEW.md",
+        "sources/npc/npc_dictionary.mdict",
+        "sources/npc/npc_resistance.json",
+        "sources/npc/prof267.json",
+        "sources/scripts/player_grenade_landing.mskillscriptgraph"
       ],
-      "rationale": "Glass Cannon's taken modifier is a factor on every hit you take, and no formula read it."
+      "rationale": "This explosion is BLAST damage, which Hunters, Rogue Agents and Keener take half of (inferred)."
+    },
+    {
+      "document": "simulation.json",
+      "collection": "grenades",
+      "op": "replace",
+      "match": {
+        "id": "grenade_fragmentation"
+      },
+      "before": {
+        "id": "grenade_fragmentation",
+        "name": "Fragmentation Grenade",
+        "damage": "fragmentation_grenade_damage",
+        "armorStat": "damage_to_armor",
+        "within": 4,
+        "full": 1,
+        "edge": 0.6,
+        "radiusStat": "grenade_radius",
+        "fuse": 2,
+        "throw": 0.75,
+        "ready": 1.9,
+        "capacity": 3,
+        "capacityStat": "grenade_capacity",
+        "statuses": [
+          {
+            "status": "bleeding",
+            "duration": 10
+          }
+        ]
+      },
+      "after": {
+        "id": "grenade_fragmentation",
+        "name": "Fragmentation Grenade",
+        "damage": "fragmentation_grenade_damage",
+        "armorStat": "damage_to_armor",
+        "within": 4,
+        "full": 1,
+        "edge": 0.6,
+        "radiusStat": "grenade_radius",
+        "fuse": 2,
+        "throw": 0.75,
+        "ready": 1.9,
+        "capacity": 3,
+        "capacityStat": "grenade_capacity",
+        "statuses": [
+          {
+            "status": "bleeding",
+            "duration": 10
+          }
+        ],
+        "receiverFactor": "enemy_target_explosive_damage_factor"
+      },
+      "evidence_paths": [
+        "docs/R284_SOURCE_REVIEW.md",
+        "docs/R286_SOURCE_REVIEW.md",
+        "sources/npc/npc_dictionary.mdict",
+        "sources/npc/npc_resistance.json",
+        "sources/npc/prof267.json",
+        "sources/scripts/player_grenade_landing.mskillscriptgraph"
+      ],
+      "rationale": "This explosion is BLAST damage, which Hunters, Rogue Agents and Keener take half of (inferred)."
+    },
+    {
+      "document": "simulation.json",
+      "collection": "grenades",
+      "op": "replace",
+      "match": {
+        "id": "grenade_cluster"
+      },
+      "before": {
+        "id": "grenade_cluster",
+        "name": "Cluster Grenade",
+        "damage": "cluster_grenade_damage",
+        "armorStat": "damage_to_armor",
+        "within": 2,
+        "full": 1,
+        "edge": 0.6,
+        "radiusStat": "grenade_radius",
+        "fuse": 2,
+        "throw": 0.75,
+        "ready": 1.9,
+        "capacity": 1,
+        "capacityStat": "grenade_capacity",
+        "scatter": {
+          "off": 3.5,
+          "pieces": [
+            {
+              "xFrom": 4,
+              "xTo": 4,
+              "yFrom": -1,
+              "yTo": 1
+            },
+            {
+              "xFrom": -4,
+              "xTo": -4,
+              "yFrom": -1,
+              "yTo": 1
+            },
+            {
+              "xFrom": -1,
+              "xTo": 1,
+              "yFrom": 4,
+              "yTo": 4
+            },
+            {
+              "xFrom": -1,
+              "xTo": 1,
+              "yFrom": -4,
+              "yTo": -4
+            },
+            {
+              "xFrom": 1.5,
+              "xTo": 3.5,
+              "yFrom": 1.5,
+              "yTo": 3.5
+            },
+            {
+              "xFrom": -3.5,
+              "xTo": -1.5,
+              "yFrom": 1.5,
+              "yTo": 3.5
+            },
+            {
+              "xFrom": 1.5,
+              "xTo": 3.5,
+              "yFrom": -3.5,
+              "yTo": -1.5
+            },
+            {
+              "xFrom": -3.5,
+              "xTo": -1.5,
+              "yFrom": -3.5,
+              "yTo": -1.5
+            }
+          ],
+          "delays": [
+            0.08,
+            0.08,
+            0.16,
+            0.16,
+            0.24,
+            0.24,
+            0.32,
+            0.32
+          ]
+        }
+      },
+      "after": {
+        "id": "grenade_cluster",
+        "name": "Cluster Grenade",
+        "damage": "cluster_grenade_damage",
+        "armorStat": "damage_to_armor",
+        "within": 2,
+        "full": 1,
+        "edge": 0.6,
+        "radiusStat": "grenade_radius",
+        "fuse": 2,
+        "throw": 0.75,
+        "ready": 1.9,
+        "capacity": 1,
+        "capacityStat": "grenade_capacity",
+        "scatter": {
+          "off": 3.5,
+          "pieces": [
+            {
+              "xFrom": 4,
+              "xTo": 4,
+              "yFrom": -1,
+              "yTo": 1
+            },
+            {
+              "xFrom": -4,
+              "xTo": -4,
+              "yFrom": -1,
+              "yTo": 1
+            },
+            {
+              "xFrom": -1,
+              "xTo": 1,
+              "yFrom": 4,
+              "yTo": 4
+            },
+            {
+              "xFrom": -1,
+              "xTo": 1,
+              "yFrom": -4,
+              "yTo": -4
+            },
+            {
+              "xFrom": 1.5,
+              "xTo": 3.5,
+              "yFrom": 1.5,
+              "yTo": 3.5
+            },
+            {
+              "xFrom": -3.5,
+              "xTo": -1.5,
+              "yFrom": 1.5,
+              "yTo": 3.5
+            },
+            {
+              "xFrom": 1.5,
+              "xTo": 3.5,
+              "yFrom": -3.5,
+              "yTo": -1.5
+            },
+            {
+              "xFrom": -3.5,
+              "xTo": -1.5,
+              "yFrom": -3.5,
+              "yTo": -1.5
+            }
+          ],
+          "delays": [
+            0.08,
+            0.08,
+            0.16,
+            0.16,
+            0.24,
+            0.24,
+            0.32,
+            0.32
+          ]
+        },
+        "receiverFactor": "enemy_target_explosive_damage_factor"
+      },
+      "evidence_paths": [
+        "docs/R284_SOURCE_REVIEW.md",
+        "docs/R286_SOURCE_REVIEW.md",
+        "sources/npc/npc_dictionary.mdict",
+        "sources/npc/npc_resistance.json",
+        "sources/npc/prof267.json",
+        "sources/scripts/player_grenadelet_explosion.mskillscriptgraph"
+      ],
+      "rationale": "This explosion is BLAST damage, which Hunters, Rogue Agents and Keener take half of (inferred)."
+    },
+    {
+      "document": "simulation.json",
+      "collection": "skillExplosions",
+      "op": "replace",
+      "match": {
+        "talent": "gear_talent_explosive_delivery"
+      },
+      "before": {
+        "talent": "gear_talent_explosive_delivery",
+        "agents": [
+          {
+            "skill": "skill_assault_turret"
+          },
+          {
+            "skill": "skill_incinerator_turret"
+          },
+          {
+            "skill": "skill_sniper_turret",
+            "seconds": 8
+          },
+          {
+            "skill": "skill_artillery_turret",
+            "seconds": 6
+          },
+          {
+            "skill": "skill_restorer_hive"
+          },
+          {
+            "skill": "skill_stinger_hive"
+          },
+          {
+            "skill": "skill_reviver_hive"
+          },
+          {
+            "skill": "skill_booster_hive"
+          },
+          {
+            "skill": "skill_artificer_hive"
+          },
+          {
+            "skill": "skill_leech_hive",
+            "seconds": 4
+          },
+          {
+            "skill": "skill_remote_pulse"
+          },
+          {
+            "skill": "skill_explosive_seeker_mine",
+            "seconds": 3.3
+          },
+          {
+            "skill": "skill_cluster_seeker_mine",
+            "seconds": 0.1
+          },
+          {
+            "skill": "skill_mender_seeker_mine"
+          },
+          {
+            "skill": "skill_decoy"
+          },
+          {
+            "skill": "skill_shock_trap",
+            "seconds": 60
+          },
+          {
+            "skill": "skill_shrapnel_trap",
+            "seconds": 60
+          },
+          {
+            "skill": "skill_repair_trap"
+          },
+          {
+            "skill": "skill_corrosive_trap",
+            "seconds": 80
+          }
+        ],
+        "amount": "explosive_delivery_damage",
+        "delay": 1.5,
+        "within": 5,
+        "full": 1,
+        "edge": 0.5,
+        "beyond": 3,
+        "lockoutSkills": [
+          "skill_shock_trap",
+          "skill_shrapnel_trap",
+          "skill_repair_trap",
+          "skill_corrosive_trap"
+        ],
+        "lockout": 5
+      },
+      "after": {
+        "talent": "gear_talent_explosive_delivery",
+        "agents": [
+          {
+            "skill": "skill_assault_turret"
+          },
+          {
+            "skill": "skill_incinerator_turret"
+          },
+          {
+            "skill": "skill_sniper_turret",
+            "seconds": 8
+          },
+          {
+            "skill": "skill_artillery_turret",
+            "seconds": 6
+          },
+          {
+            "skill": "skill_restorer_hive"
+          },
+          {
+            "skill": "skill_stinger_hive"
+          },
+          {
+            "skill": "skill_reviver_hive"
+          },
+          {
+            "skill": "skill_booster_hive"
+          },
+          {
+            "skill": "skill_artificer_hive"
+          },
+          {
+            "skill": "skill_leech_hive",
+            "seconds": 4
+          },
+          {
+            "skill": "skill_remote_pulse"
+          },
+          {
+            "skill": "skill_explosive_seeker_mine",
+            "seconds": 3.3
+          },
+          {
+            "skill": "skill_cluster_seeker_mine",
+            "seconds": 0.1
+          },
+          {
+            "skill": "skill_mender_seeker_mine"
+          },
+          {
+            "skill": "skill_decoy"
+          },
+          {
+            "skill": "skill_shock_trap",
+            "seconds": 60
+          },
+          {
+            "skill": "skill_shrapnel_trap",
+            "seconds": 60
+          },
+          {
+            "skill": "skill_repair_trap"
+          },
+          {
+            "skill": "skill_corrosive_trap",
+            "seconds": 80
+          }
+        ],
+        "amount": "explosive_delivery_damage",
+        "delay": 1.5,
+        "within": 5,
+        "full": 1,
+        "edge": 0.5,
+        "beyond": 3,
+        "lockoutSkills": [
+          "skill_shock_trap",
+          "skill_shrapnel_trap",
+          "skill_repair_trap",
+          "skill_corrosive_trap"
+        ],
+        "lockout": 5,
+        "receiverFactor": "enemy_target_explosive_damage_factor"
+      },
+      "evidence_paths": [
+        "docs/R284_SOURCE_REVIEW.md",
+        "docs/R286_SOURCE_REVIEW.md",
+        "sources/npc/npc_dictionary.mdict",
+        "sources/npc/npc_resistance.json",
+        "sources/npc/prof267.json",
+        "sources/scripts/warlock_talent_thrown_skills_explode_skillscript.mskillscriptgraph"
+      ],
+      "rationale": "This explosion is BLAST damage, which Hunters, Rogue Agents and Keener take half of (inferred)."
+    },
+    {
+      "document": "simulation.json",
+      "collection": "skillExplosions",
+      "op": "replace",
+      "match": {
+        "talent": "gear_talent_perfect_explosive_delivery"
+      },
+      "before": {
+        "talent": "gear_talent_perfect_explosive_delivery",
+        "agents": [
+          {
+            "skill": "skill_assault_turret"
+          },
+          {
+            "skill": "skill_incinerator_turret"
+          },
+          {
+            "skill": "skill_sniper_turret",
+            "seconds": 8
+          },
+          {
+            "skill": "skill_artillery_turret",
+            "seconds": 6
+          },
+          {
+            "skill": "skill_restorer_hive"
+          },
+          {
+            "skill": "skill_stinger_hive"
+          },
+          {
+            "skill": "skill_reviver_hive"
+          },
+          {
+            "skill": "skill_booster_hive"
+          },
+          {
+            "skill": "skill_artificer_hive"
+          },
+          {
+            "skill": "skill_leech_hive",
+            "seconds": 4
+          },
+          {
+            "skill": "skill_remote_pulse"
+          },
+          {
+            "skill": "skill_explosive_seeker_mine",
+            "seconds": 3.3
+          },
+          {
+            "skill": "skill_cluster_seeker_mine",
+            "seconds": 0.1
+          },
+          {
+            "skill": "skill_mender_seeker_mine"
+          },
+          {
+            "skill": "skill_decoy"
+          },
+          {
+            "skill": "skill_shock_trap",
+            "seconds": 60
+          },
+          {
+            "skill": "skill_shrapnel_trap",
+            "seconds": 60
+          },
+          {
+            "skill": "skill_repair_trap"
+          },
+          {
+            "skill": "skill_corrosive_trap",
+            "seconds": 80
+          }
+        ],
+        "amount": "explosive_delivery_damage",
+        "delay": 1.5,
+        "within": 5,
+        "full": 1,
+        "edge": 0.5,
+        "beyond": 3,
+        "every": 5,
+        "lockoutSkills": [
+          "skill_shock_trap",
+          "skill_shrapnel_trap",
+          "skill_repair_trap",
+          "skill_corrosive_trap"
+        ],
+        "lockout": 5
+      },
+      "after": {
+        "talent": "gear_talent_perfect_explosive_delivery",
+        "agents": [
+          {
+            "skill": "skill_assault_turret"
+          },
+          {
+            "skill": "skill_incinerator_turret"
+          },
+          {
+            "skill": "skill_sniper_turret",
+            "seconds": 8
+          },
+          {
+            "skill": "skill_artillery_turret",
+            "seconds": 6
+          },
+          {
+            "skill": "skill_restorer_hive"
+          },
+          {
+            "skill": "skill_stinger_hive"
+          },
+          {
+            "skill": "skill_reviver_hive"
+          },
+          {
+            "skill": "skill_booster_hive"
+          },
+          {
+            "skill": "skill_artificer_hive"
+          },
+          {
+            "skill": "skill_leech_hive",
+            "seconds": 4
+          },
+          {
+            "skill": "skill_remote_pulse"
+          },
+          {
+            "skill": "skill_explosive_seeker_mine",
+            "seconds": 3.3
+          },
+          {
+            "skill": "skill_cluster_seeker_mine",
+            "seconds": 0.1
+          },
+          {
+            "skill": "skill_mender_seeker_mine"
+          },
+          {
+            "skill": "skill_decoy"
+          },
+          {
+            "skill": "skill_shock_trap",
+            "seconds": 60
+          },
+          {
+            "skill": "skill_shrapnel_trap",
+            "seconds": 60
+          },
+          {
+            "skill": "skill_repair_trap"
+          },
+          {
+            "skill": "skill_corrosive_trap",
+            "seconds": 80
+          }
+        ],
+        "amount": "explosive_delivery_damage",
+        "delay": 1.5,
+        "within": 5,
+        "full": 1,
+        "edge": 0.5,
+        "beyond": 3,
+        "every": 5,
+        "lockoutSkills": [
+          "skill_shock_trap",
+          "skill_shrapnel_trap",
+          "skill_repair_trap",
+          "skill_corrosive_trap"
+        ],
+        "lockout": 5,
+        "receiverFactor": "enemy_target_explosive_damage_factor"
+      },
+      "evidence_paths": [
+        "docs/R284_SOURCE_REVIEW.md",
+        "docs/R286_SOURCE_REVIEW.md",
+        "sources/npc/npc_dictionary.mdict",
+        "sources/npc/npc_resistance.json",
+        "sources/npc/prof267.json",
+        "sources/scripts/warlock_talent_thrown_skills_explode_skillscript.mskillscriptgraph",
+        "sources/scripts/warlock_talent_thrown_skills_explode_skillscript_multiple_explosions.mskillscriptgraph"
+      ],
+      "rationale": "This explosion is BLAST damage, which Hunters, Rogue Agents and Keener take half of (inferred)."
+    },
+    {
+      "document": "simulation.json",
+      "collection": "blasts",
+      "op": "replace",
+      "match": {
+        "talent": "weapon_talent_regicide",
+        "on": "headshot_kill"
+      },
+      "before": {
+        "talent": "weapon_talent_regicide",
+        "on": "headshot_kill",
+        "amount": "regicide_blast_damage",
+        "within": 5
+      },
+      "after": {
+        "talent": "weapon_talent_regicide",
+        "on": "headshot_kill",
+        "amount": "regicide_blast_damage",
+        "within": 5,
+        "receiverFactor": "enemy_target_explosive_damage_factor"
+      },
+      "evidence_paths": [
+        "docs/R284_SOURCE_REVIEW.md",
+        "docs/R286_SOURCE_REVIEW.md",
+        "sources/npc/npc_dictionary.mdict",
+        "sources/npc/npc_resistance.json",
+        "sources/npc/prof267.json",
+        "sources/scripts/warlock_talent_exotic_pistol_mk2_skillscript.mskillscriptgraph"
+      ],
+      "rationale": "This explosion is BLAST damage, which Hunters, Rogue Agents and Keener take half of (inferred)."
+    },
+    {
+      "document": "simulation.json",
+      "collection": "blasts",
+      "op": "replace",
+      "match": {
+        "talent": "weapon_talent_binary_trigger",
+        "on": "hit"
+      },
+      "before": {
+        "talent": "weapon_talent_binary_trigger",
+        "on": "hit",
+        "amount": "binary_trigger_explosion_damage",
+        "within": 7,
+        "whileKeys": [
+          "binary_trigger_empowered_shot"
+        ],
+        "onTarget": true
+      },
+      "after": {
+        "talent": "weapon_talent_binary_trigger",
+        "on": "hit",
+        "amount": "binary_trigger_explosion_damage",
+        "within": 7,
+        "whileKeys": [
+          "binary_trigger_empowered_shot"
+        ],
+        "onTarget": true,
+        "receiverFactor": "enemy_target_explosive_damage_factor"
+      },
+      "evidence_paths": [
+        "docs/R284_SOURCE_REVIEW.md",
+        "docs/R286_SOURCE_REVIEW.md",
+        "sources/npc/npc_dictionary.mdict",
+        "sources/npc/npc_resistance.json",
+        "sources/npc/prof267.json",
+        "sources/scripts/revamped_talent_exotic_rifle_mk1_skillscript.mskillscriptgraph"
+      ],
+      "rationale": "This explosion is BLAST damage, which Hunters, Rogue Agents and Keener take half of (inferred)."
     },
     {
       "document": "rules.json",
       "collection": "stats",
       "op": "replace",
       "match": {
-        "id": "effective_hp"
+        "id": "concussion_grenade_damage"
       },
       "before": {
-        "id": "effective_hp",
-        "name": "Effective HP",
-        "description": "Damage the agent can take before going down: (armor + bonus armor + health) divided by the damage taken multiplier and Aegis's Stoic, which multiplies outside its cap (R203). Armor absorbs damage before health. The pools and caps follow the game's formulas as traced from the game files; the order in which the engine combines the layers, and whether every layer applies to armor and health alike, are not in the data. Excludes regeneration, healing, armor kits, hit zones and cover.",
+        "id": "concussion_grenade_damage",
+        "name": "Concussion Grenade Damage",
+        "description": "The concussion grenade's damage at its centre: 2120 x the status tick skill curve x (1 + grenade damage, Atomize and explosive damage bonuses), about 1,406,874 with no bonuses (R271 sections 1 and 4). Skill damage, weapon damage and skill tier aren't in it. Excludes concussion-only grenade bonuses (none in the pack), Demolitionist's 15% explosives bonus, target resistances and armor routing. Driven fights throwing the grenade read it as each throw ends; static and preview results don't.",
         "format": "integer",
-        "formula": "(max(0, character_armor) + max(0, estimated_bonus_armor) + max(0, character_health)) / (effective_damage_taken * stoic_damage_taken_factor)",
+        "formula": "2120 * status_tick_skill_curve * max(0, 1 + grenade_damage + augment_atomize + explosive_damage)",
         "min": 0
       },
       "after": {
-        "id": "effective_hp",
-        "name": "Effective HP",
-        "description": "Damage the agent can take before going down: (armor + bonus armor + health) divided by the damage taken multiplier, Aegis's Stoic and Glass Cannon's damage taken, which multiply outside its cap (R203, GLASS_CANNON_SOURCE_REVIEW.md). Armor absorbs damage before health. The pools and caps follow the game's formulas as traced from the game files; the order in which the engine combines the layers, and whether every layer applies to armor and health alike, are not in the data. Excludes regeneration, healing, armor kits, hit zones and cover.",
+        "id": "concussion_grenade_damage",
+        "name": "Concussion Grenade Damage",
+        "description": "The concussion grenade's damage at its centre: 2120 x the status tick skill curve x (1 + grenade damage, Atomize and explosive damage bonuses), about 1,406,874 with no bonuses (R271 sections 1 and 4). Skill damage, weapon damage and skill tier aren't in it. Excludes concussion-only grenade bonuses (none in the pack), Demolitionist's 15% explosives bonus, target resistances and armor routing. Driven fights throwing the grenade read it as each throw ends; static and preview results don't. Fights multiply it by the share each enemy takes: half for Hunters, Rogue Agents and Aaron Keener (enemy_target_explosive_damage_factor, inferred; R286, R288).",
         "format": "integer",
-        "formula": "(max(0, character_armor) + max(0, estimated_bonus_armor) + max(0, character_health)) / (effective_damage_taken * stoic_damage_taken_factor * incoming_damage_multiplier)",
+        "formula": "2120 * status_tick_skill_curve * max(0, 1 + grenade_damage + augment_atomize + explosive_damage)",
         "min": 0
       },
       "evidence_paths": [
-        "docs/GLASS_CANNON_SOURCE_REVIEW.md",
-        "sources/rules/warlock_talentrule_damage_dealt_and_damage_taken_increased.mtalentrules",
-        "docs/R203_SOURCE_REVIEW.md"
+        "docs/R284_SOURCE_REVIEW.md",
+        "docs/R286_SOURCE_REVIEW.md",
+        "sources/npc/npc_dictionary.mdict",
+        "sources/npc/npc_resistance.json",
+        "sources/npc/prof267.json",
+        "sources/scripts/player_grenade_landing.mskillscriptgraph"
       ],
-      "rationale": "The same factor lowers what you can take before going down, as Stoic raises it."
+      "rationale": "The text says what fights do with it; the value shown stays."
     },
     {
       "document": "rules.json",
       "collection": "stats",
       "op": "replace",
       "match": {
-        "id": "incoming_damage_multiplier"
+        "id": "fragmentation_grenade_damage"
       },
       "before": {
-        "id": "incoming_damage_multiplier",
-        "name": "Incoming Damage Multiplier",
-        "description": "Raw incoming-damage multiplier from modeled effects (1.0 means unchanged; 1.5 means 50% more damage taken). Incoming damage events and mitigation are not simulated.",
-        "format": "decimal",
-        "formula": "1"
+        "id": "fragmentation_grenade_damage",
+        "name": "Fragmentation Grenade Damage",
+        "description": "The fragmentation grenade's damage at its centre: 600 x the status tick skill curve x (1 + grenade damage, Atomize and explosive damage bonuses), about 398,174 with no bonuses (R271 sections 1 and 4). Skill damage, weapon damage and skill tier aren't in it. Excludes bonuses for this grenade only (none in the pack), Demolitionist's 15% explosives bonus, target resistances and armor routing. Driven fights throwing the grenade read it as each throw ends; static and preview results don't.",
+        "format": "integer",
+        "formula": "600 * status_tick_skill_curve * max(0, 1 + grenade_damage + augment_atomize + explosive_damage)",
+        "min": 0
       },
       "after": {
-        "id": "incoming_damage_multiplier",
-        "name": "Incoming Damage Multiplier",
-        "description": "What Glass Cannon multiplies the damage you take by (1.0 means unchanged; 1.5 means 50% more). Your Damage Taken vs Target and Effective HP read it, so fights under enemy fire do too. It's outside the damage taken cap, and status ticks on you don't take it.",
-        "format": "decimal",
-        "formula": "1"
+        "id": "fragmentation_grenade_damage",
+        "name": "Fragmentation Grenade Damage",
+        "description": "The fragmentation grenade's damage at its centre: 600 x the status tick skill curve x (1 + grenade damage, Atomize and explosive damage bonuses), about 398,174 with no bonuses (R271 sections 1 and 4). Skill damage, weapon damage and skill tier aren't in it. Excludes bonuses for this grenade only (none in the pack), Demolitionist's 15% explosives bonus, target resistances and armor routing. Driven fights throwing the grenade read it as each throw ends; static and preview results don't. Fights multiply it by the share each enemy takes: half for Hunters, Rogue Agents and Aaron Keener (enemy_target_explosive_damage_factor, inferred; R286, R288).",
+        "format": "integer",
+        "formula": "600 * status_tick_skill_curve * max(0, 1 + grenade_damage + augment_atomize + explosive_damage)",
+        "min": 0
       },
       "evidence_paths": [
-        "docs/GLASS_CANNON_SOURCE_REVIEW.md",
-        "sources/rules/warlock_talentrule_damage_dealt_and_damage_taken_increased.mtalentrules"
+        "docs/R284_SOURCE_REVIEW.md",
+        "docs/R286_SOURCE_REVIEW.md",
+        "sources/npc/npc_dictionary.mdict",
+        "sources/npc/npc_resistance.json",
+        "sources/npc/prof267.json",
+        "sources/scripts/player_grenade_landing.mskillscriptgraph"
       ],
-      "rationale": "The text said nothing plays it."
+      "rationale": "The text says what fights do with it; the value shown stays."
+    },
+    {
+      "document": "rules.json",
+      "collection": "stats",
+      "op": "replace",
+      "match": {
+        "id": "cluster_grenade_damage"
+      },
+      "before": {
+        "id": "cluster_grenade_damage",
+        "name": "Cluster Grenade Mini Damage",
+        "description": "One mini grenade's damage at its centre, of the cluster grenade's 8: 1000 x the status tick skill curve x (1 + grenade damage, Atomize and explosive damage bonuses), about 663,623 with no bonuses (R271 sections 1 and 4). Skill damage, weapon damage and skill tier aren't in it. Excludes bonuses for this grenade only (none in the pack), Demolitionist's 15% explosives bonus, target resistances and armor routing. Driven fights throwing the grenade read it as each throw ends; static and preview results don't.",
+        "format": "integer",
+        "formula": "1000 * status_tick_skill_curve * max(0, 1 + grenade_damage + augment_atomize + explosive_damage)",
+        "min": 0
+      },
+      "after": {
+        "id": "cluster_grenade_damage",
+        "name": "Cluster Grenade Mini Damage",
+        "description": "One mini grenade's damage at its centre, of the cluster grenade's 8: 1000 x the status tick skill curve x (1 + grenade damage, Atomize and explosive damage bonuses), about 663,623 with no bonuses (R271 sections 1 and 4). Skill damage, weapon damage and skill tier aren't in it. Excludes bonuses for this grenade only (none in the pack), Demolitionist's 15% explosives bonus, target resistances and armor routing. Driven fights throwing the grenade read it as each throw ends; static and preview results don't. Fights multiply it by the share each enemy takes: half for Hunters, Rogue Agents and Aaron Keener (enemy_target_explosive_damage_factor, inferred; R286, R288).",
+        "format": "integer",
+        "formula": "1000 * status_tick_skill_curve * max(0, 1 + grenade_damage + augment_atomize + explosive_damage)",
+        "min": 0
+      },
+      "evidence_paths": [
+        "docs/R284_SOURCE_REVIEW.md",
+        "docs/R286_SOURCE_REVIEW.md",
+        "sources/npc/npc_dictionary.mdict",
+        "sources/npc/npc_resistance.json",
+        "sources/npc/prof267.json",
+        "sources/scripts/player_grenadelet_explosion.mskillscriptgraph"
+      ],
+      "rationale": "The text says what fights do with it; the value shown stays."
+    },
+    {
+      "document": "rules.json",
+      "collection": "stats",
+      "op": "replace",
+      "match": {
+        "id": "explosive_delivery_damage"
+      },
+      "before": {
+        "id": "explosive_delivery_damage",
+        "name": "Explosive Delivery Damage",
+        "description": "One Explosive Delivery explosion's damage at its centre: the concussion grenade's damage, 2120 x the status tick skill curve x (1 + grenade damage, Atomize and explosive damage bonuses), x 25% at skill tier 0 rising by 12.5% a tier to 100% at tier 6. About 1,406,880 at tier 6 with no bonuses. Overcharge doesn't raise it past tier 6. Excludes concussion-only grenade bonuses (none in the pack), target resistances and armor routing. Fights with skills and talent triggers read it; static and preview results don't.",
+        "format": "integer",
+        "formula": "2120 * status_tick_skill_curve * max(0, 1 + grenade_damage + augment_atomize + explosive_damage) * (0.25 + 0.125 * min(6, max(0, floor(skill_tier))))"
+      },
+      "after": {
+        "id": "explosive_delivery_damage",
+        "name": "Explosive Delivery Damage",
+        "description": "One Explosive Delivery explosion's damage at its centre: the concussion grenade's damage, 2120 x the status tick skill curve x (1 + grenade damage, Atomize and explosive damage bonuses), x 25% at skill tier 0 rising by 12.5% a tier to 100% at tier 6. About 1,406,880 at tier 6 with no bonuses. Overcharge doesn't raise it past tier 6. Excludes concussion-only grenade bonuses (none in the pack), target resistances and armor routing. Fights with skills and talent triggers read it; static and preview results don't. Fights multiply it by the share each enemy takes: half for Hunters, Rogue Agents and Aaron Keener (enemy_target_explosive_damage_factor, inferred; R286, R288).",
+        "format": "integer",
+        "formula": "2120 * status_tick_skill_curve * max(0, 1 + grenade_damage + augment_atomize + explosive_damage) * (0.25 + 0.125 * min(6, max(0, floor(skill_tier))))"
+      },
+      "evidence_paths": [
+        "docs/R284_SOURCE_REVIEW.md",
+        "docs/R286_SOURCE_REVIEW.md",
+        "sources/npc/npc_dictionary.mdict",
+        "sources/npc/npc_resistance.json",
+        "sources/npc/prof267.json",
+        "sources/scripts/warlock_talent_thrown_skills_explode_skillscript.mskillscriptgraph",
+        "sources/scripts/warlock_talent_thrown_skills_explode_skillscript_multiple_explosions.mskillscriptgraph"
+      ],
+      "rationale": "The text says what fights do with it; the value shown stays."
+    },
+    {
+      "document": "rules.json",
+      "collection": "stats",
+      "op": "replace",
+      "match": {
+        "id": "regicide_blast_damage"
+      },
+      "before": {
+        "id": "regicide_blast_damage",
+        "name": "Regicide Blast Damage",
+        "description": "Damage of Regicide's blast to each enemy within 5 m of a headshot kill's victim: 400% (warlock_talentrule_exotic_pistol_mk2_P1_damage_bonus 4.0) of PhysicalDamageMaxFinal, the weapon's damage per bullet with its weapon-damage bonuses and no headshot, critical, amplified or distance term. Both the explosion's minimum and maximum damage take it, so there's no falloff (R88). The hit then takes the amplified terms with no projectile filter, so they're in this total, but for Apex Predator's, Heartstopper's and Striker's Gamble's bonuses, which are for bullets only (R130, R173, R174).",
+        "format": "integer",
+        "formula": "4 * (weapon_damage_unamplified * weapon_damage_multiplier) / equipped_weapon_pellets",
+        "min": 0
+      },
+      "after": {
+        "id": "regicide_blast_damage",
+        "name": "Regicide Blast Damage",
+        "description": "Damage of Regicide's blast to each enemy within 5 m of a headshot kill's victim: 400% (warlock_talentrule_exotic_pistol_mk2_P1_damage_bonus 4.0) of PhysicalDamageMaxFinal, the weapon's damage per bullet with its weapon-damage bonuses and no headshot, critical, amplified or distance term. Both the explosion's minimum and maximum damage take it, so there's no falloff (R88). The hit then takes the amplified terms with no projectile filter, so they're in this total, but for Apex Predator's, Heartstopper's and Striker's Gamble's bonuses, which are for bullets only (R130, R173, R174). Fights multiply it by the share each enemy takes: half for Hunters, Rogue Agents and Aaron Keener (enemy_target_explosive_damage_factor, inferred; R286, R288).",
+        "format": "integer",
+        "formula": "4 * (weapon_damage_unamplified * weapon_damage_multiplier) / equipped_weapon_pellets",
+        "min": 0
+      },
+      "evidence_paths": [
+        "docs/R284_SOURCE_REVIEW.md",
+        "docs/R286_SOURCE_REVIEW.md",
+        "sources/npc/npc_dictionary.mdict",
+        "sources/npc/npc_resistance.json",
+        "sources/npc/prof267.json",
+        "sources/scripts/warlock_talent_exotic_pistol_mk2_skillscript.mskillscriptgraph"
+      ],
+      "rationale": "The text says what fights do with it; the value shown stays."
+    },
+    {
+      "document": "rules.json",
+      "collection": "stats",
+      "op": "replace",
+      "match": {
+        "id": "binary_trigger_explosion_damage"
+      },
+      "before": {
+        "id": "binary_trigger_explosion_damage",
+        "name": "Binary Trigger Explosion Damage",
+        "description": "Damage of Binary Trigger's explosion to the enemy hit and each enemy within 7 m of it: 500% (revamped_talent_exotic_rifle_mk1_P2_damage 5.0) of PhysicalDamageMaxFinal, the weapon's damage per bullet with its weapon-damage bonuses and no headshot, critical, amplified or distance term. Both the explosion's minimum and maximum damage take it, so there's no falloff (R228, Regicide's shape, R88). Fights read it after the empowered shot spends its key, so the x6 doesn't reach it; the amplified terms are in this total as for Regicide, the exotic weapons' and gear's bullets-only modifiers too (R174).",
+        "format": "integer",
+        "formula": "5 * (weapon_damage_unamplified * weapon_damage_multiplier) / equipped_weapon_pellets",
+        "min": 0
+      },
+      "after": {
+        "id": "binary_trigger_explosion_damage",
+        "name": "Binary Trigger Explosion Damage",
+        "description": "Damage of Binary Trigger's explosion to the enemy hit and each enemy within 7 m of it: 500% (revamped_talent_exotic_rifle_mk1_P2_damage 5.0) of PhysicalDamageMaxFinal, the weapon's damage per bullet with its weapon-damage bonuses and no headshot, critical, amplified or distance term. Both the explosion's minimum and maximum damage take it, so there's no falloff (R228, Regicide's shape, R88). Fights read it after the empowered shot spends its key, so the x6 doesn't reach it; the amplified terms are in this total as for Regicide, the exotic weapons' and gear's bullets-only modifiers too (R174). Fights multiply it by the share each enemy takes: half for Hunters, Rogue Agents and Aaron Keener (enemy_target_explosive_damage_factor, inferred; R286, R288).",
+        "format": "integer",
+        "formula": "5 * (weapon_damage_unamplified * weapon_damage_multiplier) / equipped_weapon_pellets",
+        "min": 0
+      },
+      "evidence_paths": [
+        "docs/R284_SOURCE_REVIEW.md",
+        "docs/R286_SOURCE_REVIEW.md",
+        "sources/npc/npc_dictionary.mdict",
+        "sources/npc/npc_resistance.json",
+        "sources/npc/prof267.json",
+        "sources/scripts/revamped_talent_exotic_rifle_mk1_skillscript.mskillscriptgraph"
+      ],
+      "rationale": "The text says what fights do with it; the value shown stays."
     },
     {
       "document": "rules.json",
       "collection": "talents",
       "op": "replace",
       "match": {
-        "id": "gear_talent_glass_cannon"
+        "id": "gear_talent_explosive_delivery"
       },
       "before": {
-        "id": "gear_talent_glass_cannon",
-        "name": "Glass Cannon",
-        "description": "All damage you deal is amplified by 25%. All damage you take is amplified by 50%.",
-        "modifiers": [
-          {
-            "stat": "weapon_damage_multiplier",
-            "op": "mult",
-            "value": 0.25
-          },
-          {
-            "stat": "incoming_damage_multiplier",
-            "op": "mult",
-            "value": 0.5
-          },
-          {
-            "stat": "skill_damage_multiplier",
-            "op": "mult",
-            "value": 0.25
-          }
-        ],
+        "id": "gear_talent_explosive_delivery",
+        "name": "Explosive Delivery",
+        "description": "Whenever you throw a skill, 1.5 seconds after landing, it creates an explosion damaging enemies within 5m. Damage scales with skill tier dealing 25-100% damage of a concussion grenade. At most once per skill.",
         "coverage": {
           "status": "partial",
-          "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta). R129_SOURCE_REVIEW.md: the dealt modifier has no source or damage-type filter, but who deals a status tick is native; it multiplies weapon and skill damage. R130_SOURCE_REVIEW.md: a skill's own burn or bleed takes it with skill damage; Afterburn, Plague of the Outcasts and Regicide take it through weapon damage, which matches the source's single application at the hit for Afterburn and Regicide.",
           "omits": [
-            "burn and bleed ticks from statuses your weapons and talents apply (burn_tick_damage, bleed_tick_damage) and Toxic Delivery (toxic_delivery_total_damage): whether the dealt modifier reaches them isn't in the source (R129, R130)"
-          ]
+            "Where a skill lands: fights explode it at the enemy being shot, seekers included, where the source explodes it where the skill's agent was set (R239 section 2; the owner's calls, ADR 0067).",
+            "The 3 m rule is measured from the fight's distance to the enemy, where the source measures from the skill's position to the player.",
+            "A second skill set within 1.5 s moving the first's explosion to its own position (R239 section 2, inference).",
+            "Damage to the player: whether the explosion can hurt its owner isn't in the data (R239 section 6).",
+            "Whether the explosion can crit or stagger isn't in the data (R239 sections 5 and 6).",
+            "Skills fights don't play yet (the Remote Pulse) count once they do.",
+            "The PvP values: 2 s, 4 m, 40% to 100%."
+          ],
+          "evidence": "R239_SOURCE_REVIEW.md (the script, its skills, delay, 3 m rule, damage by tier and distance, lockout on traps); R242_HANDOFF.md: simulation.skillExplosions with explosive_delivery_damage (planner ADR 0067, PR #607)"
         }
       },
       "after": {
-        "id": "gear_talent_glass_cannon",
-        "name": "Glass Cannon",
-        "description": "All damage you deal is amplified by 25%. All damage you take is amplified by 50%.",
-        "modifiers": [
-          {
-            "stat": "weapon_damage_multiplier",
-            "op": "mult",
-            "value": 0.25
-          },
-          {
-            "stat": "incoming_damage_multiplier",
-            "op": "mult",
-            "value": 0.5
-          },
-          {
-            "stat": "skill_damage_multiplier",
-            "op": "mult",
-            "value": 0.25
-          }
-        ],
+        "id": "gear_talent_explosive_delivery",
+        "name": "Explosive Delivery",
+        "description": "Whenever you throw a skill, 1.5 seconds after landing, it creates an explosion damaging enemies within 5m. Damage scales with skill tier dealing 25-100% damage of a concussion grenade. At most once per skill.",
         "coverage": {
           "status": "partial",
-          "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta). R129_SOURCE_REVIEW.md: the dealt modifier has no source or damage-type filter, but who deals a status tick is native; it multiplies weapon and skill damage. R130_SOURCE_REVIEW.md: a skill's own burn or bleed takes it with skill damage; Afterburn, Plague of the Outcasts and Regicide take it through weapon damage, which matches the source's single application at the hit for Afterburn and Regicide. GLASS_CANNON_SOURCE_REVIEW.md: the damage taken half, a multiplicative modifier outside the damage taken cap, read by enemy_damage_taken_factor and effective_hp.",
           "omits": [
-            "burn and bleed ticks from statuses your weapons and talents apply (burn_tick_damage, bleed_tick_damage) and Toxic Delivery (toxic_delivery_total_damage): whether the dealt modifier reaches them isn't in the source (R129, R130)",
-            "status ticks on you: fights leave them without the damage taken bonus, as without Stoic (the owner's call, planner ADR 0051); the source has no filter that would leave them out (inference)",
-            "how the damage taken bonus combines with other such modifiers (the Defender's cut, Stoic): fights multiply them (inference)",
-            "the PvP values (15% dealt, 30% taken)"
-          ]
+            "Where a skill lands: fights explode it at the enemy being shot, seekers included, where the source explodes it where the skill's agent was set (R239 section 2; the owner's calls, ADR 0067).",
+            "The 3 m rule is measured from the fight's distance to the enemy, where the source measures from the skill's position to the player.",
+            "A second skill set within 1.5 s moving the first's explosion to its own position (R239 section 2, inference).",
+            "Damage to the player: whether the explosion can hurt its owner isn't in the data (R239 section 6).",
+            "Whether the explosion can crit or stagger isn't in the data (R239 sections 5 and 6).",
+            "Skills fights don't play yet (the Remote Pulse) count once they do.",
+            "The PvP values: 2 s, 4 m, 40% to 100%."
+          ],
+          "evidence": "R239_SOURCE_REVIEW.md (the script, its skills, delay, 3 m rule, damage by tier and distance, lockout on traps); R242_HANDOFF.md: simulation.skillExplosions with explosive_delivery_damage (planner ADR 0067, PR #607); R286_SOURCE_REVIEW.md section 5: the explosion is BLAST damage, so Hunters, Rogue Agents and Keener take half (inferred), which fights play from 2026-12-23 (R288)"
         }
       },
       "evidence_paths": [
-        "docs/GLASS_CANNON_SOURCE_REVIEW.md",
-        "sources/rules/warlock_talentrule_damage_dealt_and_damage_taken_increased.mtalentrules",
-        "sources/talents/warlock_talent_damage_dealt_and_damage_taken_increased.mtalent",
-        "docs/R203_SOURCE_REVIEW.md"
+        "docs/R284_SOURCE_REVIEW.md",
+        "docs/R286_SOURCE_REVIEW.md",
+        "sources/npc/npc_dictionary.mdict",
+        "sources/npc/npc_resistance.json",
+        "sources/npc/prof267.json",
+        "sources/scripts/warlock_talent_thrown_skills_explode_skillscript.mskillscriptgraph"
       ],
-      "rationale": "Names what the new factor covers and what stays open."
+      "rationale": "The coverage says fights now apply the share."
     },
     {
       "document": "rules.json",
       "collection": "talents",
       "op": "replace",
       "match": {
-        "id": "gear_talent_perfect_glass_cannon"
+        "id": "gear_talent_perfect_explosive_delivery"
       },
       "before": {
-        "id": "gear_talent_perfect_glass_cannon",
-        "name": "Perfect Glass Cannon",
-        "description": "All damage you deal is amplified by 30%. All damage you take is amplified by 60%.",
+        "id": "gear_talent_perfect_explosive_delivery",
+        "name": "Perfect Explosive Delivery",
+        "description": "Whenever you throw a skill, 1.5 seconds after landing, it creates an explosion damaging enemies within 5m. Afterwards explosions will occur every 5s. Damage scales with skill tier dealing 25-100% damage of a concussion grenade.",
+        "coverage": {
+          "status": "partial",
+          "omits": [
+            "Where a skill lands: fights explode it at the enemy being shot, seekers included, where the source explodes it where the skill's agent was set (R239 section 2; the owner's calls, ADR 0067).",
+            "The 3 m rule is measured from the fight's distance to the enemy, where the source measures from the skill's position to the player.",
+            "A second skill set within 1.5 s moving the first's explosion to its own position (R239 section 2, inference).",
+            "Damage to the player: whether the explosion can hurt its owner isn't in the data (R239 section 6).",
+            "Whether the explosion can crit or stagger isn't in the data (R239 sections 5 and 6).",
+            "Skills fights don't play yet (the Remote Pulse) count once they do.",
+            "The repeats' lives: fights take Overclock's fixed seconds where a use's window isn't the skill's life (R217), so a trap repeats for its full 60 s or 80 s although its mine ends when it fires (R239 section 4, inference).",
+            "The PvP values: 2 s, 4 m, 40% to 100%, every 10 s."
+          ],
+          "evidence": "R239_SOURCE_REVIEW.md (as Explosive Delivery's, and the repeats every 5 s at the skill's position while it runs); R242_HANDOFF.md: simulation.skillExplosions with every 5 (planner ADR 0067, PR #607)"
+        }
+      },
+      "after": {
+        "id": "gear_talent_perfect_explosive_delivery",
+        "name": "Perfect Explosive Delivery",
+        "description": "Whenever you throw a skill, 1.5 seconds after landing, it creates an explosion damaging enemies within 5m. Afterwards explosions will occur every 5s. Damage scales with skill tier dealing 25-100% damage of a concussion grenade.",
+        "coverage": {
+          "status": "partial",
+          "omits": [
+            "Where a skill lands: fights explode it at the enemy being shot, seekers included, where the source explodes it where the skill's agent was set (R239 section 2; the owner's calls, ADR 0067).",
+            "The 3 m rule is measured from the fight's distance to the enemy, where the source measures from the skill's position to the player.",
+            "A second skill set within 1.5 s moving the first's explosion to its own position (R239 section 2, inference).",
+            "Damage to the player: whether the explosion can hurt its owner isn't in the data (R239 section 6).",
+            "Whether the explosion can crit or stagger isn't in the data (R239 sections 5 and 6).",
+            "Skills fights don't play yet (the Remote Pulse) count once they do.",
+            "The repeats' lives: fights take Overclock's fixed seconds where a use's window isn't the skill's life (R217), so a trap repeats for its full 60 s or 80 s although its mine ends when it fires (R239 section 4, inference).",
+            "The PvP values: 2 s, 4 m, 40% to 100%, every 10 s."
+          ],
+          "evidence": "R239_SOURCE_REVIEW.md (as Explosive Delivery's, and the repeats every 5 s at the skill's position while it runs); R242_HANDOFF.md: simulation.skillExplosions with every 5 (planner ADR 0067, PR #607); R286_SOURCE_REVIEW.md section 5: the explosion is BLAST damage, so Hunters, Rogue Agents and Keener take half (inferred), which fights play from 2026-12-23 (R288)"
+        }
+      },
+      "evidence_paths": [
+        "docs/R284_SOURCE_REVIEW.md",
+        "docs/R286_SOURCE_REVIEW.md",
+        "sources/npc/npc_dictionary.mdict",
+        "sources/npc/npc_resistance.json",
+        "sources/npc/prof267.json",
+        "sources/scripts/warlock_talent_thrown_skills_explode_skillscript.mskillscriptgraph",
+        "sources/scripts/warlock_talent_thrown_skills_explode_skillscript_multiple_explosions.mskillscriptgraph"
+      ],
+      "rationale": "The coverage says fights now apply the share."
+    },
+    {
+      "document": "rules.json",
+      "collection": "talents",
+      "op": "replace",
+      "match": {
+        "id": "weapon_talent_regicide"
+      },
+      "before": {
+        "id": "weapon_talent_regicide",
+        "name": "Regicide",
+        "description": "Headshot Kills create a 5m explosion, dealing 400% weapon damage and applying bleed to all enemies hit.",
+        "coverage": {
+          "status": "partial",
+          "omits": [
+            "The bleed in its text: the live skill script's explosion deals BLAST damage and applies no status; only an older rule set no file references bleeds (R88). Pending an in-game check.",
+            "Which bonuses the BLAST explosion then takes (explosive or amplified damage, armor): the source doesn't say, and fights deal it as talent damage.",
+            "the exotic weapons' and gear's bullets-only modifiers (R174_SOURCE_REVIEW.md section 2): they still raise this damage, where the source's filter leaves it out (R174, inferred); the non-exotic talents and sets there no longer do (Apex Predator, Heartstopper and Striker's Gamble in ADR 0039; the rest, the owner's call of 2026-11-28)"
+          ],
+          "evidence": "R88_R91_SOURCE_REVIEW.md (warlock_talent_exotic_pistol_mk2_skillscript); R174_SOURCE_REVIEW.md: what reaches it"
+        }
+      },
+      "after": {
+        "id": "weapon_talent_regicide",
+        "name": "Regicide",
+        "description": "Headshot Kills create a 5m explosion, dealing 400% weapon damage and applying bleed to all enemies hit.",
+        "coverage": {
+          "status": "partial",
+          "omits": [
+            "The bleed in its text: the live skill script's explosion deals BLAST damage and applies no status; only an older rule set no file references bleeds (R88). Pending an in-game check.",
+            "Which bonuses the BLAST explosion then takes (explosive or amplified damage, armor): the source doesn't say, and fights deal it as talent damage.",
+            "the exotic weapons' and gear's bullets-only modifiers (R174_SOURCE_REVIEW.md section 2): they still raise this damage, where the source's filter leaves it out (R174, inferred); the non-exotic talents and sets there no longer do (Apex Predator, Heartstopper and Striker's Gamble in ADR 0039; the rest, the owner's call of 2026-11-28)"
+          ],
+          "evidence": "R88_R91_SOURCE_REVIEW.md (warlock_talent_exotic_pistol_mk2_skillscript); R174_SOURCE_REVIEW.md: what reaches it; R286_SOURCE_REVIEW.md section 5: the explosion is BLAST damage, so Hunters, Rogue Agents and Keener take half (inferred), which fights play from 2026-12-23 (R288)"
+        }
+      },
+      "evidence_paths": [
+        "docs/R284_SOURCE_REVIEW.md",
+        "docs/R286_SOURCE_REVIEW.md",
+        "sources/npc/npc_dictionary.mdict",
+        "sources/npc/npc_resistance.json",
+        "sources/npc/prof267.json",
+        "sources/scripts/warlock_talent_exotic_pistol_mk2_skillscript.mskillscriptgraph"
+      ],
+      "rationale": "The coverage says fights now apply the share."
+    },
+    {
+      "document": "rules.json",
+      "collection": "talents",
+      "op": "replace",
+      "match": {
+        "id": "weapon_talent_binary_trigger"
+      },
+      "before": {
+        "id": "weapon_talent_binary_trigger",
+        "name": "Binary Trigger",
+        "description": "This weapon fires on trigger pull and release. If both bullets hit the same enemy, gain a stack. At 7 stacks, shooting an enemy deals 500% amplified damage and creates a 7m explosion dealing 500% weapon damage, consuming the stacks.",
         "modifiers": [
           {
             "stat": "weapon_damage_multiplier",
             "op": "mult",
-            "value": 0.3
-          },
-          {
-            "stat": "incoming_damage_multiplier",
-            "op": "mult",
-            "value": 0.6
-          },
-          {
-            "stat": "skill_damage_multiplier",
-            "op": "mult",
-            "value": 0.3
+            "value": 5,
+            "requires": {
+              "binary_trigger_empowered_shot": "true"
+            }
           }
         ],
         "coverage": {
           "status": "partial",
-          "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta). R129_SOURCE_REVIEW.md: the dealt modifier has no source or damage-type filter, but who deals a status tick is native; it multiplies weapon and skill damage. R130_SOURCE_REVIEW.md: a skill's own burn or bleed takes it with skill damage; Afterburn, Plague of the Outcasts and Regicide take it through weapon damage, which matches the source's single application at the hit for Afterburn and Regicide.",
           "omits": [
-            "burn and bleed ticks from statuses your weapons and talents apply (burn_tick_damage, bleed_tick_damage) and Toxic Delivery (toxic_delivery_total_damage): whether the dealt modifier reaches them isn't in the source (R129, R130)"
+            "the pull-to-release gap and whether 400 RPM counts bullets: fights fire every bullet at the weapon's RPM, odd ones pulls (inference; R228 item 7)",
+            "which bullet arms: fights arm on the hit after the one that fills the stacks (inference: the rules may count before the script hears that bullet; R228 item 8)",
+            "the 0.5 s in which pairs are lost and the 2 s in which nothing arms, read from the rule and script timers (inference; R228 items 10 and 12)",
+            "the explosion hitting the enemy hit (inference; the owner's call, ADR 0062), its crits, and what its kills report (R228 item 11)",
+            "the empowered shot and the stacks across a swap (R228 item 13)",
+            "the PvP values (8 stacks, 3 m, 250%, x3.5)"
+          ],
+          "evidence": "R228_SOURCE_REVIEW.md sections 1, 3 and 4: talent_exotic_rifle_mk1, its rules and revamped_talent_exotic_rifle_mk1_skillscript: pairs to 7, an arming hit, an empowered hit at x6 (1 + 5.0) with a 7 m BLAST of 5 x PhysicalDamageMaxFinal, the stacks spent; pair_hit, a clearing buff and an onTarget blast (ADR 0062)"
+        }
+      },
+      "after": {
+        "id": "weapon_talent_binary_trigger",
+        "name": "Binary Trigger",
+        "description": "This weapon fires on trigger pull and release. If both bullets hit the same enemy, gain a stack. At 7 stacks, shooting an enemy deals 500% amplified damage and creates a 7m explosion dealing 500% weapon damage, consuming the stacks.",
+        "modifiers": [
+          {
+            "stat": "weapon_damage_multiplier",
+            "op": "mult",
+            "value": 5,
+            "requires": {
+              "binary_trigger_empowered_shot": "true"
+            }
+          }
+        ],
+        "coverage": {
+          "status": "partial",
+          "omits": [
+            "the pull-to-release gap and whether 400 RPM counts bullets: fights fire every bullet at the weapon's RPM, odd ones pulls (inference; R228 item 7)",
+            "which bullet arms: fights arm on the hit after the one that fills the stacks (inference: the rules may count before the script hears that bullet; R228 item 8)",
+            "the 0.5 s in which pairs are lost and the 2 s in which nothing arms, read from the rule and script timers (inference; R228 items 10 and 12)",
+            "the explosion hitting the enemy hit (inference; the owner's call, ADR 0062), its crits, and what its kills report (R228 item 11)",
+            "the empowered shot and the stacks across a swap (R228 item 13)",
+            "the PvP values (8 stacks, 3 m, 250%, x3.5)"
+          ],
+          "evidence": "R228_SOURCE_REVIEW.md sections 1, 3 and 4: talent_exotic_rifle_mk1, its rules and revamped_talent_exotic_rifle_mk1_skillscript: pairs to 7, an arming hit, an empowered hit at x6 (1 + 5.0) with a 7 m BLAST of 5 x PhysicalDamageMaxFinal, the stacks spent; pair_hit, a clearing buff and an onTarget blast (ADR 0062); R286_SOURCE_REVIEW.md section 5: the explosion is BLAST damage, so Hunters, Rogue Agents and Keener take half (inferred), which fights play from 2026-12-23 (R288)"
+        }
+      },
+      "evidence_paths": [
+        "docs/R284_SOURCE_REVIEW.md",
+        "docs/R286_SOURCE_REVIEW.md",
+        "sources/npc/npc_dictionary.mdict",
+        "sources/npc/npc_resistance.json",
+        "sources/npc/prof267.json",
+        "sources/scripts/revamped_talent_exotic_rifle_mk1_skillscript.mskillscriptgraph"
+      ],
+      "rationale": "The coverage says fights now apply the share."
+    },
+    {
+      "document": "rules.json",
+      "collection": "talents",
+      "op": "replace",
+      "match": {
+        "id": "gear_talent_fireworks_show"
+      },
+      "before": {
+        "id": "gear_talent_fireworks_show",
+        "name": "Fireworks Show",
+        "description": "Concussion grenades become Festive Grenades. Hitting an enemy with a Festive Grenade will cause explosions to happen around two other enemies within 20m. 10m in pvp. *Dealing 15% damage in PVP.",
+        "coverage": {
+          "status": "partial",
+          "omits": [
+            "the 0.5 s window gathering the hits: one burst's hits are all at once in fights",
+            "the PvP values (10 m, 15% damage)",
+            "an enemy killed during its own delay: whether it still explodes isn't in the script, which tests that it's alive 0.5 s after the hit; fights explode only a living one"
+          ],
+          "evidence": "R35_PRIORITY3_REVIEW.md (description only; no effect in the pack); R271_SOURCE_REVIEW.md section 7: for each of up to 6 enemies the concussion grenade hits, 2 random other enemies within 20 m that it didn't hit explode 0.5 to 1.5 s later, each a full concussion blast with every grenade bonus, no grenade hit and setting off nothing more; driven by simulation.grenadeFireworks (planner ADR 0077, R273_HANDOFF.md); R271_SOURCE_REVIEW.md section 7: each explosion has the concussion grenade's own radius and falloff, Grenade Radius included (both blasts read GrenadeRadiusConcussion), centred on its enemy and hitting everyone near it; fights play that from 2026-12-22 (planner ADR 0077, R275_HANDOFF.md); the draw: an enemy already chosen isn't drawn again (R271_SOURCE_REVIEW.md section 7, inf for the order); fights leave it out too from 2026-12-22 (planner PR #694)"
+        }
+      },
+      "after": {
+        "id": "gear_talent_fireworks_show",
+        "name": "Fireworks Show",
+        "description": "Concussion grenades become Festive Grenades. Hitting an enemy with a Festive Grenade will cause explosions to happen around two other enemies within 20m. 10m in pvp. *Dealing 15% damage in PVP.",
+        "coverage": {
+          "status": "partial",
+          "omits": [
+            "the 0.5 s window gathering the hits: one burst's hits are all at once in fights",
+            "the PvP values (10 m, 15% damage)",
+            "an enemy killed during its own delay: whether it still explodes isn't in the script, which tests that it's alive 0.5 s after the hit; fights explode only a living one"
+          ],
+          "evidence": "R35_PRIORITY3_REVIEW.md (description only; no effect in the pack); R271_SOURCE_REVIEW.md section 7: for each of up to 6 enemies the concussion grenade hits, 2 random other enemies within 20 m that it didn't hit explode 0.5 to 1.5 s later, each a full concussion blast with every grenade bonus, no grenade hit and setting off nothing more; driven by simulation.grenadeFireworks (planner ADR 0077, R273_HANDOFF.md); R271_SOURCE_REVIEW.md section 7: each explosion has the concussion grenade's own radius and falloff, Grenade Radius included (both blasts read GrenadeRadiusConcussion), centred on its enemy and hitting everyone near it; fights play that from 2026-12-22 (planner ADR 0077, R275_HANDOFF.md); the draw: an enemy already chosen isn't drawn again (R271_SOURCE_REVIEW.md section 7, inf for the order); fights leave it out too from 2026-12-22 (planner PR #694); R286_SOURCE_REVIEW.md section 5: the explosion is BLAST damage, so Hunters, Rogue Agents and Keener take half (inferred), which fights play from 2026-12-23 (R288)"
+        }
+      },
+      "evidence_paths": [
+        "docs/R284_SOURCE_REVIEW.md",
+        "docs/R286_SOURCE_REVIEW.md",
+        "sources/npc/npc_dictionary.mdict",
+        "sources/npc/npc_resistance.json",
+        "sources/npc/prof267.json",
+        "sources/scripts/skillscript_firecrackers_delayed_explosion.mskillscriptgraph"
+      ],
+      "rationale": "The coverage says fights now apply the share."
+    },
+    {
+      "document": "rules.json",
+      "collection": "talents",
+      "op": "replace",
+      "match": {
+        "id": "gear_talent_hoarder"
+      },
+      "before": {
+        "id": "gear_talent_hoarder",
+        "name": "Hoarder",
+        "description": "+3 Grenade Capacity. +50% Grenade Radius. +35% Grenade Damage. +25% Grenade Damage for each extra enemy caught in the blast. Automatically regenerate grenades every 30s, if you have less than 2 grenades in your inventory.",
+        "modifiers": [
+          {
+            "stat": "grenade_capacity",
+            "op": "flat",
+            "value": 3
+          },
+          {
+            "stat": "grenade_radius",
+            "op": "flat",
+            "value": 0.5
+          },
+          {
+            "stat": "grenade_damage",
+            "op": "flat",
+            "value": 0.35
+          }
+        ],
+        "coverage": {
+          "status": "partial",
+          "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input; R271_SOURCE_REVIEW.md sections 3 and 6: one grenade each 30 s while fewer than 2 are carried, from the count dropping below 2; a second hit 0.1 s after the blast on every enemy hit, 25% of its damage for each other enemy hit; driven by simulation.grenadeRefills and simulation.grenadeExtraHits (planner ADR 0077, R273_HANDOFF.md); R271_SOURCE_REVIEW.md section 6: the second hit isn't the grenade's script, so its kill refunds nothing and adds no Perfect Unstoppable Force stack beyond an ordinary kill's (inf); fights count it as a plain kill from 2026-12-22 (planner ADR 0077, R275_HANDOFF.md); R271_SOURCE_REVIEW.md section 6: the 25% for each extra enemy is the second hit and no Grenade Damage (inf), so the hoarder_extra_enemies setting is gone and Grenade Damage takes the 35% alone (the owner's call 4, planner ADR 0078, R276_HANDOFF.md)",
+          "omits": [
+            "the second hit counts at most 10 other enemies in fights, a planner bound; the source shows no cap",
+            "fights without a grenade (none by default), and static and preview results, have neither the refill nor the second hit"
           ]
         }
       },
       "after": {
-        "id": "gear_talent_perfect_glass_cannon",
-        "name": "Perfect Glass Cannon",
-        "description": "All damage you deal is amplified by 30%. All damage you take is amplified by 60%.",
+        "id": "gear_talent_hoarder",
+        "name": "Hoarder",
+        "description": "+3 Grenade Capacity. +50% Grenade Radius. +35% Grenade Damage. +25% Grenade Damage for each extra enemy caught in the blast. Automatically regenerate grenades every 30s, if you have less than 2 grenades in your inventory.",
         "modifiers": [
           {
-            "stat": "weapon_damage_multiplier",
-            "op": "mult",
-            "value": 0.3
+            "stat": "grenade_capacity",
+            "op": "flat",
+            "value": 3
           },
           {
-            "stat": "incoming_damage_multiplier",
-            "op": "mult",
-            "value": 0.6
+            "stat": "grenade_radius",
+            "op": "flat",
+            "value": 0.5
           },
           {
-            "stat": "skill_damage_multiplier",
-            "op": "mult",
-            "value": 0.3
+            "stat": "grenade_damage",
+            "op": "flat",
+            "value": 0.35
           }
         ],
         "coverage": {
           "status": "partial",
-          "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta). R129_SOURCE_REVIEW.md: the dealt modifier has no source or damage-type filter, but who deals a status tick is native; it multiplies weapon and skill damage. R130_SOURCE_REVIEW.md: a skill's own burn or bleed takes it with skill damage; Afterburn, Plague of the Outcasts and Regicide take it through weapon damage, which matches the source's single application at the hit for Afterburn and Regicide. GLASS_CANNON_SOURCE_REVIEW.md: the damage taken half, a multiplicative modifier outside the damage taken cap, read by enemy_damage_taken_factor and effective_hp.",
+          "evidence": "R35_PRIORITY2_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack, condition as an assumption input; R271_SOURCE_REVIEW.md sections 3 and 6: one grenade each 30 s while fewer than 2 are carried, from the count dropping below 2; a second hit 0.1 s after the blast on every enemy hit, 25% of its damage for each other enemy hit; driven by simulation.grenadeRefills and simulation.grenadeExtraHits (planner ADR 0077, R273_HANDOFF.md); R271_SOURCE_REVIEW.md section 6: the second hit isn't the grenade's script, so its kill refunds nothing and adds no Perfect Unstoppable Force stack beyond an ordinary kill's (inf); fights count it as a plain kill from 2026-12-22 (planner ADR 0077, R275_HANDOFF.md); R271_SOURCE_REVIEW.md section 6: the 25% for each extra enemy is the second hit and no Grenade Damage (inf), so the hoarder_extra_enemies setting is gone and Grenade Damage takes the 35% alone (the owner's call 4, planner ADR 0078, R276_HANDOFF.md); R286_SOURCE_REVIEW.md section 5: the second hit has its grenade's damage type, so after a Concussion, Fragmentation or Cluster Grenade Hunters, Rogue Agents and Keener take half (inferred), which fights play from 2026-12-23 (R288)",
           "omits": [
-            "burn and bleed ticks from statuses your weapons and talents apply (burn_tick_damage, bleed_tick_damage) and Toxic Delivery (toxic_delivery_total_damage): whether the dealt modifier reaches them isn't in the source (R129, R130)",
-            "status ticks on you: fights leave them without the damage taken bonus, as without Stoic (the owner's call, planner ADR 0051); the source has no filter that would leave them out (inference)",
-            "how the damage taken bonus combines with other such modifiers (the Defender's cut, Stoic): fights multiply them (inference)",
-            "the PvP values (20% dealt, 40% taken)"
+            "the second hit counts at most 10 other enemies in fights, a planner bound; the source shows no cap",
+            "fights without a grenade (none by default), and static and preview results, have neither the refill nor the second hit"
           ]
         }
       },
       "evidence_paths": [
-        "docs/GLASS_CANNON_SOURCE_REVIEW.md",
-        "sources/rules/warlock_talentrule_damage_dealt_and_damage_taken_increased.mtalentrules",
-        "sources/talents/warlock_talent_damage_dealt_and_damage_taken_increased_perfect.mtalent",
-        "docs/R203_SOURCE_REVIEW.md"
+        "docs/R284_SOURCE_REVIEW.md",
+        "docs/R286_SOURCE_REVIEW.md",
+        "sources/npc/npc_dictionary.mdict",
+        "sources/npc/npc_resistance.json",
+        "sources/npc/prof267.json",
+        "sources/scripts/skillscript_exotic_gear_hoarder.mskillscriptgraph"
       ],
-      "rationale": "Names what the new factor covers and what stays open."
+      "rationale": "The coverage says fights now apply the share."
+    },
+    {
+      "document": "rules.json",
+      "collection": "talents",
+      "op": "replace",
+      "match": {
+        "id": "gear_talent_tag_team"
+      },
+      "before": {
+        "id": "gear_talent_tag_team",
+        "name": "Tag Team",
+        "description": "The last enemy you have damaged with a skill is marked. Dealing weapon damage to that enemy consumes the mark to reduce active cooldowns by 6s.  Cooldown: 4s",
+        "coverage": {
+          "status": "partial",
+          "omits": [
+            "one mark, on the last enemy a skill hit: a blast that hits several marks the one being shot in fights, where the source marks whichever it hit last; a skill that hits only other enemies marks none in fights",
+            "during the 4 s the source places no mark; fights place one, and the next bullet spends it for nothing",
+            "a cut held while no cooldown runs stays if the marked enemy dies, where the source's mark goes with it",
+            "with one skill cooling and another still out, fights cut the second one's coming cooldown too (planner engine; R286_SOURCE_REVIEW.md section 2)",
+            "that a hit by the Oxidizer's or Corrosive Trap's cloud doesn't count is inferred: a talent rule deals the cloud's damage, not a skill script (SKILL_LISTS_SOURCE_REVIEW.md section 4; IN_GAME_CHECKS, skill lists)"
+          ],
+          "evidence": "R74_R76_SOURCE_REVIEW.md (talent skill script); R286_SOURCE_REVIEW.md section 1: the mark is a buff a skill's hit puts on, and the cut waits for a running cooldown; section 3: notSkills names the two skills whose damage is a talent rule's"
+        }
+      },
+      "after": {
+        "id": "gear_talent_tag_team",
+        "name": "Tag Team",
+        "description": "The last enemy you have damaged with a skill is marked. Dealing weapon damage to that enemy consumes the mark to reduce active cooldowns by 6s.  Cooldown: 4s",
+        "coverage": {
+          "status": "partial",
+          "omits": [
+            "one mark, on the last enemy a skill hit: a blast that hits several marks the one being shot in fights, where the source marks whichever it hit last; a skill that hits only other enemies marks none in fights",
+            "during the 4 s the source places no mark; fights place one, and the next bullet spends it for nothing",
+            "a cut held while no cooldown runs stays if the marked enemy dies, where the source's mark goes with it",
+            "that a hit by the Oxidizer's or Corrosive Trap's cloud doesn't count is inferred: a talent rule deals the cloud's damage, not a skill script (SKILL_LISTS_SOURCE_REVIEW.md section 4; IN_GAME_CHECKS, skill lists)"
+          ],
+          "evidence": "R74_R76_SOURCE_REVIEW.md (talent skill script); R286_SOURCE_REVIEW.md section 1: the mark is a buff a skill's hit puts on, and the cut waits for a running cooldown; section 3: notSkills names the two skills whose damage is a talent rule's"
+        }
+      },
+      "evidence_paths": [
+        "docs/R286_SOURCE_REVIEW.md",
+        "docs/R74_R76_SOURCE_REVIEW.md",
+        "sources/scripts/talent_mask_hits_reduce_cooldown_skillscript.mskillscriptgraph"
+      ],
+      "rationale": "The engine no longer cuts a cooldown that has not started (planner PR #719)."
+    },
+    {
+      "document": "rules.json",
+      "collection": "talents",
+      "op": "replace",
+      "match": {
+        "id": "gear_talent_perfect_tag_team"
+      },
+      "before": {
+        "id": "gear_talent_perfect_tag_team",
+        "name": "Perfect Tag Team",
+        "description": "The last enemy you have damaged with a skill is marked. Dealing weapon damage to that enemy consumes the mark to reduce active cooldowns by 12s.  Cooldown: 4s",
+        "coverage": {
+          "status": "partial",
+          "omits": [
+            "one mark, on the last enemy a skill hit: a blast that hits several marks the one being shot in fights, where the source marks whichever it hit last; a skill that hits only other enemies marks none in fights",
+            "during the 4 s the source places no mark; fights place one, and the next bullet spends it for nothing",
+            "a cut held while no cooldown runs stays if the marked enemy dies, where the source's mark goes with it",
+            "with one skill cooling and another still out, fights cut the second one's coming cooldown too (planner engine; R286_SOURCE_REVIEW.md section 2)",
+            "that a hit by the Oxidizer's or Corrosive Trap's cloud doesn't count is inferred: a talent rule deals the cloud's damage, not a skill script (SKILL_LISTS_SOURCE_REVIEW.md section 4; IN_GAME_CHECKS, skill lists)"
+          ],
+          "evidence": "R74_R76_SOURCE_REVIEW.md (talent skill script); R286_SOURCE_REVIEW.md section 1: the mark is a buff a skill's hit puts on, and the cut waits for a running cooldown; section 3: notSkills names the two skills whose damage is a talent rule's"
+        }
+      },
+      "after": {
+        "id": "gear_talent_perfect_tag_team",
+        "name": "Perfect Tag Team",
+        "description": "The last enemy you have damaged with a skill is marked. Dealing weapon damage to that enemy consumes the mark to reduce active cooldowns by 12s.  Cooldown: 4s",
+        "coverage": {
+          "status": "partial",
+          "omits": [
+            "one mark, on the last enemy a skill hit: a blast that hits several marks the one being shot in fights, where the source marks whichever it hit last; a skill that hits only other enemies marks none in fights",
+            "during the 4 s the source places no mark; fights place one, and the next bullet spends it for nothing",
+            "a cut held while no cooldown runs stays if the marked enemy dies, where the source's mark goes with it",
+            "that a hit by the Oxidizer's or Corrosive Trap's cloud doesn't count is inferred: a talent rule deals the cloud's damage, not a skill script (SKILL_LISTS_SOURCE_REVIEW.md section 4; IN_GAME_CHECKS, skill lists)"
+          ],
+          "evidence": "R74_R76_SOURCE_REVIEW.md (talent skill script); R286_SOURCE_REVIEW.md section 1: the mark is a buff a skill's hit puts on, and the cut waits for a running cooldown; section 3: notSkills names the two skills whose damage is a talent rule's"
+        }
+      },
+      "evidence_paths": [
+        "docs/R286_SOURCE_REVIEW.md",
+        "docs/R74_R76_SOURCE_REVIEW.md",
+        "sources/scripts/talent_mask_hits_reduce_cooldown_skillscript.mskillscriptgraph"
+      ],
+      "rationale": "The engine no longer cuts a cooldown that has not started (planner PR #719)."
     }
   ],
   "exclusions": [
-    "Status ticks on the player keep the owner's call in planner ADR 0051.",
+    "That a mitigation of 0.5 halves the damage has not been read in game (IN_GAME_CHECKS.md).",
     "The manifest's game version is r182's."
   ]
 }

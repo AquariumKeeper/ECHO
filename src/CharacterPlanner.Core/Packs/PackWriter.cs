@@ -409,6 +409,8 @@ public static class PackWriter
             EveryStat = Optional(trigger.EveryStat),
             WhileOtherSkillCooling = Optional(trigger.WhileOtherSkillCooling),
             GainPerSkill = Optional(trigger.GainPerSkill),
+            NotSkills = Optional(trigger.NotSkills),
+            NotTicksOf = Optional(trigger.NotTicksOf),
             ForSkillUsed = Optional(trigger.ForSkillUsed)
         })),
         Skills = NullIfEmpty(simulation.Skills.Select(skill => new SimSkillWire
@@ -483,7 +485,8 @@ public static class PackWriter
             CooldownAfter = Optional(skill.CooldownAfter),
             KillChance = Optional(skill.KillChance),
             KillProfiles = skill.KillProfiles.IsDefaultOrEmpty ? null : [.. skill.KillProfiles],
-            KillDelay = Optional(skill.KillDelay)
+            KillDelay = Optional(skill.KillDelay),
+            TargetFactor = Optional(skill.TargetFactor)
         })),
         StatusDamage = NullIfEmpty(simulation.StatusDamage.Select(damage => new StatusDamageWire
         {
@@ -540,6 +543,7 @@ public static class PackWriter
             Period = row.Period,
             Share = row.Share
         })),
+        ShieldImmunities = NullIfEmpty(simulation.ShieldImmunities.Select(row => new ShieldImmunityWire { Talent = row.Talent, Duration = row.Duration, Every = row.Every })),
         DamageDelays = NullIfEmpty(simulation.DamageDelays.Select(row => new DamageDelayWire
         {
             Talent = row.Talent,
@@ -678,13 +682,15 @@ public static class PackWriter
             Beyond = row.Beyond == 0 ? null : row.Beyond,
             Every = row.Every == 0 ? null : row.Every,
             LockoutSkills = NullIfEmpty(row.LockoutSkills),
-            Lockout = row.Lockout == 0 ? null : row.Lockout
+            Lockout = row.Lockout == 0 ? null : row.Lockout,
+            ReceiverFactor = Optional(row.ReceiverFactor)
         })),
         Grenades = NullIfEmpty(simulation.Grenades.Select(row => new GrenadeWire
         {
             Id = row.Id,
             Name = row.Name,
             Damage = Optional(row.Damage),
+            ReceiverFactor = Optional(row.ReceiverFactor),
             ArmorStat = row.ArmorStat.Length == 0 ? null : row.ArmorStat,
             Within = row.Within,
             Full = row.Full == 0 ? null : row.Full,

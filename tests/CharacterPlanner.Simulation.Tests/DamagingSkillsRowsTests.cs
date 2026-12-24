@@ -8,7 +8,8 @@ namespace CharacterPlanner.Simulation.Tests;
 /// early end, the Bombardier's agent following its run): the Striker
 /// Drone, Bombardier Drone, Shrapnel Trap and Corrosive Trap. The fights reproduce ShadeTech's figures: the Police M4 and 5.11 Tactical's six
 /// pieces, a Skill Tier core in each (tier 6), one skill, random mode, seed 1, 60 s unless given, driven,
-/// with skills, under enemy fire at a 0% hit rate, at Normal, against Elite Hunters, every shot hitting, no headshots.
+/// with skills, under enemy fire at a 0% hit rate, at Normal, against Elite Hunters, every shot hitting, no headshots. They came before R286's
+/// half of explosive damage on Hunters, so these fights leave it out; ExplosiveAndTagTeamRowsTests has it.
 /// </summary>
 public sealed class DamagingSkillsRowsTests : FightTests
 {
@@ -24,7 +25,7 @@ public sealed class DamagingSkillsRowsTests : FightTests
     }
 
     private static DummyFightResult R251Fight(string skill, int? enemies = null, double? spacing = null, double duration = 60, BuildSnapshot? build = null) =>
-        DummyWeaponSimulator.RunAgainstTargets(CommittedPack(), build ?? R251Build(skill),
+        DummyWeaponSimulator.RunAgainstTargets(WithoutTargetFactors(), build ?? R251Build(skill),
             Context.Add("enemy_target", "6").Add("enemy_difficulty", "1").Add("enemy_hit_rate", "0").Add("practical_hit_rate", "100").Add("practical_headshot_share", "0"),
             new()
             {

@@ -61,6 +61,19 @@ public sealed class SymbiosisTests : FightTests
     }
 
     [Fact]
+    public void AShieldThatTakesNoDamageIsntDrained()
+    {
+        // Vanguard's 5 s (simulation.shieldImmunities): the drains at 1 to 4 s take nothing, and the one at 5 s does.
+        var committed = SymbiosisPack().Pack;
+        var pack = Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(committed with
+        { Simulation = committed.Simulation with { ShieldImmunities = [new() { Talent = "gear_talent_vanguard", Duration = 5, Every = 25 }] } }).Compiled);
+        double First(BuildSnapshot build) => SymbiosisFight(pack, build).FirstFightEvents.First(entry => entry.Kind == DummyEventKind.ShieldDrained).Time;
+        var plain = Oxpecker(pack.Pack, "skill_striker_shield");
+        Assert.Equal(1, First(plain));
+        Assert.Equal(5, First(plain.WithEquipment("chest", "chest_gila_guard_chest").WithTalentSelection("chest", "talent", "gear_talent_vanguard")));
+    }
+
+    [Fact]
     public void SymbiosisDrainsTheRaisedShieldEachSecondAndRepairsItFromDamage()
     {
         var pack = SymbiosisPack();

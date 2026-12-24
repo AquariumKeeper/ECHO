@@ -86,8 +86,9 @@ public sealed class LeechHiveTests : FightTests
     [Fact]
     public void TheHiveEndsTwoSecondsAfterItsLastLeechBeforeItsCooldown()
     {
-        // The cooldown (60 s) runs from the hive's end, 2 s after its last charge: the next use comes 2 + 2 + 60 s after the first hit.
-        Impact[] Uses(double endDelay) => [.. LeechFight(LeechPack(endDelay: endDelay), duration: 70, hits: false).FirstFightEvents
+        // The cooldown (60 s) runs from the hive's end, 2 s after its last charge: the next use comes 2 + 2 + 60 s after the first hit. Full hits,
+        // as with R286's half on Hunters that use falls between two enemies and waits 0.1 s for the next.
+        Impact[] Uses(double endDelay) => [.. LeechFight(WithoutTargetFactors(LeechPack(endDelay: endDelay)), duration: 70, hits: false).FirstFightEvents
             .Where(entry => entry.Kind == DummyEventKind.SkillImpact).Select(entry => new Impact(entry.Time))];
         var delayed = Uses(2);
         Assert.Equal(10, delayed.Length);

@@ -113,7 +113,9 @@ public sealed class LegacyResolutionTests
         "fragmentation_grenade_damage", "cluster_grenade_damage", "flashbang_grenade_damage", "incendiary_grenade_damage",
         "enemy_blind_stops_fire", "enemy_disorient_stops_fire", "enemy_burn_stops_fire",
         // Septic Shock's debuff as a factor (R277, 2026-12-22), 1 but with its setting on, read only by driven fights with the Scorpio.
-        "septic_shock_damage_taken_factor"];
+        "septic_shock_damage_taken_factor",
+        // The share of an explosive hit the target takes (R286, 2026-12-23), read only by fights and nine skills' tiles.
+        "enemy_target_explosive_damage_factor"];
     // Build 6644249 (Y8S4, adopted 2026-11-26 as update-6644249.candidate.2) changes these frozen values on purpose (FEATURE_LEDGER.md): Foundry Bulwark's Makeshift
     // Repairs with both its talents (35% to 50% with Process Refinery, 5 s to 3 s with Improved Materials), and the Scorpio's Starlight Receptors. Each is the frozen value,
     // checked, and the new one; a weapon's stat is named by its slot.

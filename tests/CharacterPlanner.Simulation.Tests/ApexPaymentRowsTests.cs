@@ -2,10 +2,11 @@ using CharacterPlanner.Core.Builds;
 
 namespace CharacterPlanner.Simulation.Tests;
 
-/// <summary>Apex Engine's loss and cooldown cut, and Payment in Kind's bleed, on the committed pack's rows (R279_HANDOFF.md's figures).</summary>
+/// <summary>Apex Engine's loss and cooldown cut, and Payment in Kind's bleed, on the committed pack's rows (R279_HANDOFF.md's figures, from before R286's half of
+/// explosive damage on Hunters, which these fights leave out).</summary>
 public sealed class ApexPaymentRowsTests : FightTests
 {
-    private static DummyFightResult R279Fight(BuildSnapshot build, string target, bool enemyHits, bool skills) => DummyWeaponSimulator.RunAgainstTargets(CommittedPack(), build,
+    private static DummyFightResult R279Fight(BuildSnapshot build, string target, bool enemyHits, bool skills) => DummyWeaponSimulator.RunAgainstTargets(WithoutTargetFactors(), build,
         (enemyHits ? Context : Context.Add("enemy_hit_rate", "0")).Add("weapon_slot", "primary_weapon").Add("enemy_target", target).Add("enemy_difficulty", "1"), new()
         {
             Duration = 120,
@@ -18,10 +19,11 @@ public sealed class ApexPaymentRowsTests : FightTests
         }, cancellationToken: TestContext.Current.CancellationToken);
 
     [Theory]
-    // Before the loss and the cut: 855,555, 934,371, 963,995 and 908,983.
+    // Before the loss and the cut: 855,555, 934,371, 963,995 and 908,983. R279's figures with the hive, 931,151 (106,838) and 1,042,328
+    // (173,619), cut its cooldown while it was still out too (R286).
     [InlineData(777987, 0)]
-    [InlineData(931151, 106838, "skill_leech_hive")]
-    [InlineData(1042328, 173619, "skill_leech_hive", "skill_the_howl")]
+    [InlineData(932889, 107660, "skill_leech_hive")]
+    [InlineData(1038670, 170649, "skill_leech_hive", "skill_the_howl")]
     [InlineData(845279, 61838, "skill_explosive_seeker_mine")]
     public void ApexEnginesLossAndCutMoveItsBuildsByTheirSkills(double total, double skillDps, params string[] skills)
     {

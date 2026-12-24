@@ -96,15 +96,15 @@ public sealed class MarkContributorTests : FightTests
     public void TheCommittedPackMarksAndCountsTheDeployedAgents()
     {
         // R207's rows: the mark at weapon pellets, 10 s, not renewed, new enemies unmarked at the limit; the stacks at marked deaths, one more
-        // for each listed skill (the skills deploying an agent of their own, the fireflies since R210), losing one every 10 s from their rise.
+        // for each listed skill, losing one every 10 s from their rise. The nine deal their damage as their own agent; the six that deal it as the
+        // player came off on the owner's call (R287).
         var triggers = CommittedPack().Pack.Simulation.Triggers;
         var mark = Assert.Single(triggers, rule => rule.Key == CamaraderieMark);
         Assert.Equal(CamaraderieMarkRule, mark);
         var stacks = Assert.Single(triggers, rule => rule.Key == CamaraderieStacks);
         Assert.Equal(
-            ["skill_assault_turret", "skill_incinerator_turret", "skill_artillery_turret", "skill_sniper_turret", "skill_stinger_hive", "skill_leech_hive",
-             "skill_gas_bomber_drone", "skill_explosive_seeker_mine", "skill_airburst_seeker_mine", "skill_cluster_seeker_mine", "skill_blackout_seeker",
-             "skill_burster_firefly", "skill_demolisher_firefly"],
+            ["skill_assault_turret", "skill_incinerator_turret", "skill_sniper_turret", "skill_striker_drone", "skill_bombardier_drone",
+             "skill_explosive_seeker_mine", "skill_airburst_seeker_mine", "skill_cluster_seeker_mine", "skill_blackout_seeker"],
             stacks.GainPerSkill);
         Assert.Equal(CamaraderieStackRule([.. stacks.GainPerSkill]) with { Loss = stacks.Loss, GainPerSkill = stacks.GainPerSkill }, stacks);
         Assert.Equal([(0, 1)], stacks.Loss.Select(step => (step.Above, step.Amount)));
@@ -127,6 +127,33 @@ public sealed class MarkContributorTests : FightTests
         Assert.True(Stacks(unlisted, "skill_assault_turret") > 0);
         Assert.True(Stacks(CommittedPack(), "skill_assault_turret") > Stacks(unlisted, "skill_assault_turret"));
         Assert.Equal(Stacks(unlisted, "skill_explosive_sticky_bomb"), Stacks(CommittedPack(), "skill_explosive_sticky_bomb"));
+    }
+
+    [Theory]
+    // SKILL_LISTS_HANDOFF.md: unlisted, 363,882 and 25.9 stacks.
+    [InlineData("skill_striker_drone", "1", "1", 372_443, 30.8)]
+    // R287, the six skills off the list. On it: 425,153, 336,182, 332,459, 334,431 and 322,821.
+    [InlineData("skill_artillery_turret", "1", "1", 419_374, 22.8)]
+    [InlineData("skill_stinger_hive", "1", "1", 327_425, 24.5)]
+    [InlineData("skill_leech_hive", "1", "1", 327_850, 24.5)]
+    [InlineData("skill_gas_bomber_drone", "1", "1", 324_015, 24.2)]
+    [InlineData("skill_burster_firefly", "1", "1", 322_683, 23.2)]
+    [InlineData("skill_demolisher_firefly", "1", "1", 316_206, 23.6)]
+    // R287_HANDOFF.md, a Hunter, which takes half of the explosions too (R286).
+    [InlineData("skill_artillery_turret", "6", "1", 521_537, 0.5)]
+    public void TheSkillsCountAsShadeTechFound(string skill, string target, string difficulty, double total, double stacks)
+    {
+        // Four pieces of Concentrated Company, three enemies 4 m apart.
+        var pack = CommittedPack();
+        var build = R266M4Bare();
+        var items = pack.Pack.Sets.Single(entry => entry.ID == "gear_set_concentrated_company").Items;
+        foreach (var group in pack.Pack.Items.Where(item => items.Contains(item.ID)).GroupBy(item => item.Slot).Take(4)) { build = build.WithEquipment(group.Key, group.First().ID); }
+        var fight = DummyWeaponSimulator.RunAgainstTargets(pack, build.WithActiveSkillSelection("skill_slot_1", skill),
+            Context.Add("enemy_target", target).Add("enemy_difficulty", difficulty).Add("enemy_hit_rate", "0"),
+            new() { Duration = 120, Mode = SimulationMode.Random, Iterations = 100, Seed = 1, DriveSimpleBuffs = true, IncludeIncoming = true, IncludeSkills = true, EnemiesAtOnce = 3, EnemySpacing = 4 },
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(total, fight.TotalDps!.Mean, 0.5);
+        Assert.Equal(stacks, fight.TimedTriggerUptime[CamaraderieStacks].MeanStacks!.Value, 0.05);
     }
 
     [Fact]

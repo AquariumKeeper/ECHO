@@ -61,6 +61,9 @@ public sealed class EffectCoverageTests
         // A delay of the damage taken has a channel too, and no key.
         Assert.Contains(Committed(talent, pack: pack with { Simulation = pack.Simulation with { DamageDelays = [new() { Talent = talent }] } }).Channels,
             channel => channel.Kind == EffectCoverage.TalentDamageDelay);
+        // So does a time without damage to the shield.
+        Assert.Contains(Committed(talent, pack: pack with { Simulation = pack.Simulation with { ShieldImmunities = [new() { Talent = talent }] } }).Channels,
+            channel => channel.Kind == EffectCoverage.TalentShieldImmunity);
         // So does a status it puts on the player (ADR 0080).
         Assert.Contains(Committed(talent, pack: pack with { Simulation = pack.Simulation with { SelfStatuses = [new() { Talent = talent }] } }).Channels,
             channel => channel.Kind == EffectCoverage.TalentSelfStatus);

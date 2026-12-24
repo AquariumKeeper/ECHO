@@ -15,6 +15,11 @@ public sealed record SkillUse(string Slot, string Skill, double Time, double Win
 {
     /// <summary>Until when the use puts its status on an enemy: its window, or its last impact if later (Artillery Turret's shells).</summary>
     public double ApplyingEnd => Math.Max(WindowEnd, Time + (Impacts - 1) * ImpactInterval);
+
+    /// <summary>Whether the enemy's factor on the skill's hits is 0: they come when they would, and deal nothing.</summary>
+    internal (bool Impact, bool Rate) Zeroed { get; init; }
+    internal bool HasImpact => Impact > 0 || Zeroed.Impact;
+    internal bool HasRate => Rate > 0 || Zeroed.Rate;
 }
 
 /// <summary>
@@ -123,6 +128,11 @@ public sealed class SkillDamageSchedule
         /// <summary>Whether the cooldown runs from the use's end, not from the use.</summary>
         public bool CooldownFromEnd { get; init; }
 
+        /// <summary>Whether the enemy's factor of 0 took the damage of its impacts, or of its rate: they still come, and deal nothing.</summary>
+        public (bool Impact, bool Rate) Zeroed { get; init; }
+        public bool HasImpact => Impact > 0 || Zeroed.Impact;
+        public bool HasRate => Rate > 0 || Zeroed.Rate;
+
         /// <summary>
         /// Whether a hive charging skills can reach this plan's uses (ADR 0031): a deployed skill with a window of its own, not a control
         /// skill's status window nor another hive's charges. Its window must be what it runs for, so not one with impacts spaced past it,
@@ -195,7 +205,8 @@ public sealed class SkillDamageSchedule
             // Each impact puts the status on, so it applies until the last and runs its own window after that.
             var applying = Math.Max(Window, (impacts - 1) * ImpactInterval);
             return new(Slot, Skill, time, Math.Min(duration, time + Window), Rate, Impact, StatusRate, Math.Min(duration, time + applying + StatusWindow), impacts, ImpactInterval,
-                ControlStatus.Length > 0, RepairDelay > 0 ? ImpactRepair : 0, RepairDelay, duration, RepairEvery);
+                ControlStatus.Length > 0, RepairDelay > 0 ? ImpactRepair : 0, RepairDelay, duration, RepairEvery)
+            { Zeroed = Zeroed };
         }
 
         // The division can round up, and an impact at the fight's very end has no timeline bucket.
@@ -319,8 +330,11 @@ public sealed class SkillDamageSchedule
             }
             var window = Read(rule.Window);
             var cooldown = Read(rule.Cooldown);
-            var rate = Read(rule.Rate);
-            var impact = Read(rule.Impact);
+            // The enemy's own factor on the skill's hits, as this read's target has it.
+            var targetFactor = rule.TargetFactor.Length > 0 ? Read(rule.TargetFactor) : 1;
+            var (rate, impact) = (Read(rule.Rate), Read(rule.Impact));
+            var zeroed = targetFactor == 0 ? (impact > 0, rate > 0) : (false, false);
+            (rate, impact) = (rate * targetFactor, impact * targetFactor);
             var impacts = 1d;
             var interval = Read(rule.ImpactInterval);
             if (rule.Impacts.Length > 0)
@@ -396,6 +410,7 @@ public sealed class SkillDamageSchedule
                 HolsteredEvery = rule.HolsteredEvery,
                 HolsteredLag = rule.HolsteredLag,
                 CooldownFromEnd = rule.CooldownFromEnd,
+                Zeroed = zeroed,
                 Refresh = Read(rule.Refresh),
                 DecoyHealth = Read(rule.DecoyHealth),
                 MarksZones = rule.Zones is not null,
@@ -459,7 +474,7 @@ public sealed class SkillDamageSchedule
         pair.First.CooldownFromEnd == pair.Second.CooldownFromEnd && pair.First.HolsteredEvery == pair.Second.HolsteredEvery && pair.First.HolsteredLag == pair.Second.HolsteredLag &&
         pair.First.ArmorOnly == pair.Second.ArmorOnly && pair.First.KillChance == pair.Second.KillChance && pair.First.KillDelay == pair.Second.KillDelay &&
         pair.First.FullAt == pair.Second.FullAt && pair.First.FullEnd == pair.Second.FullEnd &&
-        (pair.First.Rate > 0) == (pair.Second.Rate > 0) && (pair.First.Impact > 0) == (pair.Second.Impact > 0) && (pair.First.StatusRate > 0) == (pair.Second.StatusRate > 0));
+        pair.First.HasRate == pair.Second.HasRate && pair.First.HasImpact == pair.Second.HasImpact && (pair.First.StatusRate > 0) == (pair.Second.StatusRate > 0));
 
     /// <summary>The stat adding to the armor factor of a slot's rate, or empty for none (R20).</summary>
     internal string RateArmorBonus(string slot) => rateArmorBonuses[slot];
@@ -491,7 +506,7 @@ public sealed class SkillDamageSchedule
         // A control skill's status goes on as it's used (ADR 0017), ahead of anything else the use does at that moment. A delayed use
         // (ADR 0029) due after the fight has none.
         if (use.Control && use.Time < use.FightEnd) { yield return new(use.Time, 0, use.Slot, SkillDamageKind.Control, use.Time); }
-        for (var index = 0d; use.Impact > 0 && index < use.Impacts; index++)
+        for (var index = 0d; use.HasImpact && index < use.Impacts; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var time = use.Time + index * use.ImpactInterval;
@@ -506,7 +521,7 @@ public sealed class SkillDamageSchedule
             cancellationToken.ThrowIfCancellationRequested();
             yield return new(use.Time + index * use.RepairEvery, 0, use.Slot, SkillDamageKind.RepairCheck, use.Time);
         }
-        foreach (var batch in Batches(use, use.WindowEnd, use.Rate, SkillDamageKind.ContinuousWindow, cancellationToken)) { yield return batch; }
+        foreach (var batch in Batches(use, use.WindowEnd, use.Rate, SkillDamageKind.ContinuousWindow, cancellationToken, use.HasRate)) { yield return batch; }
         foreach (var batch in Batches(use, use.StatusEnd, use.StatusRate, SkillDamageKind.StatusDot, cancellationToken)) { yield return batch; }
     }
 
@@ -527,13 +542,13 @@ public sealed class SkillDamageSchedule
                 yield return new(use.Time + index * use.RepairEvery, 0, use.Slot, SkillDamageKind.RepairCheck, use.Time);
             }
         }
-        foreach (var batch in Batches(use with { Time = from }, to, use.Rate, SkillDamageKind.ContinuousWindow, cancellationToken)) { yield return batch; }
+        foreach (var batch in Batches(use with { Time = from }, to, use.Rate, SkillDamageKind.ContinuousWindow, cancellationToken, use.HasRate)) { yield return batch; }
         foreach (var batch in Batches(use with { Time = statusFrom }, statusTo, use.StatusRate, SkillDamageKind.StatusDot, cancellationToken)) { yield return batch; }
     }
 
-    private static IEnumerable<SkillDamageEvent> Batches(SkillUse use, double end, double rate, SkillDamageKind kind, CancellationToken cancellationToken)
+    private static IEnumerable<SkillDamageEvent> Batches(SkillUse use, double end, double rate, SkillDamageKind kind, CancellationToken cancellationToken, bool zeroed = false)
     {
-        if (rate == 0) { yield break; }
+        if (rate == 0 && !zeroed) { yield break; }
         var previous = use.Time;
         while (previous < end)
         {
@@ -564,10 +579,10 @@ public sealed class SkillDamageSchedule
         foreach (var plan in plans)
         {
             var uses = Math.Ceiling(duration / plan.Cycle) + plan.Stock - 1;
-            var window = (plan.Rate > 0 ? Math.Min(plan.Window, duration) : 0) + (plan.StatusRate > 0 ? Math.Min(Math.Max(plan.Window, (plan.Impacts - 1) * plan.ImpactInterval) + plan.StatusWindow, duration) : 0);
+            var window = (plan.HasRate ? Math.Min(plan.Window, duration) : 0) + (plan.StatusRate > 0 ? Math.Min(Math.Max(plan.Window, (plan.Impacts - 1) * plan.ImpactInterval) + plan.StatusWindow, duration) : 0);
             deployments += uses;
             // A delayed repair is an event of its own beside each impact (ADR 0030).
-            var impactEvents = (plan.Impact > 0 ? plan.Impacts > 1 ? Math.Min(plan.Impacts, Math.Ceiling(duration / plan.ImpactInterval)) : 1 : 0) * (plan.RepairDelay > 0 && plan.ImpactRepair > 0 ? 2 : 1);
+            var impactEvents = (plan.HasImpact ? plan.Impacts > 1 ? Math.Min(plan.Impacts, Math.Ceiling(duration / plan.ImpactInterval)) : 1 : 0) * (plan.RepairDelay > 0 && plan.ImpactRepair > 0 ? 2 : 1);
             var checks = plan.RepairEvery > 0 ? Math.Ceiling(Math.Min(plan.Window, duration) / plan.RepairEvery) : 0;
             events += uses * (impactEvents + checks + Math.Ceiling(window * 10) + Math.Ceiling(window)) + boundaries.Length * Math.Ceiling(window / plan.Cycle);
             // A hive's pulses while holstered run on the fight's own grid (ADR 0031 stage 2c).

@@ -32,8 +32,8 @@ public sealed class AnomalyRowsTests : FightTests
     {
         var row = Assert.Single(CommittedPack().Pack.Simulation.SkillDamageHeals);
         Assert.Equal(("augment_anomaly", "augment_anomaly", 2d), (row.Augment, row.Share, row.AgentDelay));
-        Assert.Equal(["skill_oxidizer_chem_launcher"], row.Except);
-        Assert.Equal(["skill_assault_turret", "skill_sniper_turret"], row.Agents);
+        Assert.Equal(["skill_oxidizer_chem_launcher", "skill_corrosive_trap"], row.Except);
+        Assert.Equal(["skill_assault_turret", "skill_sniper_turret", "skill_striker_drone"], row.Agents);
     }
 
     [Theory]
@@ -73,6 +73,20 @@ public sealed class AnomalyRowsTests : FightTests
         Assert.True(healed.TimedTriggerUptime["empathic_resolve_self_repair"].Seconds > 5);
         Assert.Contains(healed.Limitations, note => note.StartsWith("The Anomaly augment heals", StringComparison.Ordinal) &&
             note.EndsWith("Talents on the player's repairs hear each heal (Empathic Resolve, below full armor)", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("skill_striker_drone", 230901, 23.2)]
+    [InlineData("skill_corrosive_trap", 0, 14.3)]
+    public void TheStrikerIsAnAgentAndTheTrapsCloudDoesntHeal(string skill, double armor, double down)
+    {
+        // SKILL_LISTS_HANDOFF.md: 200 fights, enemies landing 25% of their shots. Before, 250,575 and 23.9 s, and 13,246 and 14.9 s.
+        var build = R266M4Bare().WithEquipment("mask", "mask_n_5_11_tactical_mask").WithActiveSkillSelection("skill_slot_1", skill);
+        var fight = DummyWeaponSimulator.RunAgainstTargets(CommittedPack(), build.WithPrototype("mask", new(build.Equipment["mask"], "augment_anomaly", 10)),
+            Context.Add("enemy_target", "3").Add("enemy_difficulty", "1").Add("enemy_hit_rate", "25"),
+            new() { Duration = 120, Mode = SimulationMode.Random, Iterations = 200, Seed = 1, DriveSimpleBuffs = true, IncludeSkills = true, IncludeIncoming = true },
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal((armor, down), (Math.Round(fight.Incoming!.ArmorRepaired), Math.Round(fight.Incoming.TimeToDown!.Mean, 1)));
     }
 
     [Theory]

@@ -585,7 +585,9 @@ public sealed partial class StatusDamageTests
 
     // The status fixture's gun, a hit a second, with a skill whose impact of 100 comes every 10 s, and the talent's rule granting a cut
     // of its cooldown each time it fires.
-    private static (CompiledPackExpressions Pack, BuildSnapshot Build) CooldownFixture(params SimTriggerDefinition[] rules)
+    private static (CompiledPackExpressions Pack, BuildSnapshot Build) CooldownFixture(params SimTriggerDefinition[] rules) => CooldownFixture("10", rules);
+
+    private static (CompiledPackExpressions Pack, BuildSnapshot Build) CooldownFixture(string cooldown, SimTriggerDefinition[] rules)
     {
         var (pack, _) = Fixture();
         var changed = pack.Pack with
@@ -593,7 +595,7 @@ public sealed partial class StatusDamageTests
             Selectors = [.. pack.Pack.Selectors, new() { ID = "tag", Name = "Tag", Values = ["true"] }, new() { ID = "mark", Name = "Mark", Values = ["true"] },
                 new() { ID = "in_cover", Name = "In cover", Values = ["true"] }],
             ActiveSkillSlots = [new() { ID = "skill_slot_1", Name = "Skill", Choices = ["test_skill"] }],
-            ActiveSkills = [new() { ID = "test_skill", Name = "Test", Family = "test", PreviewOutputs = [new() { ID = "impact", Formula = "100" }, new() { ID = "cooldown", Formula = "10" }] }],
+            ActiveSkills = [new() { ID = "test_skill", Name = "Test", Family = "test", PreviewOutputs = [new() { ID = "impact", Formula = "100" }, new() { ID = "cooldown", Formula = cooldown }] }],
             Simulation = pack.Pack.Simulation with
             {
                 Triggers = [.. rules.Select(rule => rule with { Talent = "test" })],
@@ -628,14 +630,17 @@ public sealed partial class StatusDamageTests
         Assert.Equal([0d, 10, 20], Times(plain, DummyEventKind.SkillImpact));
 
         // Tag Team's whole shape with existing fields: a skill hit marks the enemy, and the next weapon hit on it spends the mark to take
-        // 6 s off, at most every 4 s. The impact at 0 marks; the hit at 1 cuts the cooldown to 4 s; the use at 4 marks again and the hit
-        // at 5 cuts the next to 8; and so on, a use every 4 s.
-        // A ready rule needs a duration, so the mark lasts the fight unless spent.
-        SimTriggerDefinition[] tagTeam = [new() { Key = "mark", Kind = "ready", On = "skill_hit", Duration = 600 },
+        // 6 s off, at most every 4 s. The hit at 0 spends the first mark as the skill deploys, when no cooldown has run to cut. The use at 9.5
+        // marks again and the hit at 10 cuts its cooldown, so the next is at 13, where a hit at that moment spends its mark the same way. So it goes on: 22.5, then 26.
+        // The mark is a buff that lasts the fight unless spent, not a ready rule, whose key is on until its event.
+        SimTriggerDefinition[] tagTeam = [new() { Key = "mark", Kind = "buff", On = "skill_hit", Duration = 600 },
             new() { Key = "tag", Kind = "buff", On = "hit", Duration = 0.1, WhileKey = "mark", Every = 4, Grant = "skill_cooldown_seconds", GrantAmount = 6 }];
         tagTeam[0] = tagTeam[0] with { ConsumeOn = "hit" };
-        var tagged = Run(CooldownFixture(tagTeam), options);
-        Assert.Equal([0d, 4, 8, 12, 16, 20, 24], Times(tagged, DummyEventKind.SkillImpact));
+        var tagged = Run(CooldownFixture("9.5", tagTeam), options with { Duration = 30 });
+        Assert.Equal([0d, 9.5, 13, 22.5, 26], Times(tagged, DummyEventKind.SkillImpact));
+        // The hits alone, with no skill's hit to mark, cut nothing.
+        var unmarked = Run(CooldownFixture("9.5", [tagTeam[0] with { On = "skill_kill" }, tagTeam[1]]), options with { Duration = 30 });
+        Assert.Equal([0d, 9.5, 19, 28.5], Times(unmarked, DummyEventKind.SkillImpact));
         // The rules are valid pack data; this bare test pack's other gaps (names, level) aren't what's checked.
         var errors = PackValidator.Validate(CooldownFixture(tagTeam).Pack.Pack).Diagnostics.Where(entry => entry.Severity == "error" && entry.Path.StartsWith("simulation", StringComparison.Ordinal)).Select(entry => $"{entry.Code} {entry.Path} {entry.Message}").ToList();
         Assert.True(errors.Count == 0, string.Join(" | ", errors));
@@ -823,10 +828,8 @@ public sealed partial class StatusDamageTests
         Assert.Equal([0.1, 15.1, 30.1], WindowStarts(Run(TurretFixture("50", reset with { Grant = "", GrantAmount = 0 }), options)));
         var held = Run(TurretFixture("50", reset with { GrantHoldDelay = 1 }), options);
         Assert.Equal([0.1, 6.1, 12.1, 18.1, 24.1, 30.1, 36.1], WindowStarts(held).Select(at => Math.Round(at, 9)));
-        // Without holding, a reset while it's out brings it back as its window ends, so the windows run on without a gap.
-        var now = Run(TurretFixture("50", reset), options);
-        Assert.Single(WindowStarts(now));
-        Assert.Contains(Times(now, DummyEventKind.SkillTick), at => at > 15.1);
+        // Without holding, a reset while it's out has no running cooldown to cut (R286), so it does nothing.
+        Assert.Equal([0.1, 15.1, 30.1], WindowStarts(Run(TurretFixture("50", reset), options)));
     }
 
     [Fact]

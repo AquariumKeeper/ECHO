@@ -140,16 +140,17 @@ public sealed class SwapTalentTests
     {
         var classes = new[]
         {
-            ("weapon_type_shotgun", false), ("weapon_type_smg", false), ("weapon_type_rifle", false),
-            ("weapon_type_marksman_rifle", false), ("weapon_type_assault_rifle", true), ("weapon_type_lmg", true),
+            ("weapon_type_shotgun", 0), ("weapon_type_smg", 0), ("weapon_type_assault_rifle", 1), ("weapon_type_lmg", 1),
+            ("weapon_type_rifle", 2), ("weapon_type_marksman_rifle", 2),
         };
-        foreach (var (id, close, mid) in new[] { ("gear_talent_versatile", .35, .10), ("gear_talent_perfect_versatile", .45, .20) })
+        // The Perfect's mid and far values are the source's (perfect-values.candidate.1); the community had 20% and 45%.
+        foreach (var (id, close, mid, far) in new[] { ("gear_talent_versatile", .35, .10, .35), ("gear_talent_perfect_versatile", .45, .15, .40) })
         {
             var b = GearBuild(id);
-            foreach (var (tag, isMid) in classes)
+            foreach (var (tag, band) in classes)
             {
                 var classBuild = b.WithEquipment("primary_weapon", WeaponWithTag(tag, "primary_weapon").ID);
-                var want = isMid ? mid : close;
+                var want = band switch { 0 => close, 1 => mid, _ => far };
                 CloseTo(Stats(classBuild, Division.Weapon("primary_weapon")).Of("projectile_weapon_damage_multiplier"), 1, 1e-12);
                 foreach (var flag in new[] { "false", "invalid" })
                 {
@@ -246,7 +247,7 @@ public sealed class SwapTalentTests
     {
         var b = GearBuild("gear_talent_perfect_versatile");
         var active = Stats(b, Context(("weapon_slot", "primary_weapon"), ("versatile_active", "true")));
-        CloseTo(active.Of("projectile_weapon_damage_multiplier"), 1.2, 1e-12);
+        CloseTo(active.Of("projectile_weapon_damage_multiplier"), 1.15, 1e-12);
         var decoded = ShareCode.Decode(ShareCode.Encode(b));
         var serialized = Encoding.UTF8.GetString(BuildDocument.Encode(decoded));
         Assert.True(!serialized.Contains("versatile_active", StringComparison.Ordinal) && !serialized.Contains("overclock_active", StringComparison.Ordinal)

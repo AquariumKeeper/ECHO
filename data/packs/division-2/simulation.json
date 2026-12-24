@@ -691,7 +691,18 @@
       "duration": 7,
       "count": 4,
       "status": "burning",
-      "anyEnemy": true
+      "anyEnemy": true,
+      "notSkills": [
+        "skill_assault_turret",
+        "skill_incinerator_turret",
+        "skill_sniper_turret",
+        "skill_striker_drone",
+        "skill_bombardier_drone",
+        "skill_explosive_seeker_mine",
+        "skill_airburst_seeker_mine",
+        "skill_cluster_seeker_mine",
+        "skill_blackout_seeker"
+      ]
     },
     {
       "talent": "weapon_talent_perfect_ignited",
@@ -707,7 +718,18 @@
       "duration": 7,
       "count": 3,
       "status": "burning",
-      "anyEnemy": true
+      "anyEnemy": true,
+      "notSkills": [
+        "skill_assault_turret",
+        "skill_incinerator_turret",
+        "skill_sniper_turret",
+        "skill_striker_drone",
+        "skill_bombardier_drone",
+        "skill_explosive_seeker_mine",
+        "skill_airburst_seeker_mine",
+        "skill_cluster_seeker_mine",
+        "skill_blackout_seeker"
+      ]
     },
     {
       "talent": "weapon_talent_sadist",
@@ -846,14 +868,22 @@
       "key": "spark_active",
       "on": "skill_hit",
       "kind": "buff",
-      "duration": 15
+      "duration": 15,
+      "notSkills": [
+        "skill_oxidizer_chem_launcher",
+        "skill_corrosive_trap"
+      ]
     },
     {
       "talent": "gear_talent_perfect_spark",
       "key": "spark_active",
       "on": "skill_hit",
       "kind": "buff",
-      "duration": 20
+      "duration": 20,
+      "notSkills": [
+        "skill_oxidizer_chem_launcher",
+        "skill_corrosive_trap"
+      ]
     },
     {
       "talent": "gear_talent_wicked",
@@ -1466,9 +1496,14 @@
       "talent": "gear_talent_tag_team",
       "key": "tag_team_mark",
       "on": "skill_hit",
-      "kind": "ready",
+      "kind": "buff",
       "duration": 600,
-      "consumeOn": "hit"
+      "consumeOn": "hit",
+      "notSkills": [
+        "skill_oxidizer_chem_launcher",
+        "skill_corrosive_trap"
+      ],
+      "resetOn": "target_death"
     },
     {
       "talent": "gear_talent_tag_team",
@@ -1479,15 +1514,21 @@
       "whileKey": "tag_team_mark",
       "every": 4,
       "grant": "skill_cooldown_seconds",
-      "grantAmount": 6
+      "grantAmount": 6,
+      "grantHoldDelay": 0.1
     },
     {
       "talent": "gear_talent_perfect_tag_team",
       "key": "tag_team_mark",
       "on": "skill_hit",
-      "kind": "ready",
+      "kind": "buff",
       "duration": 600,
-      "consumeOn": "hit"
+      "consumeOn": "hit",
+      "notSkills": [
+        "skill_oxidizer_chem_launcher",
+        "skill_corrosive_trap"
+      ],
+      "resetOn": "target_death"
     },
     {
       "talent": "gear_talent_perfect_tag_team",
@@ -1498,7 +1539,8 @@
       "whileKey": "tag_team_mark",
       "every": 4,
       "grant": "skill_cooldown_seconds",
-      "grantAmount": 12
+      "grantAmount": 12,
+      "grantHoldDelay": 0.1
     },
     {
       "talent": "gear_talent_skilled",
@@ -1510,7 +1552,18 @@
       "grant": "skill_cooldown",
       "grantAmount": 1,
       "grantHoldDelay": 1,
-      "anyEnemy": true
+      "anyEnemy": true,
+      "notTicksOf": [
+        "skill_burn_sticky_bomb",
+        "skill_firestarter_chem_launcher",
+        "skill_stinger_hive",
+        "skill_artillery_turret",
+        "skill_gas_bomber_drone"
+      ],
+      "notSkills": [
+        "skill_oxidizer_chem_launcher",
+        "skill_corrosive_trap"
+      ]
     },
     {
       "talent": "gear_talent_perfect_skilled",
@@ -1522,7 +1575,18 @@
       "grant": "skill_cooldown",
       "grantAmount": 1,
       "grantHoldDelay": 1,
-      "anyEnemy": true
+      "anyEnemy": true,
+      "notTicksOf": [
+        "skill_burn_sticky_bomb",
+        "skill_firestarter_chem_launcher",
+        "skill_stinger_hive",
+        "skill_artillery_turret",
+        "skill_gas_bomber_drone"
+      ],
+      "notSkills": [
+        "skill_oxidizer_chem_launcher",
+        "skill_corrosive_trap"
+      ]
     },
     {
       "talent": "gear_talent_calculated",
@@ -1578,7 +1642,18 @@
       "duration": 10,
       "every": 10,
       "everyGroup": "outsider",
-      "anyEnemy": true
+      "anyEnemy": true,
+      "notSkills": [
+        "skill_assault_turret",
+        "skill_incinerator_turret",
+        "skill_sniper_turret",
+        "skill_striker_drone",
+        "skill_bombardier_drone",
+        "skill_explosive_seeker_mine",
+        "skill_airburst_seeker_mine",
+        "skill_cluster_seeker_mine",
+        "skill_blackout_seeker"
+      ]
     },
     {
       "talent": "weapon_talent_perfect_outsider",
@@ -1588,7 +1663,18 @@
       "duration": 10,
       "every": 10,
       "everyGroup": "outsider",
-      "anyEnemy": true
+      "anyEnemy": true,
+      "notSkills": [
+        "skill_assault_turret",
+        "skill_incinerator_turret",
+        "skill_sniper_turret",
+        "skill_striker_drone",
+        "skill_bombardier_drone",
+        "skill_explosive_seeker_mine",
+        "skill_airburst_seeker_mine",
+        "skill_cluster_seeker_mine",
+        "skill_blackout_seeker"
+      ]
     },
     {
       "talent": "weapon_talent_preservation",
@@ -1600,7 +1686,18 @@
       "grantAmount": 0.1,
       "grantDuration": 5,
       "grantInstances": "independent",
-      "anyEnemy": true
+      "anyEnemy": true,
+      "notSkills": [
+        "skill_assault_turret",
+        "skill_incinerator_turret",
+        "skill_sniper_turret",
+        "skill_striker_drone",
+        "skill_bombardier_drone",
+        "skill_explosive_seeker_mine",
+        "skill_airburst_seeker_mine",
+        "skill_cluster_seeker_mine",
+        "skill_blackout_seeker"
+      ]
     },
     {
       "talent": "weapon_talent_perfect_preservation",
@@ -1612,7 +1709,18 @@
       "grantAmount": 0.15,
       "grantDuration": 5,
       "grantInstances": "independent",
-      "anyEnemy": true
+      "anyEnemy": true,
+      "notSkills": [
+        "skill_assault_turret",
+        "skill_incinerator_turret",
+        "skill_sniper_turret",
+        "skill_striker_drone",
+        "skill_bombardier_drone",
+        "skill_explosive_seeker_mine",
+        "skill_airburst_seeker_mine",
+        "skill_cluster_seeker_mine",
+        "skill_blackout_seeker"
+      ]
     },
     {
       "talent": "weapon_talent_unnerve",
@@ -2336,17 +2444,13 @@
       "gainPerSkill": [
         "skill_assault_turret",
         "skill_incinerator_turret",
-        "skill_artillery_turret",
         "skill_sniper_turret",
-        "skill_stinger_hive",
-        "skill_leech_hive",
-        "skill_gas_bomber_drone",
+        "skill_striker_drone",
+        "skill_bombardier_drone",
         "skill_explosive_seeker_mine",
         "skill_airburst_seeker_mine",
         "skill_cluster_seeker_mine",
-        "skill_blackout_seeker",
-        "skill_burster_firefly",
-        "skill_demolisher_firefly"
+        "skill_blackout_seeker"
       ],
       "lossEvery": 10,
       "loss": [
@@ -2373,7 +2477,18 @@
       "on": "skill_kill",
       "kind": "buff",
       "duration": 20,
-      "anyEnemy": true
+      "anyEnemy": true,
+      "notTicksOf": [
+        "skill_burn_sticky_bomb",
+        "skill_firestarter_chem_launcher",
+        "skill_stinger_hive",
+        "skill_artillery_turret",
+        "skill_gas_bomber_drone"
+      ],
+      "notSkills": [
+        "skill_oxidizer_chem_launcher",
+        "skill_corrosive_trap"
+      ]
     },
     {
       "talent": "gear_talent_perfect_tech_support",
@@ -2381,7 +2496,18 @@
       "on": "skill_kill",
       "kind": "buff",
       "duration": 27,
-      "anyEnemy": true
+      "anyEnemy": true,
+      "notTicksOf": [
+        "skill_burn_sticky_bomb",
+        "skill_firestarter_chem_launcher",
+        "skill_stinger_hive",
+        "skill_artillery_turret",
+        "skill_gas_bomber_drone"
+      ],
+      "notSkills": [
+        "skill_oxidizer_chem_launcher",
+        "skill_corrosive_trap"
+      ]
     },
     {
       "talent": "gear_talent_shock_and_awe",
@@ -2441,7 +2567,11 @@
       "key": "in_sync_skill_trigger_active",
       "on": "skill_hit",
       "kind": "buff",
-      "duration": 5
+      "duration": 5,
+      "notSkills": [
+        "skill_oxidizer_chem_launcher",
+        "skill_corrosive_trap"
+      ]
     },
     {
       "talent": "weapon_talent_perfect_in_sync",
@@ -2455,7 +2585,11 @@
       "key": "in_sync_skill_trigger_active",
       "on": "skill_hit",
       "kind": "buff",
-      "duration": 5
+      "duration": 5,
+      "notSkills": [
+        "skill_oxidizer_chem_launcher",
+        "skill_corrosive_trap"
+      ]
     },
     {
       "talent": "gear_talent_entrench",
@@ -2698,7 +2832,11 @@
       "noRenew": true,
       "whileKey": "apex_engine_bonus_stacks",
       "whileFull": true,
-      "anyEnemy": true
+      "anyEnemy": true,
+      "notSkills": [
+        "skill_oxidizer_chem_launcher",
+        "skill_corrosive_trap"
+      ]
     },
     {
       "talent": "gear_talent_ostracize",
@@ -3086,6 +3224,67 @@
       "duration": 0.1,
       "grant": "skill_cooldown_seconds",
       "grantAmount": 10
+    },
+    {
+      "talent": "weapon_talent_flatline",
+      "key": "flatline_pulse_armed",
+      "on": "kill",
+      "also": [
+        {
+          "on": "skill_kill",
+          "gain": 1
+        }
+      ],
+      "kind": "stacks",
+      "count": 4,
+      "max": 1,
+      "consumeOn": "hit",
+      "anyEnemy": true
+    },
+    {
+      "talent": "weapon_talent_flatline",
+      "key": "target_pulsed",
+      "on": "hit",
+      "kind": "buff",
+      "duration": 5,
+      "whileKey": "flatline_pulse_armed",
+      "resetOn": "target_death"
+    },
+    {
+      "talent": "weapon_talent_perfect_flatline",
+      "key": "flatline_pulse_armed",
+      "on": "kill",
+      "also": [
+        {
+          "on": "skill_kill",
+          "gain": 1
+        }
+      ],
+      "kind": "stacks",
+      "count": 3,
+      "max": 1,
+      "consumeOn": "hit",
+      "anyEnemy": true
+    },
+    {
+      "talent": "weapon_talent_perfect_flatline",
+      "key": "target_pulsed",
+      "on": "hit",
+      "kind": "buff",
+      "duration": 5,
+      "whileKey": "flatline_pulse_armed",
+      "resetOn": "target_death"
+    },
+    {
+      "talent": "weapon_talent_dragon_s_breath",
+      "key": "target_burning",
+      "on": "hit",
+      "kind": "status",
+      "status": "burning",
+      "duration": 7,
+      "applyOnHit": true,
+      "chance": 0.4,
+      "noRenew": true
     }
   ],
   "skills": [
@@ -3129,7 +3328,8 @@
       "cooldown": "cooldown_seconds",
       "statusRate": "assumed_ticking_dps",
       "statusWindow": "bleed_duration_seconds",
-      "statusArmorBonus": "damage_to_armor"
+      "statusArmorBonus": "damage_to_armor",
+      "targetFactor": "explosive_damage_taken_factor"
     },
     {
       "skill": "skill_firestarter_chem_launcher",
@@ -3162,7 +3362,8 @@
       "statusArmorBonus": "damage_to_armor",
       "area": "radius_meters",
       "areaFull": "area_full_meters",
-      "areaEdge": 0.5
+      "areaEdge": 0.5,
+      "targetFactor": "explosive_damage_taken_factor"
     },
     {
       "skill": "skill_airburst_seeker_mine",
@@ -3184,7 +3385,8 @@
       "statusWindow": "bleed_duration_seconds",
       "statusArmorBonus": "damage_to_armor",
       "impactInterval": "assumed_shell_interval_seconds",
-      "area": "radius_meters"
+      "area": "radius_meters",
+      "targetFactor": "explosive_damage_taken_factor"
     },
     {
       "skill": "skill_shock_trap",
@@ -3270,12 +3472,14 @@
       "cooldown": "cooldown_seconds",
       "area": "radius_meters",
       "areaFull": "area_full_meters",
-      "areaEdge": 0.1
+      "areaEdge": 0.1,
+      "targetFactor": "explosive_damage_taken_factor"
     },
     {
       "skill": "skill_burster_firefly",
       "impact": "damage",
-      "cooldown": "cooldown_seconds"
+      "cooldown": "cooldown_seconds",
+      "targetFactor": "explosive_damage_taken_factor"
     },
     {
       "skill": "skill_cluster_seeker_mine",
@@ -3285,7 +3489,8 @@
       "impactInterval": "assumed_mine_interval_seconds",
       "area": "radius_meters",
       "areaFull": "area_full_meters",
-      "areaEdge": 0.5
+      "areaEdge": 0.5,
+      "targetFactor": "explosive_damage_taken_factor"
     },
     {
       "skill": "skill_sniper_turret",
@@ -3303,7 +3508,8 @@
       "areaEdge": 0.5,
       "status": "blinded",
       "window": "blind_duration_seconds",
-      "controlStatus": true
+      "controlStatus": true,
+      "targetFactor": "explosive_damage_taken_factor"
     },
     {
       "skill": "skill_gas_bomber_drone",
@@ -3333,7 +3539,8 @@
       "cooldownFromEnd": true,
       "endDelay": 2,
       "impactRepair": "repair",
-      "repairDelay": 1.2
+      "repairDelay": 1.2,
+      "targetFactor": "explosive_damage_taken_factor"
     },
     {
       "skill": "skill_the_howl",
@@ -3536,7 +3743,8 @@
       "impactDelay": 0.5,
       "cooldown": "cooldown_seconds",
       "cooldownFromEnd": true,
-      "endDelay": 0.75
+      "endDelay": 0.75,
+      "targetFactor": "explosive_damage_taken_factor"
     },
     {
       "skill": "skill_shrapnel_trap",
@@ -3550,7 +3758,8 @@
       "lasts": "duration_seconds",
       "endDelay": 2,
       "capacity": "deployable_capacity",
-      "fullEnd": 2.6
+      "fullEnd": 2.6,
+      "targetFactor": "explosive_damage_taken_factor"
     },
     {
       "skill": "skill_corrosive_trap",
@@ -3658,7 +3867,8 @@
       "talent": "weapon_talent_regicide",
       "on": "headshot_kill",
       "amount": "regicide_blast_damage",
-      "within": 5
+      "within": 5,
+      "receiverFactor": "enemy_target_explosive_damage_factor"
     },
     {
       "talent": "weapon_talent_unnerve",
@@ -3697,7 +3907,8 @@
       "whileKeys": [
         "binary_trigger_empowered_shot"
       ],
-      "onTarget": true
+      "onTarget": true,
+      "receiverFactor": "enemy_target_explosive_damage_factor"
     },
     {
       "talent": "gear_talent_reassigned",
@@ -4539,7 +4750,8 @@
       "every": 0.5,
       "bonusArmorCap": "return_to_sender_bonus_armor_cap",
       "except": [
-        "skill_oxidizer_chem_launcher"
+        "skill_oxidizer_chem_launcher",
+        "skill_corrosive_trap"
       ]
     }
   ],
@@ -4625,7 +4837,8 @@
         "skill_repair_trap",
         "skill_corrosive_trap"
       ],
-      "lockout": 5
+      "lockout": 5,
+      "receiverFactor": "enemy_target_explosive_damage_factor"
     },
     {
       "talent": "gear_talent_perfect_explosive_delivery",
@@ -4709,7 +4922,8 @@
         "skill_repair_trap",
         "skill_corrosive_trap"
       ],
-      "lockout": 5
+      "lockout": 5,
+      "receiverFactor": "enemy_target_explosive_damage_factor"
     }
   ],
   "hitEchoes": [
@@ -4770,11 +4984,13 @@
       "augment": "augment_anomaly",
       "share": "augment_anomaly",
       "except": [
-        "skill_oxidizer_chem_launcher"
+        "skill_oxidizer_chem_launcher",
+        "skill_corrosive_trap"
       ],
       "agents": [
         "skill_assault_turret",
-        "skill_sniper_turret"
+        "skill_sniper_turret",
+        "skill_striker_drone"
       ],
       "agentDelay": 2
     }
@@ -4907,7 +5123,8 @@
       "throw": 0.75,
       "ready": 1.9,
       "capacity": 3,
-      "capacityStat": "grenade_capacity"
+      "capacityStat": "grenade_capacity",
+      "receiverFactor": "enemy_target_explosive_damage_factor"
     },
     {
       "id": "grenade_fragmentation",
@@ -4928,7 +5145,8 @@
           "status": "bleeding",
           "duration": 10
         }
-      ]
+      ],
+      "receiverFactor": "enemy_target_explosive_damage_factor"
     },
     {
       "id": "grenade_cluster",
@@ -5006,7 +5224,8 @@
           0.32,
           0.32
         ]
-      }
+      },
+      "receiverFactor": "enemy_target_explosive_damage_factor"
     },
     {
       "id": "grenade_riot_foam",
@@ -5180,6 +5399,18 @@
       "seconds": 10,
       "period": 0.5,
       "share": 0.00025
+    }
+  ],
+  "shieldImmunities": [
+    {
+      "talent": "gear_talent_vanguard",
+      "duration": 5,
+      "every": 25
+    },
+    {
+      "talent": "gear_talent_perfect_vanguard",
+      "duration": 5,
+      "every": 25
     }
   ]
 }

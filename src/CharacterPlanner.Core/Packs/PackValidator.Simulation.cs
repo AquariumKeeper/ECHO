@@ -64,6 +64,7 @@ public static partial class PackValidator
             MarkStacks();
             StatusCycles();
             DamageDelays();
+            ShieldImmunities();
             SelfStatuses();
             SkillsAside();
             var talents = pack.Talents.Select(talent => talent.ID).ToHashSet(StringComparer.Ordinal);
@@ -181,6 +182,12 @@ public static partial class PackValidator
                     rule.GainPerSkill.Any(skill => !pack.Simulation.Skills.Any(entry => entry.Skill == skill)) ||
                     rule.GainPerSkill.Distinct(StringComparer.Ordinal).Count() != rule.GainPerSkill.Length))
                 { Error("bad-sim-trigger", path + ".gainPerSkill", "gainPerSkill needs a stacks rule on target_death whose whileKey is the one buff held on each enemy on that key, gaining its key alone, and distinct skills a simulation skill rule makes"); }
+                if (!rule.NotSkillsFits || !rule.NotSkills.IsDefaultOrEmpty && (rule.NotSkills.Any(skill => !pack.Simulation.Skills.Any(entry => entry.Skill == skill)) ||
+                    rule.NotSkills.Distinct(StringComparer.Ordinal).Count() != rule.NotSkills.Length))
+                { Error("bad-sim-trigger", path + ".notSkills", "notSkills needs a buff, stacks, ready or status rule hearing skill_kill or skill_hit, and distinct skills a simulation skill rule makes"); }
+                if (!rule.NotTicksOfFits || !rule.NotTicksOf.IsDefaultOrEmpty && (rule.NotTicksOf.Distinct(StringComparer.Ordinal).Count() != rule.NotTicksOf.Length ||
+                    rule.NotTicksOf.Any(skill => rule.NotSkills.Contains(skill) || !pack.Simulation.Skills.Any(entry => entry.Skill == skill && entry.StatusRate.Length > 0))))
+                { Error("bad-sim-trigger", path + ".notTicksOf", "notTicksOf needs a buff, stacks, ready or status rule hearing skill_kill, and distinct skills whose simulation rule has a statusRate, none in notSkills"); }
                 if (rule.LimitBlocks && rule.LimitStat.Length == 0)
                 { Error("bad-sim-trigger", path + ".limitBlocks", "limitBlocks shapes a limitStat, so it needs one"); }
                 // ADR 0061: a limited mark's key on the player while any enemy holds it (Ostracize's 30%), which only that rule turns on.
@@ -202,7 +209,7 @@ public static partial class PackValidator
                 if (rule.EndsWithGate && (rule.Kind != "buff" || rule.LimitStat.Length == 0 || rule.WhileKey.Length == 0 || !CountGate(rule.WhileKey, rule.Talent)))
                 { Error("bad-sim-trigger", path + ".endsWithGate", "endsWithGate needs a buff with a limitStat whose whileKey is a count's condition"); }
                 if (!rule.NoRenewFits)
-                { Error("bad-sim-trigger", path + ".noRenew", "noRenew needs a buff with an event and a duration, and no refreshOn, cooldownFromEnd or gainAtLockoutEnd"); }
+                { Error("bad-sim-trigger", path + ".noRenew", "noRenew needs a buff with an event and a duration, and no refreshOn, cooldownFromEnd or gainAtLockoutEnd, or a status rule with applyOnHit"); }
                 // ADR 0077: a hit during the cooldown cuts it (Over the top).
                 if (!rule.CutFits || rule.CutOn.Length > 0 && !Events.Contains(rule.CutOn))
                 {
@@ -287,8 +294,8 @@ public static partial class PackValidator
                 else if (rule.EveryGroup.Length > 0 && triggers.Where(other => other.EveryGroup == rule.EveryGroup) is var members &&
                     (members.Select(other => other.Talent).Distinct(StringComparer.Ordinal).Count() < 2 || members.Any(other => other.Every != rule.Every)))
                 { Error("bad-sim-trigger", path + ".everyGroup", "everyGroup needs rules from two or more talents, all with the same every"); }
-                if (!double.IsFinite(rule.Chance) || rule.Chance <= 0 || rule.Chance > 1 || rule.Chance < 1 && (rule.Kind is not ("buff" or "ready" or "rounds") || rule.On.Length == 0))
-                { Error("bad-sim-trigger", path + ".chance", "chance needs a buff, ready or rounds rule with an event and a share above 0 up to 1"); }
+                if (!rule.ChanceFits)
+                { Error("bad-sim-trigger", path + ".chance", "chance needs a buff, ready or rounds rule with an event, or a status rule with applyOnHit, and a share above 0 up to 1"); }
                 if (rule.RequiresContext is not null)
                 {
                     if (rule.Kind is not ("buff" or "ready" or "stacks") || rule.On.Length == 0)
@@ -470,7 +477,7 @@ public static partial class PackValidator
                 var skill = pack.ActiveSkills.FirstOrDefault(skill => skill.ID == rule.Skill);
                 if (skill is null) { Error("bad-sim-skill", path, $"Unknown skill {Q(rule.Skill)}"); continue; }
                 if (!seen.Add(rule.Skill)) { Error("bad-sim-skill", path, $"Skill {Q(rule.Skill)} has two rules"); continue; }
-                foreach (var id in new[] { rule.Rate, rule.Window, rule.Cooldown, rule.Impact, rule.Impacts, rule.Shield, rule.Regeneration, rule.Stock, rule.StatusRate, rule.StatusWindow, rule.ImpactInterval, rule.Area, rule.AreaFull, rule.ImpactSpacing, rule.ImpactsWithin, rule.Lasts, rule.Capacity, rule.Targets, rule.ImpactRepair, rule.KillChance, rule.Repair, rule.RepairCount, rule.RepairCloud, rule.ChargeFor, rule.Refresh, rule.DecoyHealth })
+                foreach (var id in new[] { rule.Rate, rule.Window, rule.Cooldown, rule.Impact, rule.Impacts, rule.Shield, rule.Regeneration, rule.Stock, rule.StatusRate, rule.StatusWindow, rule.ImpactInterval, rule.Area, rule.AreaFull, rule.ImpactSpacing, rule.ImpactsWithin, rule.Lasts, rule.Capacity, rule.Targets, rule.ImpactRepair, rule.KillChance, rule.Repair, rule.RepairCount, rule.RepairCloud, rule.ChargeFor, rule.Refresh, rule.DecoyHealth, rule.TargetFactor })
                 {
                     if (id.Length > 0 && !skill.PreviewOutputs.Any(output => output.ID == id))
                     { Error("bad-sim-skill", path, $"Skill {Q(rule.Skill)} has no preview output {Q(id)}"); }
@@ -629,6 +636,8 @@ public static partial class PackValidator
                      // Once per enemy per use: one impact a use, on the enemy being shot and its area alone.
                      rule.Impacts.Length > 0 || rule.Stock.Length > 0 || rule.Targets.Length > 0))
                 { Error("bad-sim-skill", path + ".killChance", $"killChance, killProfiles (enemy_target profiles, once each) and killDelay (0 up to {SimSkillDefinition.MaximumUseDelay:G} s) go together, beside one impact a use (no impacts, stock or targets)"); }
+                if (rule.TargetFactor.Length > 0 && (rule.Impact.Length == 0 && rule.Rate.Length == 0 || rule.Shield.Length > 0))
+                { Error("bad-sim-skill", path + ".targetFactor", "targetFactor needs an impact or a rate, and isn't a shield's"); }
                 if (rule.CooldownAfter != 0 && rule.CooldownFromEnd) { Error("bad-sim-skill", path + ".cooldownAfter", "cooldownAfter is for a cooldown from the use; use endDelay from its end"); }
                 if (rule.EndDelay != 0 && (!rule.CooldownFromEnd || !double.IsFinite(rule.EndDelay) || rule.EndDelay < 0 || rule.EndDelay > SimSkillDefinition.MaximumEndDelay))
                 { Error("bad-sim-skill", path + ".endDelay", $"endDelay needs a cooldown from the use's end, and is above 0 up to {SimSkillDefinition.MaximumEndDelay:G} s"); }
@@ -910,8 +919,8 @@ public static partial class PackValidator
                 if (rule.TargetWithin > 0 && rule.Mark.Length > 0) { Error("bad-sim-blast", path + ".targetWithin", "A blast that marks takes no targetWithin"); }
                 if (rule.WeaponOnly && rule.On is "skill_hit" or "skill_kill") { Error("bad-sim-blast", path + ".weaponOnly", "A skill's event has no weapon behind it"); }
                 // ADR 0062: Binary Trigger's explosion lands on the enemy hit too, by its amount.
-                if (rule.OnTarget && (rule.Amount.Length == 0 || rule.ReceiverFactor.Length > 0 || rule.On is "kill" or "crit_kill" or "headshot_kill" or "skill_kill" or "skill_hit"))
-                { Error("bad-sim-blast", path + ".onTarget", "onTarget needs an amount, no receiverFactor, and a weapon's hit event, whose enemy is still there to take it"); }
+                if (rule.OnTarget && (rule.Amount.Length == 0 || rule.On is "kill" or "crit_kill" or "headshot_kill" or "skill_kill" or "skill_hit"))
+                { Error("bad-sim-blast", path + ".onTarget", "onTarget needs an amount and a weapon's hit event, whose enemy is still there to take it"); }
             }
         }
 
@@ -1207,6 +1216,7 @@ public static partial class PackValidator
                 if (pack.Talents.All(talent => talent.ID != row.Talent)) { Wrong("talent", $"Unknown talent {Q(row.Talent)}"); }
                 else if (!talents.Add(row.Talent)) { Wrong("talent", $"Talent {Q(row.Talent)} has two explosions from skills"); }
                 if (pack.Stats.All(stat => stat.ID != row.Amount)) { Error("unknown-stat", path + ".amount", $"Unknown stat {Q(row.Amount)}"); }
+                if (row.ReceiverFactor.Length > 0 && pack.Stats.All(stat => stat.ID != row.ReceiverFactor)) { Error("unknown-stat", path + ".receiverFactor", $"Unknown stat {Q(row.ReceiverFactor)}"); }
                 Agents(row.Agents, "bad-sim-skill-explosion", path);
                 if (!Between(row.Delay, 0, 60)) { Wrong("delay", "An explosion comes from 0 up to 60 seconds after its skill's use"); }
                 if (!Between(row.Within, 0, SimBlastDefinition.MaximumWithin) || row.Within == 0) { Wrong("within", $"An explosion reaches above 0 up to {SimBlastDefinition.MaximumWithin:G} metres"); }
@@ -1247,7 +1257,9 @@ public static partial class PackValidator
                 if (row.Name.Trim().Length == 0) { Wrong("name", "A grenade needs a name"); }
                 Stat("damage", row.Damage, !row.Statuses.IsDefaultOrEmpty);
                 Stat("armorStat", row.ArmorStat, true);
-                if (row.Damage.Length == 0 && (row.Full != 0 || row.Edge != 1 || row.ArmorStat.Length > 0)) { Wrong("damage", "A grenade with no damage has no full, edge or armorStat"); }
+                Stat("receiverFactor", row.ReceiverFactor, true);
+                if (row.Damage.Length == 0 && (row.Full != 0 || row.Edge != 1 || row.ArmorStat.Length > 0 || row.ReceiverFactor.Length > 0))
+                { Wrong("damage", "A grenade with no damage has no full, edge, armorStat or receiverFactor"); }
                 var put = new HashSet<string>(StringComparer.Ordinal);
                 for (var j = 0; !row.Statuses.IsDefault && j < row.Statuses.Length; j++)
                 {
@@ -2011,6 +2023,25 @@ public static partial class PackValidator
                 if (!Share(row.Headshot)) { Error("bad-sim-damage-delay", path + ".headshot", "A headshot adds a share from 0 to 1"); }
                 if (row.Kills is < 1 or > SimDamageDelay.MaximumKills) { Error("bad-sim-damage-delay", path + ".kills", $"1 to {SimDamageDelay.MaximumKills} kills remove what's held back"); }
                 if (!Share(row.ReloadCut)) { Error("bad-sim-damage-delay", path + ".reloadCut", "A reload takes 0 to 1 of the share"); }
+            }
+        }
+
+        // A raised shield taking no damage for a time (Vanguard): a known talent's, one row a talent; seconds within bounds, coming back no sooner
+        // than they end.
+        private void ShieldImmunities()
+        {
+            var rows = pack.Simulation.ShieldImmunities;
+            var talents = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var path = $"simulation.shieldImmunities[{i}]";
+                if (pack.Talents.All(talent => talent.ID != row.Talent)) { Error("bad-sim-shield-immunity", path + ".talent", $"Unknown talent {Q(row.Talent)}"); }
+                else if (!talents.Add(row.Talent)) { Error("bad-sim-shield-immunity", path + ".talent", $"Talent {Q(row.Talent)} has two shield immunities"); }
+                if (!(double.IsFinite(row.Duration) && row.Duration is > 0 and <= SimShieldImmunity.MaximumSeconds))
+                { Error("bad-sim-shield-immunity", path + ".duration", $"A shield takes no damage for above 0 up to {SimShieldImmunity.MaximumSeconds} seconds"); }
+                else if (!(double.IsFinite(row.Every) && row.Every >= row.Duration && row.Every <= SimShieldImmunity.MaximumSeconds))
+                { Error("bad-sim-shield-immunity", path + ".every", $"It can come again from its duration up to {SimShieldImmunity.MaximumSeconds} seconds after the raise that gave it"); }
             }
         }
 

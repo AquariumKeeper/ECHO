@@ -38,7 +38,7 @@ public sealed class RefactorRowsTests : FightTests
         var pack = CommittedPack().Pack;
         var row = Assert.Single(pack.Simulation.SkillDamageRepairs);
         Assert.Equal((RefactorTalent, "return_to_sender_self_share", 0.5, "return_to_sender_bonus_armor_cap"), (row.Talent, row.Share, row.Every, row.BonusArmorCap));
-        Assert.Equal(["skill_oxidizer_chem_launcher"], row.Except);
+        Assert.Equal(["skill_oxidizer_chem_launcher", "skill_corrosive_trap"], row.Except);
         foreach (var id in new[] { RefactorTalent, "gear_talent_increased_interest", "gear_talent_over_engineered" })
         { Assert.Equal("partial", pack.Talents.Single(talent => talent.ID == id).Coverage!.Status); }
     }
@@ -63,6 +63,7 @@ public sealed class RefactorRowsTests : FightTests
 
     [Theory]
     [InlineData("skill_oxidizer_chem_launcher", 0)]
+    [InlineData("skill_corrosive_trap", 0)]
     [InlineData("skill_gas_bomber_drone", 0)]
     [InlineData("skill_incinerator_turret", 0)]
     [InlineData("skill_firestarter_chem_launcher", 125998)]

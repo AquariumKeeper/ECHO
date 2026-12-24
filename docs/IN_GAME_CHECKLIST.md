@@ -3,7 +3,7 @@
 The planner's numbers come from sources that sometimes disagree.
 One reading on the item card or stats screen usually
 settles it. Values below are for the bundled pack
-(`y8s4-pve.2026-12-23.glass-cannon.candidate.1`).
+(`y8s4-pve.2026-12-23.r288.candidate.1`).
 
 ## How to report a reading
 
@@ -21,7 +21,7 @@ For each check, send:
 
 This release follows Year 8 Season 4: on Legendary, does a normal enemy have more health and
 armor than on Master (the game files say 2.36 times)? The gear sets and talents below are new to fights
-in this release and the last two, as are Boomerang, First Blood, High Priority Target and Weakest Link
+in this release and the last three, as are Boomerang, First Blood, High Priority Target and Weakest Link
 under "Newly modeled talents". Still open from before, read on the skill screen, with the bonus you used:
 
 - **Transference Overclock and hives:** does each hive's cooldown shorten by 15% a Skill
@@ -52,6 +52,9 @@ under "Newly modeled talents". Still open from before, read on the skill screen,
 - **Suppression (Overwhelm, Startling; R219 items 14 and 15):** with an LMG, count the bullets it takes to suppress an ordinary enemy: landing every
   one, then firing close past it. Do the same with an assault rifle. The game files give 200 to fill, after a first 20, 30 a bullet for an LMG and
   10 for an assault rifle, draining 30 a second. With 4 Overwhelm stacks, does another suppression put all four back to 12 s?
+- **Flatline's count:** watch the talent's counter. Get a kill with a turret, one with a sticky bomb
+  and one with a burn: does each add one? Partway through the count, swap to another weapon and back:
+  is it still there? The planner counts them all, and keeps the count over a swap.
 - **Glass Cannon's damage taken:** with no other damage reduction, how much armor does one enemy's
   hit take off with and without the talent? The planner says 50% more. Does a tick of an enemy's
   bleed rise too? The planner leaves it as it is. If you can, repeat the hit with a Defender Drone out.
@@ -60,7 +63,7 @@ under "Newly modeled talents". Still open from before, read on the skill screen,
   the bleed runs: do the ticks spend its stacks and give the damage back? Keep shooting and reload again at 100:
   does it bleed you again? Does Hazard Protection shorten it?
 - **Vicious Cycle (Catharsis):** at 30 stacks take a hit, stand still and time the armor coming back: is it 5% of your maximum armor at once and
-  then 5% a second for 10 s (the planner), or about 3.3% a second? Does the cloud repair you at all, and does walking out of it stop it?
+  then 5% a second for 10 s (the planner, by the owner's call), or about 3.3% a second? Does the cloud repair you at all, and does walking out of it stop it?
 - **True Patriot:** with all three colours on an enemy, kill it beside another of known health
   and armor: does Full Flag deal the dead enemy's maximum health and armor, what it had left, or
   yours, and less against a named enemy? Does a colour run out 60 s after its first hit, however
@@ -358,7 +361,8 @@ under "Newly modeled talents". Still open from before, read on the skill screen,
 ## Weapon talents and stats
 
 Unless a check says otherwise, take off weapon mods and gear that add the same
-stat, so the talent is the only bonus.
+stat, so the talent is the only bonus. For the first three the planner uses the research's value since
+`perfect-values.candidate.1`; reading any of them would settle it.
 
 | Item | What to read | Research says | Community says |
 | --- | --- | --- | --- |
@@ -382,7 +386,9 @@ These need the talent's condition to trigger, so a short video helps most.
   Note your other weapon damage bonuses, since they add together.
 - **Vigil (Perfect Versatile):** with an assault rifle or LMG, swap between two
   different weapons and shoot enemies 15–25 m away. Read the damage amplification.
-  Research says **15%**, community says **20%**, for 10 s.
+  Research says **15%**, community says **20%**, for 10 s. With a rifle or marksman
+  rifle beyond 25 m research says **40%**, community **45%**. The tooltip shows both;
+  the planner uses the research's since `perfect-values.candidate.1`.
 - **Sleight (Perfect Protected Reload):** needs a teammate. While they reload, read
   the bonus armor you give them, per blue (defensive) core attribute you have.
   Research says **5% per core**, community says **3% per core, up to 18%**. The
@@ -456,7 +462,9 @@ and what you were shooting at.
   enemy's 50.
 - **Unnerve:** with the Strega, kill an enemy beside two others and watch their damage
   numbers from your skills and burns, not only your shots. The source's bonus covers all
-  your damage to a marked enemy; the planner adds it to your shots only.
+  your damage to a marked enemy, and since `r285.candidate.1` so does the planner's. Compare
+  a Stinger Hive or an Artillery Turret, which deal damage as you, with an Assault Turret or
+  a seeker, which deal it as themselves: by the source the marks may not raise the last two.
 - **The Trap:** with the Sacrum Imperium and a known Status Effects bonus, scope three
   enemies, then kill one of them with a headshot, and time the burn on the other two. The
   planner lengthens the 10 s burn by your status duration; the source doesn't say. Then
@@ -484,7 +492,11 @@ and what you were shooting at.
 - **Tag Team:** with a skill on cooldown, hit an enemy with a skill, then shoot it, and
   note the cooldown before and after (6 s off, 12 s for Perfect). Then hit it with a skill
   again within 4 s and keep shooting. The game places no new mark during those 4 s, while
-  the planner lets a mark wait for them.
+  the planner places one and the next bullet spends it for nothing. Also, with only an Assault Turret out and nothing cooling, let it hit
+  an enemy and shoot that enemy, then recall the turret and shoot the enemy again: does the cooldown drop by 6 s then (the planner's does)?
+- **A cooldown cut with a turret out:** use Tag Team with an Assault Turret and an Explosive
+  Seeker. With the turret out and the seeker cooling, spend a mark, then recall the turret and
+  read its cooldown: is it whole (the planner's is), or 6 s shorter?
 - **Skilled:** with a turret or hive out, get a kill with it and watch the cooldown once it
   ends. By the source, the game banks the reset and applies it 1 s after the cooldown starts,
   as the planner now does (R83). Also: a Sticky Bomb whose blast kills should come back about
@@ -576,6 +588,32 @@ and what you were shooting at.
 - **Solo with no Reviver Hive:** at 0 health, do you die at once?
 - **Combat Medic and the Reviver Hive:** does it cut the hive's cooldown (124 s from 180 s
   before haste) and lengthen its life, and no other hive's?
+
+## Fafnir and Vanguard
+
+Fights play both since `r283.candidate.1`, from the source alone.
+
+- **Fafnir (Dragon's Breath):** shoot an enemy that isn't burning, one shot at a time, and note how many shots it takes to set it alight, over 20 or more
+  tries. The planner gives each shot 40%. Does the burn last 7 s, and does a shot at an enemy already burning leave its time alone?
+- **Vanguard's 5 s:** with a Crusader Shield, open the shield under fire and watch its health. Does it hold still for 5 s? Fold it and open it again after 12 s, and
+  again after 26 s. The planner gives the 5 s only at 25 s or more after the opening that last gave it. With Symbiosis, does its drain stop too?
+
+## Whose kill a skill's is
+
+Fights follow the source since `r285.candidate.1`.
+
+- **Preservation, Outsider and Ignited:** with Preservation on your weapon and your armor damaged, let an Assault Turret get a kill. Does the repair start? Try
+  again with a Stinger Hive or an Artillery Turret. The planner says no for the first and yes for the other two.
+- **Clouds:** with Tech Support or Spark, use only an Oxidizer. Does either talent start from the cloud's hits or kills? By the source neither should, and the
+  planner's don't.
+- **Camaraderie:** with four pieces of Concentrated Company, let only a Stinger Hive hit a marked enemy beside you. Does its death give 1 stack or 2? The planner gives 1, and 2 with a Striker Drone
+  in the hive's place. If a hive gives 2, six skills go back on the list.
+- **Explosions on a Hunter:** hit a Hunter and an ordinary elite with the same Explosive Seeker or Artillery Turret shell. Is the Hunter's number half? The planner's is. Then try a concussion
+  grenade: the planner halves that too.
+- **A skill hit that deals nothing:** with Tag Team, hit an enemy that takes no damage from the skill, such as Jasinski with a Burn Sticky Bomb. Does the mark come on? Then try Spark's buff the same way.
+  The planner will say no to both; by ShadeTech's reading, Tag Team's may well come on. (The planner still gives Jasinski the fire damage in full.)
+- **Tech Support and Skilled:** with Tech Support, set an enemy alight with a Firestarter and let the burn finish it. Does the buff start? The planner says no. It says yes for an Incinerator
+  Turret's burn.
 
 ## Party buffs
 

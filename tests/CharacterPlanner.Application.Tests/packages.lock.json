@@ -166,8 +166,8 @@
       "characterplanner.application": {
         "type": "Project",
         "dependencies": {
-          "CharacterPlanner.Core": "[0.2.0-beta.12, )",
-          "CharacterPlanner.Simulation": "[0.2.0-beta.12, )"
+          "CharacterPlanner.Core": "[0.2.0-beta.13, )",
+          "CharacterPlanner.Simulation": "[0.2.0-beta.13, )"
         }
       },
       "characterplanner.core": {
@@ -176,13 +176,13 @@
       "characterplanner.legacy": {
         "type": "Project",
         "dependencies": {
-          "CharacterPlanner.Core": "[0.2.0-beta.12, )"
+          "CharacterPlanner.Core": "[0.2.0-beta.13, )"
         }
       },
       "characterplanner.simulation": {
         "type": "Project",
         "dependencies": {
-          "CharacterPlanner.Core": "[0.2.0-beta.12, )"
+          "CharacterPlanner.Core": "[0.2.0-beta.13, )"
         }
       }
     },

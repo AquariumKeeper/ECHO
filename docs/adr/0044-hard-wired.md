@@ -29,7 +29,7 @@ What the engine has, and lacks:
 - **The cut:** the same buff can carry a `skill_cooldown_seconds` grant of 30 under its `every`, as Tag Team's does (6 s, 12 s for Perfect Tag Team; Skilled's and Calculated's
   are shares). A cut skips any slot used at that very moment, and held, postponed or never used slots, so a cut fired at a use already reaches only the other slot, and a charged
   other skill's next charge (charges already back are kept). It also cuts the shield's, which in a shield build is the other skill. A cut while the other skill is still out is taken
-  ahead: its cooldown can't end before that use does. **So likely no new field**, unless the source excludes the shield or a cancel cuts differently.
+  ahead: its cooldown can't end before that use does (since 2026-12-23 it isn't cut at all). **So likely no new field**, unless the source excludes the shield or a cancel cuts differently.
 - **Cancelling a skill:** fights never cancel a skill; a use is its deploy. Uses do end early (ADR 0030, a repair skill's repairs spent; ADR 0034, a decoy destroyed), but those
   aren't cancels. The shield's raise has no event: it's recorded as the shield advances.
 

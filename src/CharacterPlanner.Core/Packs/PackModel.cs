@@ -576,6 +576,7 @@ public sealed record SimTriggerDefinition
     /// <summary>
     /// On a buff or ready rule with an event: the share of the events that pass its gates which fire it (Skilled's 25%), drawn from
     /// the fight's own seeded chance stream; a failed draw neither counts nor fires. 1, the default, always fires (P13).
+    /// A status rule with <see cref="ApplyOnHit"/> takes one too (Dragon's Breath's 40% a shot), from a stream of its own.
     /// </summary>
     public double Chance { get; init; } = 1;
     /// <summary>
@@ -617,6 +618,10 @@ public sealed record SimTriggerDefinition
     /// hit (Ignited, Sadist, Eyeless).
     /// </summary>
     public bool ApplyOnHit { get; init; }
+    /// <summary>Whether <see cref="Chance"/> fits the rule: a share above 0 up to 1, under 1 on a buff, ready or rounds rule with an event or a
+    /// status rule with <see cref="ApplyOnHit"/>.</summary>
+    public bool ChanceFits => double.IsFinite(Chance) && Chance is > 0 and <= 1 && (Chance == 1 || On.Length > 0 && (Kind is "buff" or "ready" or "rounds" || StatusOnHit));
+    private bool StatusOnHit => Kind == "status" && ApplyOnHit;
     /// <summary>
     /// On a status rule on <c>status_applied</c> with <see cref="ApplyNow"/> (ADR 0046: Ember Engine's Spontaneous Combustion): the statuses it hears. Each one
     /// newly on from the player (a talent's or weapon's, not a skill's) on the enemy shot draws once; never the rule's own status.
@@ -1042,7 +1047,8 @@ public sealed record SimTriggerDefinition
     /// </summary>
     public string ScaleStat { get; init; } = "";
     /// <summary>On a timed buff with an event (ADR 0041: True Patriot's colours, and White's once a second): a gain while it's on changes nothing, so
-    /// its time runs from the gain that turned it on.</summary>
+    /// its time runs from the gain that turned it on. On a status rule with <see cref="ApplyOnHit"/> (Dragon's Breath): a hit on an enemy that already
+    /// has the status, from a talent or a skill, does nothing, so it runs out before the rule puts it on again.</summary>
     public bool NoRenew { get; init; }
     /// <summary>
     /// On a buff held on each enemy (ADR 0042: Hostile Negotiations' marks): at most this stat's value (read as the fight starts, rounded) of
@@ -1064,8 +1070,8 @@ public sealed record SimTriggerDefinition
     /// every enemy holding it when the count fails (fewer than two enemies left).
     /// </summary>
     public bool EndsWithGate { get; init; }
-    /// <summary>Whether <see cref="NoRenew"/> fits: unset, or a timed buff with an event and no refreshOn or cooldownFromEnd.</summary>
-    public bool NoRenewFits => !NoRenew || Kind == "buff" && On.Length > 0 && On is not ("skill_out" or "skill_charge") && (Duration > 0 || DurationStat.Length > 0 || DurationFromStatus) &&
+    /// <summary>Whether <see cref="NoRenew"/> fits: unset, a status rule with <see cref="ApplyOnHit"/>, or a timed buff with an event and no refreshOn or cooldownFromEnd.</summary>
+    public bool NoRenewFits => !NoRenew || StatusOnHit || Kind == "buff" && On.Length > 0 && On is not ("skill_out" or "skill_charge") && (Duration > 0 || DurationStat.Length > 0 || DurationFromStatus) &&
         RefreshOn.Length == 0 && !CooldownFromEnd && !GainAtLockoutEnd;
     public bool WhileFull { get; init; }
     /// <summary>
@@ -1107,6 +1113,27 @@ public sealed record SimTriggerDefinition
     /// impacts and continuous damage on the enemy being shot, its own status ticks there, and its area or extra targets' hits.
     /// </summary>
     public ImmutableArray<string> GainPerSkill { get; init; } = [];
+    /// <summary>
+    /// Skills whose kills and hits the rule doesn't hear, on a buff, stacks, ready or status rule with <c>skill_kill</c> or <c>skill_hit</c> as its
+    /// event or one of its <see cref="Also"/>: skills that damage through an agent of their own (a turret, a drone), for a talent that leaves out
+    /// kills by agents the player owns (Outsider, Preservation, Ignited), or whose damage no skill script deals (the Oxidizer's cloud, for Spark).
+    /// The rule passes over such an event whole.
+    /// </summary>
+    public ImmutableArray<string> NotSkills { get; init; } = [];
+    /// <summary>
+    /// Skills whose kills by a tick of their own burn, bleed or poison the rule doesn't hear, on a rule of those kinds hearing <c>skill_kill</c>: for a talent that
+    /// counts only what a skill's script or agent does itself (Skilled, Tech Support). Their other kills still count.
+    /// </summary>
+    public ImmutableArray<string> NotTicksOf { get; init; } = [];
+    private bool HearsFromSkills(string name) => Kind is "buff" or "stacks" or "ready" or "status" &&
+        (On == name || !Also.IsDefaultOrEmpty && Also.Any(gain => gain.On == name));
+    /// <summary>Whether <see cref="NotSkills"/> fits: unset, or on a rule of those kinds hearing <c>skill_kill</c> or <c>skill_hit</c>.</summary>
+    public bool NotSkillsFits => NotSkills.IsDefaultOrEmpty || HearsFromSkills("skill_kill") || HearsFromSkills("skill_hit");
+    /// <summary>Whether <see cref="NotTicksOf"/> fits: unset, or on a rule of those kinds hearing <c>skill_kill</c>, as a tick is no hit.</summary>
+    public bool NotTicksOfFits => NotTicksOf.IsDefaultOrEmpty || HearsFromSkills("skill_kill");
+    /// <summary>Whether the rule passes over a <c>skill_kill</c> or <c>skill_hit</c> this skill made, by a tick of its own status or not.</summary>
+    public bool PassesOver(string skill, bool byTick) => !NotSkills.IsDefaultOrEmpty && NotSkills.Contains(skill) ||
+        byTick && !NotTicksOf.IsDefaultOrEmpty && NotTicksOf.Contains(skill);
     /// <summary>
     /// On a timed buff on <c>skill_use</c> (ADR 0045: Rigger's Tend and Befriend): the bonus is the used skill's. Fights hold it for each skill slot apart, gained
     /// by that slot's use before its damage is read; its key is off in the player's state and on only in that slot's skill read, and as it ends that slot's
@@ -1332,6 +1359,12 @@ public sealed record SimSkillDefinition
     /// with no kill repair or kill event for talents. Empty for none.
     /// </summary>
     public string KillChance { get; init; } = "";
+    /// <summary>
+    /// The output with the factor the enemy hit puts on the skill's own hits, its <see cref="Impact"/> and <see cref="Rate"/>, read with that enemy as the
+    /// target: half on an enemy that takes half of explosive damage. The status's <see cref="StatusRate"/>, another kind of damage, doesn't take it. The
+    /// skill's shown damage doesn't either. Above 0; empty for none.
+    /// </summary>
+    public string TargetFactor { get; init; } = "";
     /// <summary>The <c>enemy_target</c> profiles an outright kill can reach (ADR 0029: Normal and Veteran).</summary>
     public ImmutableArray<int> KillProfiles { get; init; } = [];
     public double KillDelay { get; init; }
@@ -2127,6 +2160,8 @@ public sealed record SimSkillExplosion
     public double Every { get; init; }
     public ImmutableArray<string> LockoutSkills { get; init; } = [];
     public double Lockout { get; init; }
+    /// <summary>A stat multiplying the damage on each enemy the explosion hits, read in that enemy's state as a blast's is; empty for none.</summary>
+    public string ReceiverFactor { get; init; } = "";
 
     /// <summary>The share of the damage an enemy this far from the explosion takes.</summary>
     public double Share(double distance) => distance <= Full || Within <= Full ? 1 : Math.Max(Edge, 1 - (1 - Edge) * (distance - Full) / (Within - Full));
@@ -2160,6 +2195,11 @@ public sealed record SimGrenade
     public ImmutableArray<SimHitStatusEntry> Statuses { get; init; } = [];
     public string LeavesOut { get; init; } = "";
     public SimGrenadeScatter? Scatter { get; init; }
+    /// <summary>
+    /// A stat multiplying the grenade's damage on each enemy it hits, read in that enemy's state as a blast's is; empty for none. Its mini
+    /// grenades, second hits and fireworks take it too, and its statuses don't.
+    /// </summary>
+    public string ReceiverFactor { get; init; } = "";
 
     /// <summary>The most grenades a row or a fight holds.</summary>
     public const int MaximumCapacity = 20;
@@ -2393,6 +2433,19 @@ public sealed record SimDamageDelay
     public double ReloadCut { get; init; }
     public const int MaximumKills = 100;
     public const double MaximumSeconds = 60;
+}
+
+/// <summary>
+/// A talent that keeps a raised shield from taking damage (Vanguard). In driven fights with a shield, each time it's raised, the start included, it
+/// takes nothing for <see cref="Duration"/> seconds, unless the last raise that gave them was under <see cref="Every"/> seconds ago. One row a talent.
+/// </summary>
+public sealed record SimShieldImmunity
+{
+    public string Talent { get; init; } = "";
+    public double Duration { get; init; }
+    /// <summary>Counted from the raise that gave the last one.</summary>
+    public double Every { get; init; }
+    public const double MaximumSeconds = 600;
 }
 
 /// <summary>One status of a talent's cycle (ADR 0079): the count that puts it on, and its seconds at no pellets and added at all of them.</summary>
@@ -2635,6 +2688,8 @@ public sealed record SimulationRules
     public ImmutableArray<SimStatusCycle> StatusCycles { get; init; } = [];
     /// <summary>Talents holding back part of the damage the player takes (ADR 0079: Tenacity).</summary>
     public ImmutableArray<SimDamageDelay> DamageDelays { get; init; } = [];
+    /// <summary>Talents keeping a raised shield from taking damage for a time (Vanguard).</summary>
+    public ImmutableArray<SimShieldImmunity> ShieldImmunities { get; init; } = [];
     /// <summary>Statuses talents put on the player as a reload finishes (ADR 0080: Payment in Kind).</summary>
     public ImmutableArray<SimSelfStatus> SelfStatuses { get; init; } = [];
     /// <summary>Talents' kills alternating between two ranges (ADR 0039: Virtuoso's Symphony).</summary>
@@ -2657,7 +2712,7 @@ public sealed record SimulationRules
     /// </summary>
     public IEnumerable<string> RuleTalents => Triggers.Select(rule => rule.Talent).Concat(TalentDamage.Select(rule => rule.Talent))
         .Concat(Blasts.Select(rule => rule.Talent)).Concat(Spreads.Select(rule => rule.Talent)).Concat(PassOns.Select(rule => rule.Talent))
-        .Concat(Redirects.Select(rule => rule.Talent)).Concat(Traps.Select(rule => rule.Talent)).Concat(HeadshotCycles.Select(rule => rule.Talent)).Concat(Pools.Select(rule => rule.Talent)).Concat(CoverStacks.Select(rule => rule.Talent)).Concat(ArmorPasses.Select(rule => rule.Talent)).Concat(TargetCounts.Select(rule => rule.Talent)).Concat(SkillStacks.Select(rule => rule.Talent)).Concat(BonusArmorStacks.Select(rule => rule.Talent)).Concat(RepairStacks.Select(rule => rule.Talent)).Concat(SwapStacks.Select(rule => rule.Talent)).Concat(SwapCycles.Select(rule => rule.Talent)).Concat(DecoyDraws.Select(rule => rule.Talent)).Concat(SkillsIdle.Select(rule => rule.Talent)).Concat(SkillClocks.Select(rule => rule.Talent)).Concat(CoverTimers.Select(rule => rule.Talent)).Concat(SkillAgents.Select(rule => rule.Talent)).Concat(NextHitBonuses.Select(rule => rule.Talent)).Concat(HitResistanceCuts.Select(rule => rule.Talent)).Concat(ChargedShots.Select(rule => rule.Talent)).Concat(StatusCopies.Select(rule => rule.Talent)).Concat(Primers.Select(rule => rule.Talent)).Concat(MarkStacks.Select(rule => rule.Talent)).Concat(StatusCycles.Select(rule => rule.Talent)).Concat(DamageDelays.Select(rule => rule.Talent)).Concat(SelfStatuses.Select(rule => rule.Talent)).Concat(Alternations.Select(rule => rule.Talent)).Concat(TierKeys.Select(rule => rule.Talent))
+        .Concat(Redirects.Select(rule => rule.Talent)).Concat(Traps.Select(rule => rule.Talent)).Concat(HeadshotCycles.Select(rule => rule.Talent)).Concat(Pools.Select(rule => rule.Talent)).Concat(CoverStacks.Select(rule => rule.Talent)).Concat(ArmorPasses.Select(rule => rule.Talent)).Concat(TargetCounts.Select(rule => rule.Talent)).Concat(SkillStacks.Select(rule => rule.Talent)).Concat(BonusArmorStacks.Select(rule => rule.Talent)).Concat(RepairStacks.Select(rule => rule.Talent)).Concat(SwapStacks.Select(rule => rule.Talent)).Concat(SwapCycles.Select(rule => rule.Talent)).Concat(DecoyDraws.Select(rule => rule.Talent)).Concat(SkillsIdle.Select(rule => rule.Talent)).Concat(SkillClocks.Select(rule => rule.Talent)).Concat(CoverTimers.Select(rule => rule.Talent)).Concat(SkillAgents.Select(rule => rule.Talent)).Concat(NextHitBonuses.Select(rule => rule.Talent)).Concat(HitResistanceCuts.Select(rule => rule.Talent)).Concat(ChargedShots.Select(rule => rule.Talent)).Concat(StatusCopies.Select(rule => rule.Talent)).Concat(Primers.Select(rule => rule.Talent)).Concat(MarkStacks.Select(rule => rule.Talent)).Concat(StatusCycles.Select(rule => rule.Talent)).Concat(DamageDelays.Select(rule => rule.Talent)).Concat(ShieldImmunities.Select(rule => rule.Talent)).Concat(SelfStatuses.Select(rule => rule.Talent)).Concat(Alternations.Select(rule => rule.Talent)).Concat(TierKeys.Select(rule => rule.Talent))
         .Concat(Shares.Select(rule => rule.Talent)).Concat(SkillDamageRepairs.Select(rule => rule.Talent)).Concat(SkillExplosions.Select(rule => rule.Talent)).Concat(ArmorKit?.Abilities.Select(ability => ability.Talent) ?? []);
 }
 

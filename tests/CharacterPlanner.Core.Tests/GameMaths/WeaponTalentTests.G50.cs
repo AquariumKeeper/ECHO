@@ -12,10 +12,10 @@ public sealed partial class WeaponTalentTests
     {
         ["Perfect Allegro"] = (["primary_weapon_invisible_hand", "secondary_weapon_invisible_hand"], ["primary_weapon", "secondary_weapon"], "rate_of_fire", 0.15),
         ["Perfect Accurate"] = (["primary_weapon_the_railsplitter", "secondary_weapon_the_railsplitter"], ["primary_weapon", "secondary_weapon"], "accuracy", 0.80),
-        ["Perfect Extra"] = (["primary_weapon_rock_n_roll", "secondary_weapon_rock_n_roll"], ["primary_weapon", "secondary_weapon"], "magazine_size_percent", 0.30),
-        ["Perfect Distance"] = (["primary_weapon_the_send_off", "secondary_weapon_the_send_off"], ["primary_weapon", "secondary_weapon"], "optimal_range", 0.25),
+        ["Perfect Extra"] = (["primary_weapon_rock_n_roll", "secondary_weapon_rock_n_roll"], ["primary_weapon", "secondary_weapon"], "magazine_size_percent", 0.50),
+        ["Perfect Distance"] = (["primary_weapon_the_send_off", "secondary_weapon_the_send_off"], ["primary_weapon", "secondary_weapon"], "optimal_range", 1),
         ["Perfect Jazz Hands"] = (["primary_weapon_cuelebre", "secondary_weapon_cuelebre"], ["primary_weapon", "secondary_weapon"], "reload_speed", 0.50),
-        ["Perfect Optimized"] = (["primary_weapon_new_reliable", "secondary_weapon_new_reliable"], ["primary_weapon", "secondary_weapon"], "weapon_handling", 0.20),
+        ["Perfect Optimized"] = (["primary_weapon_new_reliable", "secondary_weapon_new_reliable"], ["primary_weapon", "secondary_weapon"], "weapon_handling", 0.40),
         ["Lucky Shot"] = (["primary_weapon_acr_ss", "secondary_weapon_acr_ss", "primary_weapon_g28", "secondary_weapon_g28", "sidearm_d50"], ["primary_weapon", "secondary_weapon", "sidearm"], "magazine_size_percent", 0.20),
         ["Perfect Lucky Shot"] = (["primary_weapon_baker_s_dozen", "secondary_weapon_baker_s_dozen", "primary_weapon_incendia", "secondary_weapon_incendia"], ["primary_weapon", "secondary_weapon"], "magazine_size_percent", 0.30),
     };

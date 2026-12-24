@@ -4546,3 +4546,129 @@ Whole-row preconditions and source evidence are captured in this assembly. This 
 Seed manifest SHA-256: `1f08fedd0acacbd1edbac4766ff3dfedf9dca82c2722e12451a99699bb75c898`. Assets digest: `5d935a3700a533d6cd8549b93fd9045ecb34ee0937fb50f9b73353459203ef3d`.
 
 Registered artwork copied unchanged. Source attribution, licenses and preparation notes remain verbatim in presentation.json; hashes do not establish artwork rights.
+
+
+## Flatline's pulse, and coverage of talents marked complete
+
+Base manifest `22c44149c506353c66cfb180a7a4fdc84af799dbe0a73229304f9a8216c04dbc`; overlay plan `e39a3a1ea1df86f1056023a417d2c4ac5309026eb1d3553269d30b5ddb5106b2`; evidence packet `da1e357337f7a44c04d21be8957858d1a1d5f146340761385451dc103fb591a8`.
+
+Whole-row preconditions and source evidence are captured in this assembly. This is a reviewed authored-model proposal, not runtime verification or consumer adoption. Unresolved behavior is explicitly excluded in overlay-plan.json. Artwork, share codes and all unselected model rows are preserved. Source archive defaults are not applied.
+
+
+## Verified artwork packaging
+
+Seed manifest SHA-256: `5796c34fee0943061e646d31a8451bd20f6b8f5891ee9973b346df6c682be921`. Assets digest: `5d935a3700a533d6cd8549b93fd9045ecb34ee0937fb50f9b73353459203ef3d`.
+
+Registered artwork copied unchanged. Source attribution, licenses and preparation notes remain verbatim in presentation.json; hashes do not establish artwork rights.
+
+
+## Four Perfect talents' values from source, and Optimist's coverage
+
+Base manifest `c11ef1b13362db3e73fc22db04f9e9bee043e01e23ef249b1e54372d28dcc2ed`; overlay plan `b21748d003ec95b5b61e074beac3756274456dad52038d6987ae5a21cd46ff4d`; evidence packet `a710132fc9468500a600f2ddf7377853fccd49e1049a5b00200d1f1ce8e947e8`.
+
+Whole-row preconditions and source evidence are captured in this assembly. This is a reviewed authored-model proposal, not runtime verification or consumer adoption. Unresolved behavior is explicitly excluded in overlay-plan.json. Artwork, share codes and all unselected model rows are preserved. Source archive defaults are not applied.
+
+
+## Verified artwork packaging
+
+Seed manifest SHA-256: `3b9751d768dd9061f7c192e8aaa591c05db125b1ef77858e57700fc4408a1ee3`. Assets digest: `5d935a3700a533d6cd8549b93fd9045ecb34ee0937fb50f9b73353459203ef3d`.
+
+Registered artwork copied unchanged. Source attribution, licenses and preparation notes remain verbatim in presentation.json; hashes do not establish artwork rights.
+
+
+## R282 and R283: Dragon's Breath's burn, and Vanguard's shield without damage
+
+Base manifest `026fd0502aba9ca7d862dbb00eb08ac91bab9917690232468fe998931f97cbf2`; overlay plan `ebf114f01f69e19e7fd873649a34840ed6a4b25f2579976038c03e2c377579cd`; evidence packet `34ac0d7bb047850a8063a09cd30d2c7e0f8689844b075ef18775aeec31c98ffa`.
+
+Whole-row preconditions and source evidence are captured in this assembly. This is a reviewed authored-model proposal, not runtime verification or consumer adoption. Unresolved behavior is explicitly excluded in overlay-plan.json. Artwork, share codes and all unselected model rows are preserved. Source archive defaults are not applied.
+
+
+## Verified artwork packaging
+
+Seed manifest SHA-256: `320115bbd6120f3b7ec639fb68d7d0d4f1c95e11955a8d19c802ab57acf7b4ec`. Assets digest: `5d935a3700a533d6cd8549b93fd9045ecb34ee0937fb50f9b73353459203ef3d`.
+
+Registered artwork copied unchanged. Source attribution, licenses and preparation notes remain verbatim in presentation.json; hashes do not establish artwork rights.
+
+
+## R284 and R285: kills by the player's own agents and by status ticks, and Unnerve on all damage
+
+Base manifest `7f2cd3235f7d1fc48c976938f31fa9b41b6cc9e85727833ed8da519cec0be403`; overlay plan `a003554737fb51eaf1055c44cbc277312832d14797747aa8239eb91044697728`; evidence packet `bf8da69a31d7d2ef6d3d1cc409cc19558ccfce7b514f49817b8972e74b1d115b`.
+
+Whole-row preconditions and source evidence are captured in this assembly. This is a reviewed authored-model proposal, not runtime verification or consumer adoption. Unresolved behavior is explicitly excluded in overlay-plan.json. Artwork, share codes and all unselected model rows are preserved. Source archive defaults are not applied.
+
+
+## Verified artwork packaging
+
+Seed manifest SHA-256: `ff0d0ef19c9863f7a850290578a8aae8f0a91da127e38532096fe0cdf7d85364`. Assets digest: `5d935a3700a533d6cd8549b93fd9045ecb34ee0937fb50f9b73353459203ef3d`.
+
+Registered artwork copied unchanged. Source attribution, licenses and preparation notes remain verbatim in presentation.json; hashes do not establish artwork rights.
+
+
+## Skill lists brought up to date with the skills R251 added, and clouds left out of Skilled and Tech Support
+
+Base manifest `f782dfcf2d7b6661b21f72351f87dabb3c00f7b6108e0205cce7f609086be9b2`; overlay plan `8f67269921b022384b11df3e3629dd70ec96463f960223c0112e069c6e35e2e2`; evidence packet `5f56539fe85b2365870e88c8334306dd32801ce7571adeb4c1749e40c76b7d1e`.
+
+Whole-row preconditions and source evidence are captured in this assembly. This is a reviewed authored-model proposal, not runtime verification or consumer adoption. Unresolved behavior is explicitly excluded in overlay-plan.json. Artwork, share codes and all unselected model rows are preserved. Source archive defaults are not applied.
+
+
+## Verified artwork packaging
+
+Seed manifest SHA-256: `40c924b92e7e69cef245bdf21a7d96d5c07dbc65351591533c70e0db81401d17`. Assets digest: `5d935a3700a533d6cd8549b93fd9045ecb34ee0937fb50f9b73353459203ef3d`.
+
+Registered artwork copied unchanged. Source attribution, licenses and preparation notes remain verbatim in presentation.json; hashes do not establish artwork rights.
+
+
+## R286: Tag Team's mark as a buff, clouds left out of skill-hit talents, and explosive damage on Hunters
+
+Base manifest `5a229864e2f65a4c0b866f26da3ac88309a56e8e853b8665089482eb137dc740`; overlay plan `3dea0f8c2a35c914765a2632ac136b0362ea659131ddade07006049d2b87a5c1`; evidence packet `73056cbde78f24594b4389c749fb940999a56dfb42ccb70f3ea9e906ebbfa203`.
+
+Whole-row preconditions and source evidence are captured in this assembly. This is a reviewed authored-model proposal, not runtime verification or consumer adoption. Unresolved behavior is explicitly excluded in overlay-plan.json. Artwork, share codes and all unselected model rows are preserved. Source archive defaults are not applied.
+
+
+## Verified artwork packaging
+
+Seed manifest SHA-256: `139956581d625b4e995767bc79cfef7ec0e985b3cac6f199bf209eab5e72d15b`. Assets digest: `5d935a3700a533d6cd8549b93fd9045ecb34ee0937fb50f9b73353459203ef3d`.
+
+Registered artwork copied unchanged. Source attribution, licenses and preparation notes remain verbatim in presentation.json; hashes do not establish artwork rights.
+
+
+## R287: six skills that deal damage as the player come off Camaraderie's list
+
+Base manifest `7241bf11a8a79fe45a324b89f74093ca4726ea36edf6d4c85bb6b395591737e9`; overlay plan `885d1d39b390c2f33aa979624063019ad6451ea2e077993d0b4613677e7802c0`; evidence packet `669f154fa6261ddb02e2d4ca3785f2b9829897e82e863621566f982e00027b0e`.
+
+Whole-row preconditions and source evidence are captured in this assembly. This is a reviewed authored-model proposal, not runtime verification or consumer adoption. Unresolved behavior is explicitly excluded in overlay-plan.json. Artwork, share codes and all unselected model rows are preserved. Source archive defaults are not applied.
+
+
+## Verified artwork packaging
+
+Seed manifest SHA-256: `f6093337f1b105b3e79ae6b635f0b99fca26772dd44e2354da48e07867a6ffe3`. Assets digest: `5d935a3700a533d6cd8549b93fd9045ecb34ee0937fb50f9b73353459203ef3d`.
+
+Registered artwork copied unchanged. Source attribution, licenses and preparation notes remain verbatim in presentation.json; hashes do not establish artwork rights.
+
+
+## The Explosive Sticky Bomb's blast is explosive damage
+
+Base manifest `f37fdf8f3b989554ae0d0db5c2e79848fa724fe3d7d6b4aaf9edd50a7acef993`; overlay plan `e78ada270c6d7257179bea92f279337d8af368a6f9153bc72abd25be52f4f4ea`; evidence packet `f3b2b696a15ada2bb4fec23570bad8aca41c96cd6349a88123f1f2f3364e0313`.
+
+Whole-row preconditions and source evidence are captured in this assembly. This is a reviewed authored-model proposal, not runtime verification or consumer adoption. Unresolved behavior is explicitly excluded in overlay-plan.json. Artwork, share codes and all unselected model rows are preserved. Source archive defaults are not applied.
+
+
+## Verified artwork packaging
+
+Seed manifest SHA-256: `a8b00ef806e3c8d4ee4ef7e525f7e8fa30399f3b48affd1f7406daea14a1673f`. Assets digest: `5d935a3700a533d6cd8549b93fd9045ecb34ee0937fb50f9b73353459203ef3d`.
+
+Registered artwork copied unchanged. Source attribution, licenses and preparation notes remain verbatim in presentation.json; hashes do not establish artwork rights.
+
+
+## R288: explosive damage from grenades and talents on Hunters
+
+Base manifest `22553890d1e35dcd52948502b2de1b73b679d8b1cd997c39cffb878ec7db3a05`; overlay plan `c46d4a56eefdf5986a264eab64b04908575369553fbb23975337646bb4d5aa6c`; evidence packet `ee36023371c69891dae54566b6a178b0c7cd25413cc75c12800eecfcd43cbe1f`.
+
+Whole-row preconditions and source evidence are captured in this assembly. This is a reviewed authored-model proposal, not runtime verification or consumer adoption. Unresolved behavior is explicitly excluded in overlay-plan.json. Artwork, share codes and all unselected model rows are preserved. Source archive defaults are not applied.
+
+
+## Verified artwork packaging
+
+Seed manifest SHA-256: `438c876de85a6a71f483d7c17b1a84ada10480017baeed168ee48c1f2f242ca2`. Assets digest: `5d935a3700a533d6cd8549b93fd9045ecb34ee0937fb50f9b73353459203ef3d`.
+
+Registered artwork copied unchanged. Source attribution, licenses and preparation notes remain verbatim in presentation.json; hashes do not establish artwork rights.

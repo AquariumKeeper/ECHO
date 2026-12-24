@@ -463,6 +463,9 @@ only to an id that exists in the same collection.
   `buff`, `stacks`, `status`, `magazine`, `distance`, `pellets`, `ready`,
   `lockout`, `cycle`, `target`, `count`, `bonus_armor` and `rounds`. Event names are restricted to the simulator's
   event list.
+- A `ready` rule's key is on while the rule is off cooldown: from the fight's start until its event, then off for its `duration`, or until its `resetOn` or
+  `consumeOn` event turns it back on. It suits a talent that is ready until something uses it (Unbreakable). A mark that an event puts on and another spends
+  is a `buff` with `consumeOn`.
 - `kind: "rounds"` is new on 2026-11-26 (ADR 0043: Ongoing Directive's Hollow-Point), on a true-only selector key no other kind of
   rule holds, with an event (`target_death` included) and no other field than `talent`, `key`, `on`, `whileKey`, `whileStatus`,
   `anyStatusExcept`, `every`, `chance` and `maxMagazines`. Each firing adds the full magazine of the weapon in hand, as its state resolves it then,
@@ -556,6 +559,12 @@ only to an id that exists in the same collection.
   as the skill's damage, and the kill counts, but with no kill repair, no `kill` or `skill_kill` event, no talent gaining from
   its `target_death` (marks and stacks ending with their target still clear), and no pass-on. The trace
   has an `OutrightKill` event.
+- `targetFactor` is new on 2026-12-23, optional, on a `simulation.skills` rule with an `impact` or a `rate`, never a shield's. It names the output with the
+  factor the enemy hit puts on the skill's own hits, 0 or more, read with that enemy as `enemy_target` (each its own in a mixed fight). Fights multiply `impact`
+  and `rate` by it, on the enemy being shot, in an area and on other targets, and not `statusRate`, a burn's or bleed's own damage. The output `impact` or
+  `rate` names is unchanged, so the skill's shown damage is too. It's for enemies that take less of one kind of damage (half of explosive damage on Hunters).
+  At 0 (from 2026-12-23; refused before) the hits still come when they would, deal nothing, and aren't heard as `skill_hit`; a repair they bring and a burn's or bleed's own
+  damage (`statusRate`) still come. A status a `rate` only carries doesn't.
 - `armorOnly`, `impactDelay`, `farImpactDelay`, `farFrom` and `cooldownAfter` are new on 2026-11-21 (ADR 0029), optional, on a
   `simulation.skills` rule. `armorOnly` (with an `impact`) stops each impact, on the enemy being shot, in an area or on other
   targets, at the enemy's armor: an enemy without armor takes nothing. `impactDelay` is the seconds (0 up to 10) from a use to
@@ -652,7 +661,7 @@ only to an id that exists in the same collection.
   `cycle` rule's key, of the same talent, and the rule gains only while the cycle shows this value (one of its phases') at the event; it takes no `whileArmorBelow`. Where no cycle drives the key, the gate is shut.
   A skill can't be held (`skillUse` `key`) on a cycle's key, which is never off (from 2026-11-26).
 - `noRenew` is new on 2026-11-25 (ADR 0041), optional, on a `buff` with an event (not `skill_out` or `skill_charge`) and a duration, and no `refreshOn`, `cooldownFromEnd` or `gainAtLockoutEnd`: a gain while it's on changes nothing
-  (no new time, no grant, and with a `count` no counted event), so it runs from the gain that turned it on. Held on each enemy (a `target_death` reset), it's each enemy's own.
+  (no new time, no grant, and with a `count` no counted event), so it runs from the gain that turned it on. From 2026-12-23 a `status` rule with `applyOnHit` takes it too (below). Held on each enemy (a `target_death` reset), it's each enemy's own.
 - `cutOn` and `cutGap` are new on 2026-12-22 (ADR 0077: Over the top), optional, on a `buff` with an event (not `skill_out` or `skill_charge`), a `duration` and an `every` longer than it.
   - `cutOn` is a simulator event, the rule's own `on` allowed. While the buff is off and cooling down, it ends the cooldown and starts nothing; while the buff is on, or with no cooldown running,
     it does nothing itself, and starts the buff if it's one of the rule's gains. With `anyEnemy`, an event that field widens (such as `grenade_hit`) is heard on any enemy; any other, on the enemy being shot alone.
@@ -700,8 +709,8 @@ only to an id that exists in the same collection.
   `whileKeys`, each held on each enemy (every rule on it cleared at `target_death`), so a fresh enemy can't set one off. An enemy the blast kills sets off its own blast the same way.
   `receiverFactor` (a stat, on a blast that deals damage): it multiplies the damage on each enemy reached, read as the blast lands in that enemy's state: the keys held on it (its Red), its
   target profile, and its distance's rules, as its own fire reads them; statuses and a zone mark stay the event enemy's. A value below 0 refuses the fight.
-- On a blast, from 2026-12-08 (ADR 0062: Binary Trigger's explosion), optional: `onTarget`, `true` on a blast with an `amount` and no
-  `receiverFactor`, on a weapon's hit event (not a kill or a skill's): its amount, read in the state after the event's own rules (so a key its
+- On a blast, from 2026-12-08 (ADR 0062: Binary Trigger's explosion), optional: `onTarget`, `true` on a blast with an `amount` (and, from
+  2026-12-23, a `receiverFactor` if it has one, which its own enemy's share takes too), on a weapon's hit event (not a kill or a skill's): its amount, read in the state after the event's own rules (so a key its
   `whileKeys` read on, spent by the event, no longer counts), lands on the event's own enemy too, if alive, the dummy included, and with one enemy at a time
   or no spacing, where it reaches nobody else. Its status and mark still go only to the others. An enemy it kills dies as to a status: the
   kill is settled after the event's other rules, so it's no weapon `kill` (gear talents hear it, as any status kill), and the shot that set
@@ -889,10 +898,10 @@ only to an id that exists in the same collection.
   - `skill_cooldown`: `grantAmount` (above 0, up to 1) of each skill's own cooldown comes off
     what's left of it; 1 is a reset (Skilled; Calculated's 10%).
   - `skill_cooldown_seconds`: `grantAmount` seconds (above 0, up to 600) come off (Tag Team's 6 s).
-  - A cooldown never ends before the event, and one that runs from a use's end
-    (`cooldownFromEnd`) never ends before that use does. A share is of the cooldown alone, not
+  - A cooldown never ends before the event. A share is of the cooldown alone, not
     the use. A stocked skill's next charge comes back sooner, and only that one. A skill not yet
-    used, one ready now, one used at this very moment and a shield that broke at it are untouched,
+    used, one ready now, one whose cooldown hasn't started (one still out, with `cooldownFromEnd`, or in its
+    `cooldownAfter`; from 2026-12-23), one used at this very moment and a shield that broke at it are untouched,
     so a rule on a skill's own impact or a shield's break can't redeploy or raise it at once.
 - `grantHoldDelay` is new on 2026-11-08 (P13: Skilled's banked reset), optional, on a `skill_cooldown`
   or `skill_cooldown_seconds` grant: seconds above 0, up to 60. When the rule fires with no skill
@@ -901,7 +910,8 @@ only to an id that exists in the same collection.
   used, or the shield's as it breaks. With a cooldown running it applies at once, as without the field.
   Each distinct grant is held once; firing again while the same grant is held adds nothing. A cooldown that starts at
   the very moment of the event isn't running yet, so a use whose own impact kills holds the reset and
-  takes it that delay later. Without the field, 0, nothing is held.
+  takes it that delay later. If a hive's refresh keeps the skill out longer, the landing moves with that skill's
+  cooldown. Without the field, 0, nothing is held.
 - `grantSkill` is new on 2026-12-04 (ADR 0053: In Plain Sight's Decoy reset), optional, on a `skill_cooldown` or
   `skill_cooldown_seconds` grant: a skill a simulation skill rule makes, not a shield, and without `grantHoldDelay` one
   whose cooldown runs from its use's end and has no stock (a cooldown starting at a use isn't cut at that moment). The
@@ -956,7 +966,7 @@ only to an id that exists in the same collection.
     2026-11-08, `skill_kill` and `skill_hit` never come, and their rules run without them: a key they
     gain stays driven, off unless another event gains it, and never takes the user's setting. The result
     names the talents with a rule on them.
-  - `chance` (above 0, up to 1; default 1) on a `buff` or `ready` rule with an event: an event that
+  - `chance` (above 0, up to 1; default 1) on a `buff` or `ready` rule with an event (and, from 2026-12-23, on a `status` rule with `applyOnHit`, below): an event that
     passes the rule's gates fires it with that chance, drawn from the fight's own seeded chance stream,
     so no other roll moves. A failed draw neither counts nor fires, and the rule's `every` doesn't start.
 - `requires` is new on trigger rules on 2026-11-08 (P13: Calculated), optional, on a `buff` or `ready`
@@ -1022,6 +1032,11 @@ only to an id that exists in the same collection.
   `hit`, `crit`, `headshot`, `body_hit` or `unarmored_hit` (from 2026-12-18 also `torso_hit`, `arm_hit` or `leg_hit`, ADR 0074). The status lands on the hit
   that triggers it, instead of arming so the next hit applies it (R38: Trauma's blind on
   the headshot and bleed on the body hit; Ignited, Sadist and Eyeless keep the next hit).
+  From 2026-12-23 such a rule also takes `chance` and `noRenew` (Dragon's Breath). With `chance`, each event that passes the rule's gates draws
+  once, from a stream of its own; a failed draw puts nothing on, counts nothing and starts no `every`; one that wins on an enemy immune to
+  the status does both. On `hit_pellet` and `crit_pellet` each pellet
+  draws. With `noRenew`, an event on an enemy that already has the status, from a talent or a skill, does nothing and draws nothing, so the
+  status runs out before the rule puts it on again. Without it, a hit renews the status.
 - `applyNow` (boolean), `onStatuses` (statuses) and `chanceStat` (a stat) are new on 2026-11-27 (ADR 0046: Ember Engine's Spontaneous
   Combustion), optional, on a `status` rule on `status_applied` with a duration, and no `count`, `every`, `within`, `whileKey`, `also` or
   `applyOnHit`; `applyNow` and `onStatuses` go together. Each status in `onStatuses` (distinct, known, not `any` and not the rule's own) that
@@ -1209,7 +1224,7 @@ only to an id that exists in the same collection.
     redirected share or a status tick. Gear talents hear those already. A skill's impact kill comes as `skill_kill`, so a weapon
     talent naming both hears each kill once; a gear talent's rule naming both hears a skill's kill as each, as it does on the enemy
     being shot.
-  - `skill_hit` (stage 3, ADR 0076: Veer Override): a skill's impact damaging another enemy, once for each enemy and moment, before a kill
+  - `skill_hit` (stage 3, ADR 0076: Veer Override): a skill's impact damaging another enemy, once for each enemy, skill and moment, before a kill
     it made. An area from another enemy that reaches the enemy being shot (a Shrapnel Trap's mines) isn't heard again there. A `buff` or `stacks` rule held on each enemy (a `target_death` reset or consume) gains on that enemy: a mark goes on the
     enemy hit, and holds there as the player moves on to it.
   - `grenade_hit` (ADR 0077 stage 2: Sledgehammer, Over the top): a grenade's burst damaging another enemy, once for each enemy, before a
@@ -1236,6 +1251,16 @@ only to an id that exists in the same collection.
 - `whileOtherSkillCooling` is new on 2026-11-26 (ADR 0044), optional, on a `buff` or `ready` rule on `skill_use`: the rule fires only while another slot's skill, or the shield in a
   shield build, has a running cooldown at the use. The slot just used never counts; a skill out whose cooldown starts at its end isn't cooling, and a stocked skill is while a
   charge is coming back. Read after the cooldown and before `chance`.
+- `notSkills` is new on 2026-12-23, optional, a list of distinct skills simulation skill rules make, on a `buff`, `stacks`, `ready` or
+  `status` rule with `skill_kill` or `skill_hit` as its `on` or one of its `also`. The rule passes over a `skill_kill` or `skill_hit` one of them made, on the enemy
+  being shot and, with `anyEnemy`, on any other: it gains, counts, draws, cools down and clears nothing. Its other events are
+  unchanged. (`skill_hit` since later that day: for Spark, Tag Team and In Sync, which hear skills' scripts, and so not a cloud a talent rule deals.) It's for a talent whose source leaves out kills by agents the player owns (`myTriggeredByRuleAgentsOwnedAgents FALSE`:
+  Outsider, Preservation and Ignited), listing the skills that damage through one, such as a turret or a drone. All of a listed
+  skill's kills count as its own, those by its status's ticks on the enemy being shot included.
+- `notTicksOf` is new on 2026-12-23, optional, on a rule of the same kinds hearing `skill_kill`: a list of distinct skills whose simulation rule has a `statusRate`,
+  none also in `notSkills`. The rule passes over a `skill_kill` made by a tick of a listed skill's own burn, bleed or poison, which only
+  ever comes on the enemy being shot. Kills by the skill's other damage still count. It's for a talent that hears only what a skill's
+  script or agent does itself (Skilled, Tech Support), as a tick comes from the status's own rule.
 - `gainPerSkill` is new on 2026-12-04 (ADR 0052: Camaraderie), optional, a list of distinct skills simulation skill rules make, on a
   `stacks` rule on `target_death` whose `whileKey` is the key of a `buff` held on each enemy (the mark, the only rule on that key), with
   no `whileValue`, no `also`, and no other rule on its own key. At a
@@ -1499,13 +1524,15 @@ only to an id that exists in the same collection.
       end, up to that share of max armor in all the player's bonus armor.
   - **Other fights,** and static and preview results, don't read it.
 - `simulation.skillExplosions` is new on 2026-12-11 (ADR 0067: Explosive Delivery), optional: a list of `{ "talent", "agents", "amount",
-  "delay", "within", "full", "edge", "beyond", "every", "lockoutSkills", "lockout" }`.
+  "delay", "within", "full", "edge", "beyond", "every", "lockoutSkills", "lockout", "receiverFactor" }`.
   - **Fields:**
     - `agents` is the skills that set it off, as `skillAgents`' are: `{ "skill", "seconds" }`, each skill once, `seconds` the life of
       what's thrown where its use's window isn't it.
     - `amount` is a stat, the damage. `delay` is seconds after the use, from 0 up to 60. `within` is metres, above 0 up to 50.
     - Optional: `full`, the metres within which it's whole (0); `edge`, the share at `within`, from 0 to 1 (1); `beyond`, metres (0); `every`,
       seconds, from 0.5 up to 60 (none); `lockoutSkills`, some of the row's skills, with `lockout`, above 0 and up to 60 seconds.
+    - `receiverFactor` is new on 2026-12-23, optional: a stat multiplying the damage on each enemy hit, read as it lands in that enemy's state,
+      as a blast's is (its `enemy_target`, so half of explosive damage on Hunters). A value below 0 refuses the fight.
   - **Rows:** one a talent.
   - **In driven fights with skills, with the talent:** each use of a named skill explodes `delay` seconds later, for the `amount` of the state
     it's used in, as the player's own damage (no skill hit; a kill counts as a status's).
@@ -1516,7 +1543,7 @@ only to an id that exists in the same collection.
     - **With `every`** it goes off again that often, for the same damage, while the use's agent runs.
   - **Other fights,** and static and preview results, don't read it.
 - `simulation.grenades` is new on 2026-12-21 (ADR 0077), optional: a list of `{ "id", "name", "damage", "armorStat", "within", "full", "edge",
-  "radiusStat", "fuse", "throw", "ready", "capacity", "capacityStat", "statuses", "leavesOut", "scatter" }`.
+  "radiusStat", "fuse", "throw", "ready", "capacity", "capacityStat", "statuses", "leavesOut", "scatter", "receiverFactor" }`.
   - **Fields:**
     - `id` names the grenade, once in the list, for a fight's `grenade` option; `name` is shown in the result.
     - `damage` is a stat, the damage at the centre, read from the state as each throw ends. Optional `armorStat` is a stat adding to the
@@ -1529,6 +1556,8 @@ only to an id that exists in the same collection.
       starts, up to 20 in all.
     - `statuses` is new on 2026-12-22 (ADR 0078), optional: a list of `{ "status", "duration" }`, each a fight status, once, for seconds
       above 0 up to 60. A row with statuses may leave out `damage`; it then has no `full`, `edge` or `armorStat`.
+    - `receiverFactor` is new on 2026-12-23, optional, with a `damage`: a stat multiplying the damage on each enemy hit, as a blast's does. The
+      grenade's mini grenades, second hits (`grenadeExtraHits`) and fireworks (`grenadeFireworks`) take it as they land, and its statuses don't.
     - `leavesOut` is new on 2026-12-22 (ADR 0078), optional: text naming what fights leave out of the grenade, shown in the result.
     - `scatter` is new on 2026-12-22 (ADR 0078 stage 7: the cluster grenade), optional, on a row with `damage` and no `statuses`: `{ "off",
       "pieces", "delays" }`. `off` is metres from the enemy to where the grenade lands, 0 (the default) up to 50. `pieces` is 1 to 20 of
@@ -1690,6 +1719,12 @@ only to an id that exists in the same collection.
     doesn't land.
   - It needs enemy fire. The result has `incoming.delayed` (`seconds`, `held`, `removed`, `landed`), `DelayedDamage` events, and a note naming the
     talent. Other fights don't read the row.
+- `simulation.shieldImmunities` is new on 2026-12-23 (Vanguard), optional: a list of `{ "talent", "duration", "every" }`, one row a talent.
+  `duration` is above 0 up to 600 seconds and `every` from `duration` up to 600. In driven fights with a shield, a raised shield takes no damage
+  for `duration` from its raise, at the fight's start or as its cooldown ends, unless the last raise that gave this was under `every` seconds
+  before; that one doesn't restart the wait. A hit then takes 0 from the shield: it's in the trace as a `ShieldHit` of 0, and no talent hears it as a
+  `shield_hit`. A talent's drain (Symbiosis) takes nothing then either. Hits that miss the shield aren't modeled. The fight names the talent. Other
+  fights don't read the row. A fight with two such talents is refused (`shield-immunity-conflict`).
 - `simulation.selfStatuses` is new on 2026-12-22 (ADR 0080: Payment in Kind), optional: a list of `{ "talent", "stacks", "status", "delay",
   "seconds", "period", "share" }`, one row a talent. `stacks` is the key of one of the talent's own `stacks` rules, `status` a fight status,
   `delay` 0 to 60, `seconds` above 0 up to 60, `period` 0.05 up to `seconds`, and `share` above 0 up to 1. A fight with two such talents is

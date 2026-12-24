@@ -159,7 +159,7 @@ public sealed class StatusTriggerStateResistanceTests
             .ToDictionary(path => Path.GetFileName(path), path => (ReadOnlyMemory<byte>)File.ReadAllBytes(path));
         var original = Assert.IsType<CompiledPackExpressions>(PackValidator.Load(files).Compiled);
         var rules = original.Pack.Simulation.Triggers.Where(rule => rule.Talent is "weapon_talent_ignited" or "weapon_talent_sadist")
-            .Select(rule => rule with { Also = [], AnyEnemy = false, On = on, Count = 0 }).ToImmutableArray();
+            .Select(rule => rule with { Also = [], NotSkills = [], AnyEnemy = false, On = on, Count = 0 }).ToImmutableArray();
         var pack = original with { Pack = original.Pack with { Simulation = original.Pack.Simulation with { Triggers = rules } } };
         var state = new StatusTriggerState(pack, rules);
         state.Hold(new TargetStatuses { Resistances = new Dictionary<string, double> { ["burning"] = burning, ["bleeding"] = bleeding } });
