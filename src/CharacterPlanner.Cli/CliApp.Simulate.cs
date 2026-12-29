@@ -199,6 +199,7 @@ internal static partial class CliApp
                     case "peekSeconds": options = options with { PeekSeconds = Number(value, name, DummyFightOptions.MinimumCoverPhase, DummyFightOptions.MaximumCoverPhase) }; break;
                     case "openSeconds": options = options with { OpenSeconds = Number(value, name, DummyFightOptions.MinimumCoverPhase, DummyFightOptions.MaximumCoverPhase) }; break;
                     case "coverSeconds": options = options with { CoverSeconds = Number(value, name, DummyFightOptions.MinimumCoverPhase, DummyFightOptions.MaximumCoverPhase) }; break;
+                    case "holdReload": options = options with { HoldReload = Flag(value, name) }; break;
                     // A percentage of the normal enemy hit chance, as the desktop's "Hit chance while peeking" field takes it.
                     case "peekHitPercent": options = options with { PeekHitShare = Number(value, name, 0, 100) / 100 }; break;
                     case "enemiesAtOnce": options = options with { EnemiesAtOnce = (int)Whole(value, name, DummyFightOptions.MinimumEnemiesAtOnce, DummyFightOptions.MaximumEnemiesAtOnce) }; break;
@@ -236,6 +237,8 @@ internal static partial class CliApp
             { throw Invalid("A cover cycle takes 'peekSeconds' or 'openSeconds', not both"); }
             if (options.HasCoverCycle != (options.CoverSeconds is not null))
             { throw Invalid("A cover cycle needs 'peekSeconds' and 'coverSeconds' together, or 'openSeconds' and 'coverSeconds'"); }
+            if (options.HoldReload && !options.HasCoverCycle)
+            { throw Invalid("'holdReload' needs a cover cycle"); }
             if (options.PeekHitShare is not null && !options.HasCoverCycle)
             { throw Invalid("'peekHitPercent' needs a cover cycle"); }
             if (options.IncludeIncoming && options.PeekSeconds is not null && options.PeekHitShare is null)

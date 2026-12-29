@@ -58,8 +58,11 @@ public sealed class MarksOnEnemiesRowsTests : FightTests
     public void TheCommittedPackCarriesR225ToR227sRows()
     {
         var pack = CommittedPack().Pack;
-        Assert.Equal([("opportunistic_target_active", "opportunistic_damage_taken_factor"), ("ostracize_marked", "ostracize_marked_damage_factor"),
-            ("septic_shock_nine_stacks", "septic_shock_damage_taken_factor"), ("veer_override_mark_active", "veer_override_damage_taken_factor"), ("weakest_link_target_active", "weakest_link_damage_taken_factor")], pack.Simulation.TakenFactors.Select(row => (row.Key, row.Stat)).Order());
+        Assert.Equal([("mosquito_song_active", "mosquito_song_armor_taken_factor"), ("opportunistic_target_active", "opportunistic_damage_taken_factor"), ("ostracize_marked", "ostracize_marked_damage_factor"),
+            ("septic_shock_nine_stacks", "septic_shock_damage_taken_factor"), ("sledgehammer_target_marked", "sledgehammer_armor_taken_factor"), ("strike_order_mark_active", "strike_order_damage_taken_factor"), ("veer_override_mark_active", "veer_override_damage_taken_factor"),
+            ("weakest_link_target_active", "weakest_link_damage_taken_factor")], pack.Simulation.TakenFactors.Select(row => (row.Key, row.Stat)).Order());
+        // Only Mosquito Song's and Sledgehammer's (R289) are on armor alone.
+        Assert.Equal(["mosquito_song_active", "sledgehammer_target_marked"], pack.Simulation.TakenFactors.Where(row => row.ArmorOnly).Select(row => row.Key).Order(StringComparer.Ordinal));
         // The rules that place the marks: Opportunistic's two on each pellet, Veer Override's on skill hits, Ostracize's count and mark.
         string[] talents = ["gear_talent_opportunistic", "gear_talent_perfect_opportunistic", "gear_talent_veer_override", "gear_talent_ostracize"];
         Assert.Equal([("gear_talent_opportunistic", "opportunistic_target_active", "hit_pellet", "buff"),

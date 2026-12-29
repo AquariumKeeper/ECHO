@@ -88,7 +88,8 @@ public sealed class ExplosiveReceiverTests : FightTests
     {
         var rows = CommittedPack().Pack.Simulation;
         Assert.Equal(["grenade_cluster", "grenade_concussion", "grenade_fragmentation"], rows.Grenades.Where(row => row.ReceiverFactor == Factor).Select(row => row.Id).Order(StringComparer.Ordinal));
-        Assert.All(rows.Grenades, row => Assert.True(row.ReceiverFactor is "" or Factor));
+        // The Incendiary Grenade has fire's factor instead (FireDamageRowsTests).
+        Assert.All(rows.Grenades, row => Assert.True(row.ReceiverFactor is "" or Factor || (row.Id, row.ReceiverFactor) == ("grenade_incendiary", "enemy_target_fire_damage_factor")));
         Assert.Equal(2, rows.SkillExplosions.Length);
         Assert.All(rows.SkillExplosions, row => Assert.Equal(Factor, row.ReceiverFactor));
         Assert.Equal(["weapon_talent_binary_trigger", "weapon_talent_regicide"], rows.Blasts.Where(row => row.ReceiverFactor == Factor).Select(row => row.Talent).Order(StringComparer.Ordinal));

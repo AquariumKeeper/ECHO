@@ -1635,6 +1635,24 @@ public sealed partial class IncomingFightTests
     }
 
     [Fact]
+    public void AHeldReloadWaitsUntilTheMagazineIsEmpty()
+    {
+        // The same fight holding reloads: ten shots over four peeks, none topped up behind cover. The one at 13.5 s empties the magazine, so the
+        // reload comes as the next shot is due, at 14.5 s, carries on behind cover (16 to 18 s) and ends at 16.5 s.
+        var fixture = Fixture(changes: [("character_health", "1000")]);
+        var result = Run(fixture, Cover(2.5, 2) with { Duration = 20, IncludeIncoming = false, HoldReload = true });
+        Assert.Equal(new[] { 0, 1, 2, 4.5, 5.5, 6.5, 9, 10, 11, 13.5, 18, 19 }, result.FirstFightEvents.Where(e => e.Kind == DummyEventKind.Shot).Select(e => e.Time));
+        Assert.Equal(new[] { 14.5 }, result.FirstFightEvents.Where(e => e.Kind == DummyEventKind.ReloadStarted).Select(e => e.Time));
+        Assert.Contains(result.Limitations, note => note.Contains("Behind cover the weapon doesn't fire, and a magazine is kept until it's empty before it reloads", StringComparison.Ordinal));
+        // One emptied just before cover still reloads at the boundary, as without the option.
+        var emptied = Fixture(changes: [("character_health", "1000"), ("equipped_weapon_magazine_size", "3")]);
+        var options = Cover(2.5, 2.5) with { Duration = 8, IncludeIncoming = false };
+        Assert.Equal(Run(emptied, options).FirstFightEvents, Run(emptied, options with { HoldReload = true }).FirstFightEvents);
+        // It's a cover cycle's option alone.
+        Assert.Throws<ArgumentException>(() => Run(fixture, Options with { DriveSimpleBuffs = true, HoldReload = true }));
+    }
+
+    [Fact]
     public void WaitingForTheNextTargetDoesNotSleepThroughACoverReload()
     {
         // The shot at 0 s kills, and the next target arrives at 3 s, behind cover (2.5 to 4.5 s). The part-used magazine still

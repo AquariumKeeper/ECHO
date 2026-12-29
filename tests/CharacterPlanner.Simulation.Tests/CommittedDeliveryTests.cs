@@ -366,9 +366,10 @@ public sealed class CommittedDeliveryTests : FightTests
     public void CommittedFrenzyStartsWhenTheReloadCompletes()
     {
         // R37: Frenzy's 9 s buff starts at the reload's completion, so it runs while firing instead of partly during the reload
-        // (ShadeTech's probe on a Stoner LMG: uptime 261 s to 288 s, total DPS 754,406 to 907,917).
+        // (ShadeTech's probe on a Stoner LMG: uptime 261 s to 288 s, total DPS 754,406 to 907,917). Since empty-reload.candidate.1 only a
+        // reload from empty counts, which every reload here is.
         var pack = CommittedPack();
-        Assert.All(pack.Pack.Simulation.Triggers.Where(trigger => trigger.Key == "frenzy_active"), trigger => Assert.Equal("reload_end", trigger.On));
+        Assert.All(pack.Pack.Simulation.Triggers.Where(trigger => trigger.Key == "frenzy_active"), trigger => Assert.Equal("reload_empty_end", trigger.On));
         var old = Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(pack.Pack with
         {
             Simulation = pack.Pack.Simulation with
@@ -2763,8 +2764,8 @@ public sealed class CommittedDeliveryTests : FightTests
     [InlineData("weapon_talent_perfect_close_personal")]
     public void CommittedClosePersonalGainsOnKillsWithinItsRange(string talent)
     {
-        // Close & Personal's row is a buff on kill within 7 m. Driven fights used to refuse the range (trigger-unsupported); a kill
-        // now gains it where the enemy is within 7 m, not at 10 m, and with no fight distance the range is taken as met, with a note.
+        // Close & Personal's row is a buff on kill within 9 m (7 m until empty-reload.candidate.1). Driven fights used to refuse the range (trigger-unsupported); a kill
+        // now gains it where the enemy is within 9 m, not at 10 m, and with no fight distance the range is taken as met, with a note.
         var pack = CommittedPack();
         var item = pack.Pack.Items.First(entry => entry.TalentSlots.Any(slot => slot.Choices.Contains(talent)));
         var build = Equip(pack.Pack, item.ID).WithTalentSelection(item.Slot, item.TalentSlots.First(slot => slot.Choices.Contains(talent)).ID, talent);

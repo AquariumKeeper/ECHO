@@ -14,8 +14,8 @@ public sealed partial class WeaponTalentTests
         ["Pakhan"] = (["primary_weapon_pakhan", "secondary_weapon_pakhan"], ["primary_weapon", "secondary_weapon"], "magazine_size_percent"),
         ["Eagle's Strike / Tenacity"] = (["primary_weapon_eagle_bearer", "secondary_weapon_eagle_bearer"], ["primary_weapon", "secondary_weapon"], "accuracy"),
         ["Restrained"] = (["sidearm_tempest"], ["sidearm"], "weapon_damage_multiplier"),
-        ["Ortiz Assault Interface"] = (["primary_weapon_vindicator", "secondary_weapon_vindicator"], ["primary_weapon", "secondary_weapon"], "weapon_damage_multiplier"),
-        ["Binary Trigger"] = (["primary_weapon_merciless", "secondary_weapon_merciless"], ["primary_weapon", "secondary_weapon"], "weapon_damage_multiplier"),
+        ["Ortiz Assault Interface"] = (["primary_weapon_vindicator", "secondary_weapon_vindicator"], ["primary_weapon", "secondary_weapon"], "projectile_weapon_damage_multiplier"),
+        ["Binary Trigger"] = (["primary_weapon_merciless", "secondary_weapon_merciless"], ["primary_weapon", "secondary_weapon"], "projectile_weapon_damage_multiplier"),
         ["Startling"] = (["primary_weapon_vertigo", "secondary_weapon_vertigo"], ["primary_weapon", "secondary_weapon"], "dtoc"),
     };
 
@@ -247,8 +247,9 @@ public sealed partial class WeaponTalentTests
         var baseline = Resolve(G51WithoutTalent(b, "Binary Trigger", "primary_weapon"), On("primary_weapon"));
         var active = Resolve(b, On("primary_weapon", ("binary_trigger_empowered_shot", "true")));
         Near(baseline.Calculation.Stats.Of("weapon_damage_multiplier"), 1.25, 1e-12, "Glass Cannon multiplier");
-        Near(active.Calculation.Stats.Of("weapon_damage_multiplier"), 1.25 * 6, 1e-12, "composed multiplier");
-        HasContribution(active, "weapon_damage_multiplier", TalentId("Binary Trigger"), 5, "Binary Trigger");
+        Near(active.Calculation.Stats.Of("weapon_damage_multiplier"), 1.25, 1e-12, "Glass Cannon multiplier, beside the bullets' own");
+        Near(active.Calculation.Stats.Of("projectile_weapon_damage_multiplier"), 6, 1e-12, "bullets' multiplier");
+        HasContribution(active, "projectile_weapon_damage_multiplier", TalentId("Binary Trigger"), 5, "Binary Trigger");
         Near(active.Calculation.Stats.Of("equipped_weapon_damage"), baseline.Calculation.Stats.Of("equipped_weapon_damage") * 6, 1e-8, "weapon damage preview");
     }
 

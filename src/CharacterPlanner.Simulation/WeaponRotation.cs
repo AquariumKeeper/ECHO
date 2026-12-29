@@ -237,13 +237,14 @@ public sealed class WeaponRotation
 
     /// <summary>Entering cover (ADR 0009) reloads the weapon in hand when its magazine isn't full; holstered weapons never
     /// reload themselves. Swapping when empty, a magazine stays as it is, so the weapon empties and the swap comes, unless the
-    /// caller doesn't allow the swap (a raised shield barring the other weapon). Null when there's nothing to reload.</summary>
-    internal WeaponAction? CoverReload(double time, bool swapAllowed = true)
+    /// caller doesn't allow the swap (a raised shield barring the other weapon). With <paramref name="hold"/> a magazine with rounds left
+    /// is never reloaded here. Null when there's nothing to reload.</summary>
+    internal WeaponAction? CoverReload(double time, bool swapAllowed = true, bool hold = false)
     {
         if (!double.IsFinite(time) || time < ReadyAt) { throw new ArgumentOutOfRangeException(nameof(time)); }
         var weapon = weapons[active];
         // Against the magazine as loaded: a state's larger magazine alone doesn't start a reload.
-        if (weapon.NoReload || ammo[active] >= capacity[active] || mode == WeaponSwapMode.WhenEmpty && swapAllowed) { return null; }
+        if (weapon.NoReload || ammo[active] >= capacity[active] || mode == WeaponSwapMode.WhenEmpty && swapAllowed || hold && !Empty(active, ammo[active])) { return null; }
         var reload = Timing(weapon).Reload;
         var next = time + reload;
         if (!double.IsFinite(next) || reload > 0 && next <= time) { throw new SimulationException("time-not-advancing", "Cover reload cannot advance time"); }

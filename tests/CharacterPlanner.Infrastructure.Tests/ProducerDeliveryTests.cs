@@ -35,16 +35,16 @@ public sealed class ProducerDeliveryTests
     [Fact]
     public void AdoptedDeliveryMatchesItsPinnedManifestAndEveryOutput()
     {
-        Assert.Equal("d44057cbff8379f4158d70fa3bd0f782e6f759bd96f4d42f51adac0b050f7cea", Hash(Path.Combine(Pack, "manifest.json")));
-        Assert.Equal("395cf46f52559cc562c3bfb0edf5d7d5ba402a510483ac25d1b05edfa7819071", Hash(Path.Combine(Delivery, "assembly.json")));
+        Assert.Equal("98fac51b7e060320998893314f5a45046a33b40e066bee229c5dfca6351cc2bc", Hash(Path.Combine(Pack, "manifest.json")));
+        Assert.Equal("3046807db54fd6e64ff51f804beba3ac4a64d66039694162c3d2841edbf975f8", Hash(Path.Combine(Delivery, "assembly.json")));
         using var assembly = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Delivery, "assembly.json")));
         Assert.True(assembly.RootElement.GetProperty("complete_pack_assembled").GetBoolean());
         Assert.False(assembly.RootElement.GetProperty("complete_native_source_derivation").GetBoolean());
         var outputs = assembly.RootElement.GetProperty("outputs").EnumerateObject().ToArray();
-        Assert.Equal(49, outputs.Length);
+        Assert.Equal(52, outputs.Length);
         var evidence = outputs.Where(output => output.Name.StartsWith(Evidence, StringComparison.Ordinal)).ToArray();
-        Assert.Equal(24, evidence.Length);
-        Assert.Equal("ee36023371c69891dae54566b6a178b0c7cd25413cc75c12800eecfcd43cbe1f",
+        Assert.Equal(27, evidence.Length);
+        Assert.Equal("e99a9b72f8d87e239ec999eb0d6bd878f9f90aedd38c327560a2562f392e2607",
             evidence.Single(output => output.Name == Evidence + "packet.json").Value.GetProperty("sha256").GetString());
         var adopted = outputs.Except(evidence).ToArray();
         foreach (var output in adopted)
@@ -69,12 +69,12 @@ public sealed class ProducerDeliveryTests
         using var report = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Delivery, "reports", "talent-overlay.json")));
         var root = report.RootElement;
         Assert.True(root.GetProperty("ok").GetBoolean());
-        Assert.Equal("d44057cbff8379f4158d70fa3bd0f782e6f759bd96f4d42f51adac0b050f7cea", root.GetProperty("pack_manifest_sha256").GetString());
-        // This sits on the adopted sticky-blast.candidate.1.
-        Assert.Equal("22553890d1e35dcd52948502b2de1b73b679d8b1cd997c39cffb878ec7db3a05", root.GetProperty("base_manifest_sha256").GetString());
+        Assert.Equal("98fac51b7e060320998893314f5a45046a33b40e066bee229c5dfca6351cc2bc", root.GetProperty("pack_manifest_sha256").GetString());
+        // This sits on the adopted r290.candidate.1.
+        Assert.Equal("d0b12d8fccf29ba1c44bc3f512325e19787cc526bf8f51ceda1d85a9859965f9", root.GetProperty("base_manifest_sha256").GetString());
         Assert.Equal(Hash(Path.Combine(Delivery, "overlay-plan.json")), root.GetProperty("overlay_plan_sha256").GetString());
-        // Explosive damage's receiverFactor on seven rows, six stats' texts, and eight talents' coverage.
-        Assert.Equal(21, root.GetProperty("changes").GetArrayLength());
+        // Fifteen specialization nodes' effects in four trees, a stat, three settings and one's text, and four rules.
+        Assert.Equal(13, root.GetProperty("changes").GetArrayLength());
         Assert.True(root.GetProperty("assets_sha256_unchanged").GetBoolean());
         Assert.True(root.GetProperty("presentation_and_share_bytes_unchanged").GetBoolean());
         // Every row of these collections that differs from the base or is new is one the plan names, and every one it names does; a row is gone exactly when the
@@ -120,14 +120,18 @@ public sealed class ProducerDeliveryTests
         var plan = JsonNode.Parse(File.ReadAllBytes(Path.Combine(Delivery, "overlay-plan.json")))!;
         foreach (var change in plan["changes"]!.AsArray().Where(change => change!["document"]!.GetValue<string>() == file).Reverse())
         {
-            var collection = adopted[change!["collection"]!.GetValue<string>()]!;
+            // A dotted name is a path (templates.attributeSlots.gloves_6): its last part is the collection, in the object the rest lead to.
+            var path = change!["collection"]!.GetValue<string>().Split('.');
+            var name = path[^1];
+            var holder = path[..^1].Aggregate(adopted, (node, part) => node[part]!).AsObject();
+            var original = path.Aggregate((JsonNode?)before, (node, part) => node?[part]);
+            var collection = holder[name]!;
             // A single object (the armor kit, R127) is replaced whole, matched by nothing; one an overlay created goes.
             if (collection is JsonObject whole && change["match"]!.AsObject().Count == 0)
             {
                 Assert.True(JsonNode.DeepEquals(whole, change["after"]));
-                var named = change["collection"]!.GetValue<string>();
-                if (change["before"] is { } prior) { adopted[named] = prior.DeepClone(); }
-                else { adopted.AsObject().Remove(named); }
+                if (change["before"] is { } prior) { holder[name] = prior.DeepClone(); }
+                else { holder.Remove(name); }
                 continue;
             }
             // Curves are keyed by id, each holding its points.
@@ -144,15 +148,14 @@ public sealed class ProducerDeliveryTests
             if (change["op"]!.GetValue<string>() == "remove")
             {
                 Assert.DoesNotContain(rows, row => JsonNode.DeepEquals(row, change["before"]));
-                rows.Insert(before[change["collection"]!.GetValue<string>()]!.AsArray().Select((row, at) => (row, at)).Single(entry => JsonNode.DeepEquals(entry.row, change["before"])).at, change["before"]!.DeepClone());
+                rows.Insert(original!.AsArray().Select((row, at) => (row, at)).Single(entry => JsonNode.DeepEquals(entry.row, change["before"])).at, change["before"]!.DeepClone());
                 continue;
             }
             var index = rows.Select((row, at) => (row, at)).Single(entry => JsonNode.DeepEquals(entry.row, change["after"])).at;
             if (change["op"]!.GetValue<string>() == "append") { rows.RemoveAt(index); }
             else { rows[index] = change["before"]!.DeepClone(); }
-            // A collection an overlay created (R88 to R91's blasts, spreads and passOns) goes with its last row.
-            var name = change["collection"]!.GetValue<string>();
-            if (rows.Count == 0 && before[name] is null) { adopted.AsObject().Remove(name); }
+            // A collection an overlay created (R88 to R91's blasts, spreads and passOns, or an attribute template) goes with its last row.
+            if (rows.Count == 0 && original is null) { holder.Remove(name); }
         }
         Assert.True(JsonNode.DeepEquals(before, adopted), $"{file} changed beyond its overlay's rows");
     }
@@ -170,7 +173,9 @@ public sealed class ProducerDeliveryTests
         // counts are numeric inputs. R235 added Boomerang's bonus shot, R243 The Chatterbox's refill,
         // and R245 St. Elmo's Engine's shock rounds; R262 Reassigned's four kinds of rounds, and
         // catharsis-apex.candidate.1 Vicious Cycle's cloud and its repair, and r279.candidate.1 Apex Engine's cooldown cut.
-        Assert.Equal(172, selectors.Count);
+        // y8s4-gear.candidate.1 added Helping Hand's mark and Strike Order's three keys, and y8s4-weapons.candidate.1 Convergent's four and
+        // Technophobia's target, and sentinel-blizzard.candidate.1 Subjugate's three.
+        Assert.Equal(187, selectors.Count);
         using var presentation = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Pack, "presentation.json")));
         var sections = presentation.RootElement.GetProperty("layout").GetProperty("assumptionSections")
             .EnumerateArray().Select(section => section.GetProperty("name").GetString()).ToArray();

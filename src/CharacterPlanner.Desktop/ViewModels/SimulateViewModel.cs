@@ -31,6 +31,7 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
     private string? message;
     private bool enemiesShrink;
     private bool leaveCover;
+    private bool holdReload;
     private string fightLength = "60", fights = "500", swaps = NoSwaps, swapTime = "1", distance = "", seed = "1", pickupDelay = "2", pickupChance = "100", clearKills = "", peekSeconds = "", coverSeconds = "", peekHitPercent = "", enemiesAtOnce = "", armorKits = "", armorKitAtPercent = "", focusSeconds = "", enemySpacing = "";
     private bool averageFight, incoming, includeSkills, includeShield, captureEvents;
     private bool driveBuffs = true;
@@ -173,6 +174,8 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
     public bool EnemiesShrink { get => enemiesShrink; set { if (SetProperty(ref enemiesShrink, value)) { Check(); } } }
     /// <summary>The open cover cycle (ADR 0049): the peek time is spent in the open, shooting, and the fight starts behind cover.</summary>
     public bool LeaveCover { get => leaveCover; set { if (SetProperty(ref leaveCover, value)) { Check(); } } }
+    /// <summary>With a cover cycle, a magazine with rounds left isn't reloaded behind cover: the reload waits until it's empty.</summary>
+    public bool HoldReload { get => holdReload; set { if (SetProperty(ref holdReload, value)) { Check(); } } }
     /// <summary>Seconds on each enemy before moving to the next (ADR 0011); empty to shoot each until it dies. There is no default.</summary>
     public string FocusSeconds { get => focusSeconds; set { if (SetProperty(ref focusSeconds, value ?? "")) { Check(); } } }
     /// <summary>The armor kits carried (ADR 0010); empty for none.</summary>
@@ -298,7 +301,7 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
         Invalidate(null);
         Problem = Validate(FightLength, Fights, SwapTime, Distance, pickupDelay: PickupDelay, pickupChance: PickupChance, clearKills: ClearKills,
             peekSeconds: PeekSeconds, coverSeconds: CoverSeconds, peekHitPercent: PeekHitPercent, incoming: Incoming, enemiesAtOnce: EnemiesAtOnce,
-            armorKits: ArmorKits, armorKitAtPercent: ArmorKitAtPercent, focusSeconds: FocusSeconds, enemySpacing: EnemySpacing, leaveCover: LeaveCover);
+            armorKits: ArmorKits, armorKitAtPercent: ArmorKitAtPercent, focusSeconds: FocusSeconds, enemySpacing: EnemySpacing, leaveCover: LeaveCover, holdReload: HoldReload);
         if (Problem is not null) { return; }
         var cover = PeekSeconds.Trim().Length > 0;
         var enemies = EnemiesAtOnce.Trim().Length > 0;
@@ -435,6 +438,7 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
             PeekSeconds = LeaveCover ? null : Optional(PeekSeconds),
             OpenSeconds = LeaveCover ? Optional(PeekSeconds) : null,
             CoverSeconds = Optional(CoverSeconds),
+            HoldReload = HoldReload,
             PeekHitShare = Optional(PeekHitPercent) / 100,
             EnemiesAtOnce = EnemyCount(),
             EnemiesShrink = EnemiesShrink,
@@ -558,7 +562,7 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
     public static string? Validate(string fightLength, string fights, string swapTime, string distance, IFormatProvider? culture = null,
         string pickupDelay = "2", string pickupChance = "100", string clearKills = "",
         string peekSeconds = "", string coverSeconds = "", string peekHitPercent = "", bool incoming = false, string enemiesAtOnce = "",
-        string armorKits = "", string armorKitAtPercent = "", string focusSeconds = "", string enemySpacing = "", bool leaveCover = false)
+        string armorKits = "", string armorKitAtPercent = "", string focusSeconds = "", string enemySpacing = "", bool leaveCover = false, bool holdReload = false)
     {
         culture ??= CultureInfo.CurrentCulture;
         if (!double.TryParse(fightLength.Trim(), NumberStyles.Float, culture, out var seconds) || !double.IsFinite(seconds) || seconds <= 0 || seconds > SimulationLimits.MaximumFightDuration)
@@ -586,6 +590,7 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
         var peekHit = peekHitPercent.Trim().Length > 0;
         if (peekHit && !peek) { return "The hit chance while peeking needs a cover cycle: set the peek time and the cover time"; }
         if (leaveCover && !peek) { return "Leaving cover to shoot needs a cover cycle: set the peek time (here, the time in the open) and the cover time"; }
+        if (holdReload && !peek) { return "Holding reloads until empty needs a cover cycle: set the peek time and the cover time"; }
         // Leaving cover, the player doesn't peek: enemy fire lands at its normal chance in the open (ADR 0049).
         if (incoming && peek && !peekHit && !leaveCover) { return "A cover cycle under incoming fire needs the hit chance while peeking"; }
         if (enemiesAtOnce.Trim() is { Length: > 0 } group && (!int.TryParse(group, NumberStyles.None, culture, out var enemies) ||

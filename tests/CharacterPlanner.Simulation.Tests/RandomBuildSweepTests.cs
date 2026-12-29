@@ -167,6 +167,8 @@ public sealed class RandomBuildSweepTests : FightTests
                     new() { When = SkillUseCondition.EnemiesAtLeast, Count = 2 }, new SkillUseCondition()))
             };
         }
+        // Drawn last, so the other choices stay as they were.
+        if (cover < 2 && draw.Chance(0.4)) { options = options with { HoldReload = true }; }
         return options;
     }
 

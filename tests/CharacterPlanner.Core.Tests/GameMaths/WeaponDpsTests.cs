@@ -60,7 +60,8 @@ public sealed class WeaponDpsTests
         foreach (var phase in new[] { "early", "late" })
         {
             r = Stats(b, Context(("weapon_slot", "primary_weapon"), ("boiling_point_phase", phase)));
-            var probability = phase == "late" ? .6 : 0;
+            // Every late hit is forced critical, past the 60% cap (boiling-point.candidate.1).
+            var probability = phase == "late" ? 1 : 0;
             CloseTo(r.Of("effective_critical_hit_chance"), probability, 1e-12);
             CloseTo(r.Of("equipped_weapon_average_bodyshot_damage"), r.Of("equipped_weapon_damage") * (1 + probability * .25), 1e-8);
         }

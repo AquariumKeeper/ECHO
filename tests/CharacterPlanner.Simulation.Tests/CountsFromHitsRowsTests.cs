@@ -121,13 +121,14 @@ public sealed class CountsFromHitsRowsTests : FightTests
     }
 
     [Fact]
-    public void PrecisionStrikesBonusReachesSkillDamage()
+    public void PrecisionStrikesBonusStaysOffATurret()
     {
-        // R221: with an Assault Turret, under enemy fire at 0%, at 25 and 15 m in turn.
+        // R221: with an Assault Turret, under enemy fire at 0%, at 25 and 15 m in turn. A turret deals its damage as its own agent, so since
+        // proxy-bonus.candidate.1 the bonus isn't its (R221 had 81,483). The figure still differs from the one without the talent, as the weapon's kills fall at other times.
         DummyFightResult Turret(params (string Slot, string Talent)[] talents) =>
             R221Fight(R221Build(talents: talents).WithActiveSkillSelection("skill_slot_1", "skill_assault_turret"), 5,
                 new() { TargetDistances = [25, 15], IncludeSkills = true, IncludeIncoming = true });
-        Assert.Equal(81483, Math.Round(Turret(("primary_weapon", "weapon_talent_precision_strike")).SkillDps!.Total.Mean));
+        Assert.Equal(78377, Math.Round(Turret(("primary_weapon", "weapon_talent_precision_strike")).SkillDps!.Total.Mean));
         // The handoff's 79,184 is 79,184.67, cut.
         Assert.Equal(79185, Math.Round(Turret().SkillDps!.Total.Mean));
     }

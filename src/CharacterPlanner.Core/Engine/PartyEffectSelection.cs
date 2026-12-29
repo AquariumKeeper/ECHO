@@ -42,7 +42,7 @@ public static class PartyEffectSelection
         return best.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Value.Buff).ToImmutableArray();
     }
 
-    /// <summary>Resolves a giver without its own party, then snapshots effects from active selected talents.</summary>
+    /// <summary>Resolves a giver without its own party, then snapshots effects from active selected talents and from full sets' own talents.</summary>
     public static ImmutableArray<EvaluatedAllyEffect> EffectsOf(CompiledPackExpressions compiled, BuildSnapshot giver, ImmutableDictionary<string, string>? context = null) =>
         Offered(compiled, giver, context).Effects;
 
@@ -64,11 +64,18 @@ public static class PartyEffectSelection
             {
                 var id = giver.TalentSelections.GetValueOrDefault(entry.SlotId)?.GetValueOrDefault(slot.ID) ?? "";
                 if (!slot.Choices.Contains(id) || !talents.TryGetValue(id, out var talent)) { continue; }
-                foreach (var effect in talent.AllyEffects)
-                { effects.Add(new(effect.ID, effect.Stack, effect.Name, effect.Description, talent.Name, Evaluate(compiled, talent, effect, scope))); }
+                Offer(talent);
             }
         }
+        // A set's own talent has no slot to select it in (Ground Control): the set's top bonus brings it.
+        foreach (var id in SetBonusSelection.FullSetTalents(compiled.Pack, resolved.ActiveSets)) { Offer(talents[id]); }
         return new(effects.ToImmutable(), resolved.Calculation.Diagnostics);
+
+        void Offer(TalentDefinition talent)
+        {
+            foreach (var effect in talent.AllyEffects)
+            { effects.Add(new(effect.ID, effect.Stack, effect.Name, effect.Description, talent.Name, Evaluate(compiled, talent, effect, scope))); }
+        }
     }
 
     /// <summary>Evaluates an ally effect's values against a giver's stats, using the pack's compiled formulas.</summary>

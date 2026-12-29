@@ -52,14 +52,15 @@ public sealed class DrivenRotationTests : FightTests
     });
 
     // Swapping after kills against a target that outlives the fight: no swap comes, and cover tops up the weapon in hand.
-    private static DummyFightResult RunToppingUp((CompiledPackExpressions Pack, BuildSnapshot Build) fixture, double duration, double peek, double cover)
+    private static DummyFightResult RunToppingUp((CompiledPackExpressions Pack, BuildSnapshot Build) fixture, double duration, double peek, double cover, bool hold = false)
     {
         var rules = fixture.Pack.Pack with { Stats = [.. fixture.Pack.Pack.Stats.Select(stat => stat.ID == "enemy_target_health" ? stat with { Formula = "100000" } : stat)] };
         return DummyWeaponSimulator.RunAgainstTargets(Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(rules).Compiled), fixture.Build, Context, DrivenRotation(duration) with
         {
             Rotation = new("secondary_weapon", WeaponSwapMode.AfterKill),
             PeekSeconds = peek,
-            CoverSeconds = cover
+            CoverSeconds = cover,
+            HoldReload = hold
         }, retargetDelay: 0, cancellationToken: TestContext.Current.CancellationToken);
     }
 
@@ -99,6 +100,16 @@ public sealed class DrivenRotationTests : FightTests
         Assert.Equal(new[] { 1.5, 5 }, Times(result, DummyEventKind.ReloadStarted));
         Assert.Empty(Times(result, DummyEventKind.SwapStarted));
         Assert.Contains(result.Limitations, note => note.Contains("a magazine that isn't full reloads. Swaps and reloads under way carry on behind cover, and only the weapon in hand reloads there", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void HeldReloadsKeepTheWeaponInHandsMagazineUnderRotation()
+    {
+        // The same fight holding reloads: the third shot, at 3.5 s, empties the rifle, which reloads as its next is due, at 4.5 s, to 6.5 s.
+        var result = RunToppingUp(RotatingMagazines(3), 8.2, 1.5, 2, hold: true);
+        Assert.Equal(new[] { 0, 1, 3.5, 7, 8 }, Times(result, DummyEventKind.Shot));
+        Assert.Equal(new[] { 4.5 }, Times(result, DummyEventKind.ReloadStarted));
+        Assert.Contains(result.Limitations, note => note.Contains("a magazine is kept until it's empty before it reloads. Swaps and reloads under way carry on behind cover, and only the weapon in hand reloads there", StringComparison.Ordinal));
     }
 
     [Fact]

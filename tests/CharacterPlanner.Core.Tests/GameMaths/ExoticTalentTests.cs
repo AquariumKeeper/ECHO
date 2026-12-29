@@ -223,18 +223,18 @@ public sealed class ExoticTalentTests
             var baseline = Resolve(b, Division.Weapon(slot));
             foreach (var flag in new[] { "false", "invalid" })
             {
-                CloseTo(Stats(b, Context((GamePack.WeaponSlotSelector, slot), ("lady_death_next_shot_active", flag))).Of("weapon_damage_multiplier"), 1, 1e-12);
+                CloseTo(Stats(b, Context((GamePack.WeaponSlotSelector, slot), ("lady_death_next_shot_active", flag))).Of("projectile_weapon_damage_multiplier"), 1, 1e-12);
             }
             var active = Resolve(b, Context((GamePack.WeaponSlotSelector, slot), ("lady_death_next_shot_active", "true")));
-            CloseTo(active.Calculation.Stats.Of("weapon_damage_multiplier"), 2.2, 1e-12);
+            CloseTo(active.Calculation.Stats.Of("projectile_weapon_damage_multiplier"), 2.2, 1e-12);
             CloseTo(active.Calculation.Stats.Of("equipped_weapon_damage"), baseline.Calculation.Stats.Of("equipped_weapon_damage") * 2.2, 1e-8);
-            var (value, found) = Contribution(active, "weapon_damage_multiplier", talentId);
+            var (value, found) = Contribution(active, "projectile_weapon_damage_multiplier", talentId);
             Assert.True(found, "missing Lady Death provenance");
             CloseTo(value, 1.2, 1e-12);
-            CloseTo(Stats(b, Context((GamePack.WeaponSlotSelector, Other(slot)), ("lady_death_next_shot_active", "true"))).Of("weapon_damage_multiplier"), 1, 1e-12);
+            CloseTo(Stats(b, Context((GamePack.WeaponSlotSelector, Other(slot)), ("lady_death_next_shot_active", "true"))).Of("projectile_weapon_damage_multiplier"), 1, 1e-12);
         }
         var both = WeaponBuild(talentId, "secondary_weapon", WeaponBuild(talentId, "primary_weapon", Build()));
-        CloseTo(Stats(both, Context((GamePack.WeaponSlotSelector, "primary_weapon"), ("lady_death_next_shot_active", "true"))).Of("weapon_damage_multiplier"), 2.2, 1e-12);
+        CloseTo(Stats(both, Context((GamePack.WeaponSlotSelector, "primary_weapon"), ("lady_death_next_shot_active", "true"))).Of("projectile_weapon_damage_multiplier"), 2.2, 1e-12);
     }
 
     /// <summary>G47: Chatterbox's stacks add rate of fire (not the card's RPM) on its own weapon, once when duplicated.</summary>
@@ -525,13 +525,13 @@ public sealed class ExoticTalentTests
         var baseline = Stats(b, selected);
         // Fafnir's own attributes may already roll Status Effects; the amplifier
         // must track whatever the final total is.
-        Close("multiplier", baseline.Of("weapon_damage_multiplier"), 1 + 0.5 * baseline.Of("status_effects"));
+        Close("multiplier", baseline.Of("projectile_weapon_damage_multiplier"), 1 + 0.5 * baseline.Of("status_effects"));
 
         b = b.WithEquipment("mask", "mask_n_5_11_tactical_mask").WithAttributeRoll("mask", "minor_1", new("status_effects_gear_minor", 0.10));
         var boosted = Stats(b, selected);
         Close("status effects", boosted.Of("status_effects") - baseline.Of("status_effects"), 0.10);
-        Close("boosted multiplier", boosted.Of("weapon_damage_multiplier"), 1 + 0.5 * boosted.Of("status_effects"));
-        Close("unselected Fafnir", Stats(b, Division.Weapon("sidearm")).Of("weapon_damage_multiplier"), 1);
+        Close("boosted multiplier", boosted.Of("projectile_weapon_damage_multiplier"), 1 + 0.5 * boosted.Of("status_effects"));
+        Close("unselected Fafnir", Stats(b, Division.Weapon("sidearm")).Of("projectile_weapon_damage_multiplier"), 1);
     }
 
     private static string Other(string slot) => slot == "primary_weapon" ? "secondary_weapon" : "primary_weapon";

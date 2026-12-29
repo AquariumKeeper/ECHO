@@ -41,7 +41,7 @@
         <TextBlock Grid.Row="11" Text="Cover time (s)" VerticalAlignment="Center" />
         <TextBox Grid.Row="11" Grid.Column="1" Name="CoverSecondsBox" Text="{Binding CoverSeconds}" PlaceholderText="none"
                  AutomationProperties.Name="Cover time (s)"
-                 ToolTip.Tip="Seconds fully behind cover in each cycle: no shooting, a reload if the magazine isn't full (not when swapping when empty), enemy fire blocked" />
+                 ToolTip.Tip="Seconds fully behind cover in each cycle: no shooting, a reload if the magazine isn't full (not when swapping when empty or holding reloads until empty), enemy fire blocked" />
         <TextBlock Grid.Row="12" Text="Hit chance while peeking (% of normal)" VerticalAlignment="Center" />
         <TextBox Grid.Row="12" Grid.Column="1" Name="PeekHitPercentBox" Text="{Binding PeekHitPercent}" PlaceholderText="none"
                  AutomationProperties.Name="Hit chance while peeking (% of normal)"
@@ -136,6 +136,8 @@
       <CheckBox Content="Include frontal shield" IsChecked="{Binding IncludeShield}" />
       <CheckBox Name="LeaveCoverBox" Content="Leave cover to shoot" IsChecked="{Binding LeaveCover}"
                 ToolTip.Tip="With a cover cycle: the peek time is spent in the open, shooting, where enemy fire lands at its normal chance and in-cover effects are off; the fight starts behind cover. Gear like Umbra Initiative builds stacks this way" />
+      <CheckBox Name="HoldReloadBox" Content="Hold reloads until empty" IsChecked="{Binding HoldReload}"
+                ToolTip.Tip="With a cover cycle: a magazine with rounds left isn't reloaded behind cover, so the weapon reloads only once it's empty. Talents like Frenzy need that, but the reload often falls while you could be shooting, so compare both. Off, every stay behind cover tops it up" />
       <CheckBox Name="EnemiesShrinkBox" Content="Enemies run out" IsChecked="{Binding EnemiesShrink}"
                 ToolTip.Tip="With Enemies at once: Targets to clear says how many enemies there are in all. The next joins until none are left, then fire falls with each kill" />
       <CheckBox Name="CaptureEventsBox" Content="Capture first-fight events" IsChecked="{Binding CaptureEvents}" />

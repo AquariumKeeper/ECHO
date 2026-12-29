@@ -26,6 +26,16 @@ public sealed partial class IncomingFightTests
             StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void TheOpenCycleHoldsReloadsToo()
+    {
+        // Five rounds: shots at 2, 3, 4, 6.5 and 7.5 s empty the magazine, and only then, at 8.5 s, does it reload, to 10.5 s, behind cover until 11 s.
+        var result = Run(Fixture(changes: [("character_health", "1000"), ("equipped_weapon_magazine_size", "5")]),
+            Open(2.5, 2) with { Duration = 12, IncludeIncoming = false, HoldReload = true });
+        Assert.Equal(new[] { 2, 3, 4, 6.5, 7.5, 11 }, result.FirstFightEvents.Where(e => e.Kind == DummyEventKind.Shot).Select(e => e.Time));
+        Assert.Equal(new[] { 8.5 }, result.FirstFightEvents.Where(e => e.Kind == DummyEventKind.ReloadStarted).Select(e => e.Time));
+    }
+
     [Theory]
     [InlineData(1, "100%")] // Ends behind cover.
     [InlineData(2, "100%")] // Ends as the open phase starts.

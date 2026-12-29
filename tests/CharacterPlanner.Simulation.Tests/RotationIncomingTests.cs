@@ -168,6 +168,10 @@ public sealed partial class IncomingFightTests
         Assert.Equal(new[] { 0, 1, 3.5, 4.5 }, result.FirstFightEvents.Where(e => e.Kind == DummyEventKind.Shot).Select(e => e.Time));
         Assert.Equal(new[] { 1.5, 5 }, result.FirstFightEvents.Where(e => e.Kind == DummyEventKind.ReloadStarted).Select(e => e.Time));
         Assert.Equal(0, result.Swaps);
+        // Holding reloads, it isn't topped up either: the third shot, at 3.5 s, empties it, and it reloads at 4.5 s.
+        var held = Run(fixture, SwappingUnderFire(5.2) with { IncludeShield = true, PeekSeconds = 1.5, CoverSeconds = 2, PeekHitShare = 1, HoldReload = true });
+        Assert.Equal(new[] { 0, 1, 3.5 }, held.FirstFightEvents.Where(e => e.Kind == DummyEventKind.Shot).Select(e => e.Time));
+        Assert.Equal(new[] { 4.5 }, held.FirstFightEvents.Where(e => e.Kind == DummyEventKind.ReloadStarted).Select(e => e.Time));
     }
 
     [Theory]

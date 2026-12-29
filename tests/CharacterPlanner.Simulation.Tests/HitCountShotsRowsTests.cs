@@ -66,11 +66,11 @@ public sealed class HitCountShotsRowsTests : FightTests
                 .Select(input => (input.ID, input.Max, input.Default)).Order());
         Assert.All(new[] { "chameleon_headshot_buff_active", "chameleon_bodyshot_buff_active", "binary_trigger_empowered_shot" },
             id => Assert.Contains(pack.Selectors, selector => selector.ID == id));
-        // The explosion's stat, as R229 gives it for the Merciless: 588,050, and with the empowered-shot setting's x6 inside it 3,528,298.
+        // The explosion's stat, as R229 gives it for the Merciless: 588,050. The empowered shot's x6 is the bullets' alone, so the setting leaves it (3,528,298 until exotic-bullets.candidate.1).
         var merciless = R227Build("primary_weapon_merciless");
         double Explosion(ImmutableDictionary<string, string> context) =>
             Math.Round(BuildResolver.Resolve(CommittedPack(), merciless, context).Calculation.Stats["binary_trigger_explosion_damage"]);
-        Assert.Equal((588050d, 3528298d), (Explosion(Context), Explosion(Context.Add("binary_trigger_empowered_shot", "true"))));
+        Assert.Equal((588050d, 588050d), (Explosion(Context), Explosion(Context.Add("binary_trigger_empowered_shot", "true"))));
         Assert.All(talents, id => Assert.Equal("partial", pack.Talents.Single(talent => talent.ID == id).Coverage!.Status));
     }
 

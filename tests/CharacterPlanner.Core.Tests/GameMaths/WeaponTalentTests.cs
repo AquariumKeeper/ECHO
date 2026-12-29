@@ -233,12 +233,12 @@ public sealed partial class WeaponTalentTests
     [Fact]
     public void G48FoamAtTheMouthEnsnaredTarget()
     {
-        G48ExpectSelectedWeaponEffect("Foam at the Mouth", "weapon_damage_multiplier", [("target_ensnared", "true")], .25);
+        G48ExpectSelectedWeaponEffect("Foam at the Mouth", "projectile_weapon_damage_multiplier", [("target_ensnared", "true")], .25);
         var talentId = TalentId("Foam at the Mouth");
         foreach (var slot in LegalSlots(talentId))
         {
             var b = WeaponBuild(talentId, slot);
-            ExpectInactiveFlag(b, slot, "target_ensnared", "weapon_damage_multiplier", Resolve(b, On(slot)), $"Foam at the Mouth on {slot}");
+            ExpectInactiveFlag(b, slot, "target_ensnared", "projectile_weapon_damage_multiplier", Resolve(b, On(slot)), $"Foam at the Mouth on {slot}");
         }
     }
 
@@ -271,8 +271,8 @@ public sealed partial class WeaponTalentTests
                 var what = $"Prima Donna on {slot} with {stacks} stacks";
                 var bonus = .22 * stacks; // build 6644249: 22% per stack (was 11%)
                 var active = Resolve(b, On(slot, ("prima_donna_stacks", Count(stacks))));
-                Near(Delta(active, baseline, "weapon_damage_multiplier"), bonus, 1e-12, what);
-                HasContribution(active, "weapon_damage_multiplier", talentId, bonus, what);
+                Near(Delta(active, baseline, "projectile_weapon_damage_multiplier"), bonus, 1e-12, what);
+                HasContribution(active, "projectile_weapon_damage_multiplier", talentId, bonus, what);
                 Near(active.Calculation.Stats.Of("equipped_weapon_damage"), baseline.Calculation.Stats.Of("equipped_weapon_damage") * (1 + bonus), 1e-8, $"{what}: weapon damage preview");
             }
             foreach (var invalid in new[] { "-1", "1.5", "6", "NaN" })
@@ -280,7 +280,7 @@ public sealed partial class WeaponTalentTests
                 var what = $"Prima Donna on {slot} with stacks {invalid}";
                 var result = Resolve(b, On(slot, ("prima_donna_stacks", invalid)));
                 ExpectInvalidContext(result, "prima_donna_stacks", what);
-                Near(Delta(result, baseline, "weapon_damage_multiplier"), 0, 1e-12, what);
+                Near(Delta(result, baseline, "projectile_weapon_damage_multiplier"), 0, 1e-12, what);
             }
         }
     }
@@ -289,12 +289,12 @@ public sealed partial class WeaponTalentTests
     [Fact]
     public void G48AgonizingBiteMarkedShot()
     {
-        G48ExpectSelectedWeaponEffect("Agonizing Bite", "weapon_damage_multiplier", [("agonizing_bite_marked_shot", "true")], .20);
+        G48ExpectSelectedWeaponEffect("Agonizing Bite", "projectile_weapon_damage_multiplier", [("agonizing_bite_marked_shot", "true")], .20);
         var talentId = TalentId("Agonizing Bite");
         foreach (var slot in LegalSlots(talentId))
         {
             var b = WeaponBuild(talentId, slot);
-            ExpectInactiveFlag(b, slot, "agonizing_bite_marked_shot", "weapon_damage_multiplier", Resolve(b, On(slot)), $"Agonizing Bite on {slot}");
+            ExpectInactiveFlag(b, slot, "agonizing_bite_marked_shot", "projectile_weapon_damage_multiplier", Resolve(b, On(slot)), $"Agonizing Bite on {slot}");
         }
     }
 
@@ -338,10 +338,10 @@ public sealed partial class WeaponTalentTests
             ("Perfect Precision Strike", "weapon_damage_multiplier",
                 [("perfect_precision_strike_active", "true"), ("perfect_precision_strike_stacks", "2"), ("precision_strike_target_within_20m", "true")], .70),
             ("Swift", "weapon_damage", [("swift_active", "true")], .20),
-            ("Foam at the Mouth", "weapon_damage_multiplier", [("target_ensnared", "true")], .25),
+            ("Foam at the Mouth", "projectile_weapon_damage_multiplier", [("target_ensnared", "true")], .25),
             ("High Priority Target", "projectile_weapon_damage_multiplier", [("high_priority_target_active", "true")], 1.25),
-            ("You can look...but you can't touch", "weapon_damage_multiplier", [("prima_donna_stacks", "5")], 1.1),
-            ("Agonizing Bite", "weapon_damage_multiplier", [("agonizing_bite_marked_shot", "true")], .20),
+            ("You can look...but you can't touch", "projectile_weapon_damage_multiplier", [("prima_donna_stacks", "5")], 1.1),
+            ("Agonizing Bite", "projectile_weapon_damage_multiplier", [("agonizing_bite_marked_shot", "true")], .20),
             ("Unnerve", "weapon_damage_multiplier", [("unnerve_marks", "5")], 1.25),
         ];
         foreach (var (name, stat, context, bonus) in cases)

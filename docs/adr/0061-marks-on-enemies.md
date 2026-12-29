@@ -203,6 +203,18 @@ Choices this ADR makes where R224 leaves the source open (each to revisit on its
      - **The skip of the last marked** holds in both picks, the random one and the closest: the closest other in reach comes first.
      - **Without a fight distance** the talent steps aside to its setting, as the Decision says.
      The committed pack had no row until R227's was adopted. No result moved with the engine.
+   - **3d, a factor on armor alone** (2026-12-28, asked for in ShadeTech's ARMORED_MARKS_HANDOFF.md section 3): `armorOnly` on a
+     `takenFactors` row. Mosquito Song's and Sledgehammer's marks raise any damage to an armored enemy, by the source, while fights gave
+     them as Damage to Armor, which skills' direct hits and talents' explosions don't have. BUILT 2026-12-28. The factor goes with the hit's armor factor,
+     so it never multiplies what health takes. Choices:
+     - **A mark is the enemy's, not the weapon's.** A weapon talent's key that a row names isn't copied per weapon in a rotation. The
+       marks run in a script on the enemy, so they last through a swap, and Sledgehammer on both weapons is one mark, applied once. ShadeTech's
+       R289 reads it so too: an enemy runs one copy of the script. Its factor is read with the talent's weapon in hand.
+     - **Two talents on one key with different factors** (Sledgehammer and its Perfect, one on each weapon) take the one
+       furthest from 1. Which of them marked the enemy isn't followed.
+     - **Echoes and shares** copy what a hit dealt, its factor included, as for the other rows; a share takes its receiver's on top.
+     The committed pack had no such row, so no result moved with the engine. Both marks' rows came with `r289.candidate.1` (adopted 2026-12-29), which also
+     has `noRenew` on Sledgehammer's.
 4. **Rows:** asked of ShadeTech after each stage: Opportunistic's and Veer Override's after 3a, Ostracize's after 3b, Agonizing
    Bite's after 3c, each with the talents' text, coverage and figures. Then their adoption, recorded in the ledger. Opportunistic's
    and Veer Override's went as R225 (ShadeTech), on r223.candidate.1 and 3a's engine (#569). Ostracize's went as R226

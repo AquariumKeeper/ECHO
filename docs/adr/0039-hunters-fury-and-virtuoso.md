@@ -105,7 +105,7 @@ The owner's calls (2026-11-25):
      the lockout; Virtuoso's three keys are buffs on those events, the ordinary two reset by the full one. Tested on test rows: each key's time equals a replay of the fight's own kills.
 4. **Rows:** the bullets-only multiplier first (R174, sent 2026-11-25, ShadeTech), then Hunter's Fury's (R175, sent 2026-11-25, ShadeTech), then Virtuoso's (R176, sent 2026-11-25, ShadeTech). All three
    answered (`3365a49`) and adopted 2026-11-25, each on the one before, with figures in the ledger. As built: Virtuoso's ordinary rows are times `1 - symphony_big_bonus`, as `requires` can't say a
-   key is off; the same bullets-only filter is on 26 more talents and four more sets (R174), which stay in `weapon_damage_multiplier` (the non-exotic talents and sets moved to the bullets-only stat with the owner's calls of 2026-11-28; the exotics are a later
+   key is off; the same bullets-only filter is on 26 more talents and four more sets (R174), which stay in `weapon_damage_multiplier` (the non-exotic talents and sets moved to the bullets-only stat with the owner's calls of 2026-11-28; the exotics on 2026-12-29, a later
    batch); exactly 15 m counts as within
    in fights, where the source's check takes the debuff off there.
 

@@ -291,6 +291,7 @@ public sealed class TimedBuffState
                 WhileOtherSkillCooling = rule.Kind is "buff" or "ready" && rule.On == "skill_use" && rule.Also.IsDefaultOrEmpty ? false : rule.WhileOtherSkillCooling,
                 NotSkills = rule.NotSkillsFits ? [] : rule.NotSkills,
                 NotTicksOf = rule.NotTicksOfFits ? [] : rule.NotTicksOf,
+                OnlySkills = rule.OnlySkillsFits ? [] : rule.OnlySkills,
                 // ADR 0052: a marked death's gain per skill, read from the fight through SkillsReached.
                 GainPerSkill = isStack && rule.On == "target_death" && rule.WhileKey.Length > 0 && rule.WhileValue.Length == 0 ? [] : rule.GainPerSkill,
                 ForSkillUsed = rule.ForSkillUsedFits ? false : rule.ForSkillUsed,
@@ -963,6 +964,9 @@ public sealed class TimedBuffState
     /// <summary>What made the <c>skill_kill</c> or <c>skill_hit</c> being sent, for <see cref="SimTriggerDefinition.PassesOver"/>. The simulator sets it for the event.</summary>
     internal BySkill? BySkill { get; set; }
 
+    /// <summary>The skill whose <c>skill_use</c> is being sent, for <see cref="SimTriggerDefinition.PassesOverUse"/>. The simulator sets it for the event.</summary>
+    internal string? UsedSkill { get; set; }
+
     /// <summary>Whether an applyNow rule of this talent holds its flag at this time (ADR 0046: blockedBy); unset, none does.</summary>
     public Func<string, double, bool>? RollBlocked { get; set; }
 
@@ -1033,6 +1037,7 @@ public sealed class TimedBuffState
             var rule = rules[index];
             if (eventOwners is not null && !eventOwners.Contains(rule.Talent) || AnyEnemyOnly && !rule.AnyEnemy) { continue; }
             if (eventName is "skill_kill" or "skill_hit" && BySkill is { } made && rule.PassesOver(made.Skill, made.ByTick)) { continue; }
+            if (eventName == "skill_use" && UsedSkill is { } used && rule.PassesOverUse(used)) { continue; }
             if (ownDamage && rule.Kind != "lockout") { continue; }
             // A skill slot's copy of a rule for the skill used (ADR 0045) hears only its own slot's use, which names it.
             if (rule.ForSkillUsed && eventOwners?.Contains(rule.Talent) != true) { continue; }

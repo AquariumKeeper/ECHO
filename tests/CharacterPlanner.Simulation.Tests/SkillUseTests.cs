@@ -285,4 +285,75 @@ public sealed class SkillUseTests
         }, 0, TestContext.Current.CancellationToken));
         Assert.Equal("skill-use-unsupported", error.Code);
     }
+
+    [Fact]
+    public void ARuleNamingSkillsHearsOnlyTheirUses()
+    {
+        // A is used at 0, 10 and 20, and B at 0 alone, so B's use holds a 5 s bonus to 5 s, and A's hold one from each of theirs.
+        var plain = Loop with { WhileOtherSkillCooling = false, EveryStat = "", Grant = "", GrantAmount = 0, Duration = 5 };
+        double Seconds(params string[] only) => Run(Fixture([plain with { OnlySkills = [.. only] }]), 25).TimedTriggerUptime["tag"].Seconds;
+        Assert.Equal((15d, 15d, 5d, 15d), (Seconds(), Seconds("skill_a"), Seconds("skill_b"), Seconds("skill_a", "skill_b")));
+        // Stacks count the same uses, each held for the fight.
+        double Stacks(params string[] only)
+        {
+            var (pack, build) = Fixture([plain with { Kind = "stacks", Key = "count", Max = 9, Duration = 60, OnlySkills = [.. only] }]);
+            var counted = pack.Pack with { NumericContextInputs = [.. pack.Pack.NumericContextInputs, new() { ID = "count", Name = "Count", Min = 0, Max = 9, Step = 1, Default = 0 }] };
+            return Run((Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(counted).Compiled), build), 25).TimedTriggerUptime["count"].MeanStacks!.Value;
+        }
+        // B's one stack throughout; A's one, two and three, for 10, 10 and 5 s.
+        Assert.Equal(1, Stacks("skill_b"), 9);
+        Assert.Equal(1.8, Stacks("skill_a"), 9);
+        Assert.Equal(2.8, Stacks(), 9);
+    }
+
+    [Fact]
+    public void AUsePassedOverStartsNoCooldown()
+    {
+        // B's use at 1 is passed over whole, so it doesn't start the rule's 5 s cooldown and A's at 2 counts. The rule's other events still reach it.
+        var state = new TimedBuffState([Loop with { WhileOtherSkillCooling = false, EveryStat = "", Every = 5, Duration = 2, OnlySkills = ["skill_a"], Also = [new() { On = "reload", Gain = 1 }] }]) { UsedSkill = "skill_b" };
+        state.Fire("skill_use", 1);
+        Assert.False(state.Gates(1.5).Open("tag", false));
+        state.UsedSkill = "skill_a";
+        state.Fire("skill_use", 2);
+        Assert.True(state.Gates(2.5).Open("tag", false));
+        state.UsedSkill = null;
+        state.Fire("reload", 10);
+        Assert.True(state.Gates(11).Open("tag", false));
+    }
+
+    [Fact]
+    public void ABonusForTheSkillUsedCanNameItsSkills()
+    {
+        // Rigger's shape, for B alone: A's impacts stay at 100 and B ticks at 20 a second to 10 s.
+        var result = Run(Fixture([Tend with { OnlySkills = ["skill_b"] }], rateB: true), 25);
+        Assert.All(Impacts(result).Where(impact => impact.Slot == "skill_slot_1"), impact => Assert.Equal(100, impact.Damage));
+        Assert.Equal(200, DamageBetween(result, "skill_slot_2", 0, 10), 6);
+        Assert.Equal(100, DamageBetween(result, "skill_slot_2", 10, 20), 6);
+    }
+
+    [Fact]
+    public void ASkillListIsChecked()
+    {
+        var pack = Fixture([Loop with { OnlySkills = ["skill_a", "skill_b"] }]).Pack.Pack;
+        Assert.Equal(["skill_a", "skill_b"], Assert.IsType<GamePack>(PackReader.Read(PackWriter.Write(pack)).Pack).Simulation.Triggers.Single().OnlySkills);
+        GamePack With(SimTriggerDefinition rule) => pack with { Simulation = pack.Simulation with { Triggers = [rule], Skills = [.. pack.Simulation.Skills, new() { Skill = "skill_shield", Shield = "capacity" }] } };
+        bool Refused(SimTriggerDefinition rule) => PackValidator.Validate(With(rule)).Diagnostics.Any(entry => entry.Path == "simulation.triggers[0].onlySkills");
+        var row = Loop with { WhileOtherSkillCooling = false, OnlySkills = ["skill_a"] };
+        Assert.False(Refused(row));
+        Assert.False(Refused(row with { Kind = "ready" }));
+        Assert.False(Refused(row with { Kind = "stacks" }));
+        Assert.False(Refused(row with { On = "kill", Also = [new() { On = "skill_use", Gain = 1 }] }));
+        // An unknown skill, one named twice, a shield, a rule on another event or only reset by a use, and a kind that can't take a list.
+        foreach (var bad in new[]
+        {
+            row with { OnlySkills = ["nope"] }, row with { OnlySkills = ["skill_a", "skill_a"] }, row with { OnlySkills = ["skill_shield"] }, row with { On = "skill_kill" },
+            row with { On = "kill", ResetOn = "skill_use" }, row with { Kind = "lockout" }
+        })
+        { Assert.True(Refused(bad), bad.ToString()); }
+        // A rounds rule's whole shape is checked first, and it takes no list.
+        var rounds = new SimTriggerDefinition { Talent = "test", Key = "tag", Kind = "rounds", On = "skill_use" };
+        Assert.DoesNotContain(PackValidator.Validate(With(rounds)).Diagnostics, entry => entry.Path == "simulation.triggers[0]");
+        Assert.Contains(PackValidator.Validate(With(rounds with { OnlySkills = ["skill_a"] })).Diagnostics, entry => entry.Path == "simulation.triggers[0]");
+        Assert.Throws<SimulationException>(() => new TimedBuffState([row with { On = "hit" }]));
+    }
 }

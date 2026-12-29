@@ -36,7 +36,9 @@ public abstract partial class FightTests
                 GrenadeRefills = [],
                 GrenadeExtraHits = [],
                 GrenadeFireworks = [],
-                Triggers = [.. pack.Simulation.Triggers.Where(rule => !rule.On.StartsWith("grenade_", StringComparison.Ordinal))]
+                Triggers = [.. pack.Simulation.Triggers.Where(rule => !rule.On.StartsWith("grenade_", StringComparison.Ordinal))],
+                // Sledgehammer's factor needs its grenade rule.
+                TakenFactors = [.. pack.Simulation.TakenFactors.Where(taken => taken.Key != "sledgehammer_target_marked")]
             }
         };
         Assert.DoesNotContain(PackValidator.Validate(pack).Diagnostics, d => d.Severity == "error");

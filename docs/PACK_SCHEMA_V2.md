@@ -1261,6 +1261,11 @@ only to an id that exists in the same collection.
   none also in `notSkills`. The rule passes over a `skill_kill` made by a tick of a listed skill's own burn, bleed or poison, which only
   ever comes on the enemy being shot. Kills by the skill's other damage still count. It's for a talent that hears only what a skill's
   script or agent does itself (Skilled, Tech Support), as a tick comes from the status's own rule.
+- `onlySkills` is new on 2026-12-29, optional, the reverse of `notSkills` for uses: a list of distinct skills simulation skill rules make, none a shield, on a `buff`,
+  `stacks` or `ready` rule with `skill_use` as its `on` or one of its `also`. The rule passes over any other skill's use whole: it gains, counts, draws, cools down and
+  clears nothing. Its other events are unchanged, and without the list it hears every use. It works with `forSkillUsed`, where only a listed skill gains the bonus. The
+  list is about the skill used, not what the rule does: a `skill_cooldown_seconds` grant still reaches every running cooldown. It's for a talent
+  that counts only some skills (Subjugate's six Guardian skills).
 - `gainPerSkill` is new on 2026-12-04 (ADR 0052: Camaraderie), optional, a list of distinct skills simulation skill rules make, on a
   `stacks` rule on `target_death` whose `whileKey` is the key of a `buff` held on each enemy (the mark, the only rule on that key), with
   no `whileValue`, no `also`, and no other rule on its own key. At a
@@ -1863,20 +1868,30 @@ only to an id that exists in the same collection.
   - **Other fights,** and static and preview results, keep the user's settings, and a driven fight with the talent but without a weapon
     rotation says so.
 - `simulation.takenFactors` is new on 2026-12-07 (ADR 0061 stage 3a: Opportunistic, Veer Override), optional: a list of `{ "key",
-  "stat" }`.
+  "stat", "armorOnly" }`.
   - **Fields:** `key` is as a status's `takenFactor` key: a true-only selector held only by buffs reset on `target_death` (held on each
     enemy), none `forSkillUsed`; no rule's `whileKey` or `requires`, no blast's `whileKeys` and no zone mark names it. Each row has its
     own key, and no status's `takenFactor` names it. From 2026-12-09 (ADR 0063: Weakest Link) the key may instead be a tier key
     (`tierKeys`) that no trigger holds or gates on, no blast's `whileKeys` names and no zone mark sets; it's held as that row says. From
     2026-12-22 (ADR 0079) it may be a status cycle's key (`statusCycles`).
-    `stat` is a stat.
+    `stat` is a stat. `armorOnly` (2026-12-28, ADR 0061 stage 3d: Mosquito Song, Sledgehammer) is optional, false when left out, and
+    not for a status's `takenFactor`.
   - **In a fight where a rule drives the key:** the key stays off in the player's state (the user's setting too), so the pack's own
     modifiers on it don't apply there. The factor is the stat, read once with the key on as the fight starts (0 to 100). Every part of
     the player's damage an enemy takes while it holds the key is multiplied by it, read as the damage lands: weapon hits (a redirected
     share takes its receiver's), skill hits on the enemy being shot and a skill's area and extra-target hits (each enemy's own), status
     ticks and talent ticks, blasts and shares. A skill's batch over a stretch (a continuous window, its own status) takes each factor over
-    the part of the stretch the enemy holds its key. Factors multiply, with each other and with a status's. A fight refuses a key held by
-    a weapon talent's per-weapon copies, and a skill use waiting for the key (as for a status factor's).
+    the part of the stretch the enemy holds its key. Factors multiply, with each other and with a status's. A fight refuses a skill use
+    waiting for the key (as for a status factor's).
+  - **With `armorOnly`** the factor multiplies only what the enemy's armor takes, on top of the hit's own bonus to armor; the part of a
+    hit that goes on to health, an enemy without armor and the dummy don't take it. Raising it leaves more of a hit for health when the last
+    armor goes, as Damage to Armor does. A share (`shares`) and an echo (`hitEchoes`) copy what a hit dealt, the factor included, and a share
+    takes its receiver's own on top, as with the other rows. All else is as above.
+  - **A weapon talent's key** (from 2026-12-28) is one mark on the enemy, whichever weapon put it on: it isn't copied per weapon in a
+    rotation, it lasts through a swap, and its factor applies once. The stat is read with the talent's weapon in hand; with talents on both
+    weapons that hold the key and give different factors, the one furthest from 1. (Before, a fight refused the talent on both weapons.)
+    With the talent on both weapons each copy still counts for itself: a `count`, a `noRenew`, an `every` and a `limitStat` don't see the
+    other copy's hits. A rule with an `anyKey`, or that another rule's stacks spend, is still refused there.
   - **Other fights** (no rule drives the key), and static and preview results, read the key as set.
 - `simulation.roamingMarks` is new on 2026-12-07 (ADR 0061 stage 3c: Agonizing Bite), optional: a list of `{ "talent", "key", "factor",
   "critKey", "near", "far", "critSeconds", "sameDelay", "removeDelay", "retry" }`, one per talent.

@@ -115,7 +115,25 @@ public sealed class LegacyResolutionTests
         // Septic Shock's debuff as a factor (R277, 2026-12-22), 1 but with its setting on, read only by driven fights with the Scorpio.
         "septic_shock_damage_taken_factor",
         // The share of an explosive hit the target takes (R286, 2026-12-23), read only by fights and nine skills' tiles.
-        "enemy_target_explosive_damage_factor"];
+        "enemy_target_explosive_damage_factor",
+        // The share of a fire hit the target takes (fire-damage.candidate.1, 2026-12-23), read only by fights and three skills' tiles.
+        "enemy_target_fire_damage_factor",
+        // The enemies Adrenaline Rush counts (adrenaline-rush.candidate.1, 2026-12-24): its stacks input as a stat, which a trigger can test.
+        "adrenaline_rush_enemies",
+        // What Precision Strike takes back from the skills that are their own agent (proxy-bonus.candidate.1, 2026-12-24); 1 otherwise.
+        "own_agent_skill_factor",
+        // The hits Boiling Point forces critical (boiling-point.candidate.1, 2026-12-28); 0 otherwise.
+        "forced_critical_hit_share",
+        // Mosquito Song's and Sledgehammer's marks on what an enemy's armor takes (R289, 2026-12-28), read only by fights that drive the talents.
+        "mosquito_song_armor_taken_factor", "sledgehammer_armor_taken_factor",
+        // Field General's armor kit interval and Strike Order's mark as a factor (y8s4-gear.candidate.1, 2026-12-28).
+        "helping_hand_kit_interval", "strike_order_damage_taken_factor",
+        // Convergent's stacks from both its counts (y8s4-weapons.candidate.1, 2026-12-28); 0 without August.
+        "convergent_total_stacks",
+        // The equipped Guardian skills and Subjugate's own stacks (sentinel-blizzard.candidate.1, 2026-12-29), read only with Sentinel.
+        "guardian_skills_equipped", "subjugate_stacks",
+        // The highest Coupler tier taken (specialization-nodes.candidate.1, 2026-12-29), 0 without the Gunner's Coupler.
+        "coupler_tier"];
     // Build 6644249 (Y8S4, adopted 2026-11-26 as update-6644249.candidate.2) changes these frozen values on purpose (FEATURE_LEDGER.md): Foundry Bulwark's Makeshift
     // Repairs with both its talents (35% to 50% with Process Refinery, 5 s to 3 s with Improved Materials), and the Scorpio's Starlight Receptors. Each is the frozen value,
     // checked, and the new one; a weapon's stat is named by its slot.

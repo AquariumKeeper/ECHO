@@ -5,7 +5,8 @@ Numbered 0006 until 2026-11-03, when it was found to share that number with
 
 Status: Accepted, 2026-11-02, by the owner with the proposed answers to the open points
 below. Amended 2026-11-30 by [ADR 0049](0049-umbra-initiative.md): an open variant (`openSeconds`) starts
-behind cover and shoots in the open.
+behind cover and shoots in the open. Amended 2026-12-29: an option, `holdReload`, off by default, keeps a magazine with rounds left
+until it's empty in place of point 1's reload on entering cover.
 
 ## Context
 

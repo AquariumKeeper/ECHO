@@ -145,6 +145,7 @@ public sealed partial class CliAppTests
     [InlineData("""{"openSeconds":2}""", "or 'openSeconds' and 'coverSeconds'")]
     [InlineData("""{"openSeconds":0.05}""", "'openSeconds'")]
     [InlineData("""{"openSeconds":2,"peekSeconds":2,"coverSeconds":1}""", "takes 'peekSeconds' or 'openSeconds', not both")]
+    [InlineData("""{"holdReload":true}""", "'holdReload' needs a cover cycle")]
     [InlineData("""{"peekHitPercent":25}""", "'peekHitPercent' needs a cover cycle")]
     [InlineData("""{"peekSeconds":2,"coverSeconds":1,"includeIncoming":true}""", "with 'includeIncoming' needs 'peekHitPercent'")]
     [InlineData("""{"enemiesAtOnce":1}""", "'enemiesAtOnce'")]

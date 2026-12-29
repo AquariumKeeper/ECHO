@@ -3,7 +3,7 @@
 The planner's numbers come from sources that sometimes disagree.
 One reading on the item card or stats screen usually
 settles it. Values below are for the bundled pack
-(`y8s4-pve.2026-12-23.r288.candidate.1`).
+(`y8s4-pve.2026-12-29.specialization-nodes.candidate.1`).
 
 ## How to report a reading
 
@@ -21,7 +21,7 @@ For each check, send:
 
 This release follows Year 8 Season 4: on Legendary, does a normal enemy have more health and
 armor than on Master (the game files say 2.36 times)? The gear sets and talents below are new to fights
-in this release and the last three, as are Boomerang, First Blood, High Priority Target and Weakest Link
+in this release and the last four, as are Boomerang, First Blood, High Priority Target and Weakest Link
 under "Newly modeled talents". Still open from before, read on the skill screen, with the bonus you used:
 
 - **Transference Overclock and hives:** does each hive's cooldown shorten by 15% a Skill
@@ -512,8 +512,8 @@ and what you were shooting at.
   stacked one deal more damage. Since r216 the planner's driven fights with skills give each skill its own slot's count, the second
   slot 20 s behind the first; other results apply the setting to both.
 - **Sledgehammer:** with a grenade mark on a target, check whether the extra armor
-  damage also applies to your other weapon. The planner applies it only while the
-  Sledgehammer weapon is out.
+  damage also applies to your other weapon. In fights the planner says yes; its
+  previews apply it only while the Sledgehammer weapon is out.
 
 - **Boomerang:** fire a full magazine at a target and count the rounds fired before
   reloading, with a known critical hit chance. The planner expects the magazine to
@@ -611,7 +611,39 @@ Fights follow the source since `r285.candidate.1`.
 - **Explosions on a Hunter:** hit a Hunter and an ordinary elite with the same Explosive Seeker or Artillery Turret shell. Is the Hunter's number half? The planner's is. Then try a concussion
   grenade: the planner halves that too.
 - **A skill hit that deals nothing:** with Tag Team, hit an enemy that takes no damage from the skill, such as Jasinski with a Burn Sticky Bomb. Does the mark come on? Then try Spark's buff the same way.
-  The planner will say no to both; by ShadeTech's reading, Tag Team's may well come on. (The planner still gives Jasinski the fire damage in full.)
+  The planner says no to both, and gives Jasinski no fire damage; by ShadeTech's reading, Tag Team's mark may well come on.
+  Sledgehammer's mark with an Incendiary Grenade on him is the same question.
+- **Adrenaline Rush's refill (it moves the most, so do it first):** stay within 10 m of one enemy and let it shoot the bonus armor away. Does the bonus armor fill again about 5 s after it first came, or
+  not until you step away and back? The planner fills it every 5 s, which can turn going down in 16 s into not going down at all.
+- **Brazen after a kill:** with Brazen on a pump shotgun, kill an enemy from so far away that under 6 pellets land. Within a few seconds shoot a second one. Does a pellet deal 28% more than after a
+  reload or a swap? The planner says yes.
+- **Finisher after swapping back:** with Finisher on a pistol, kill with it, swap, and read critical hit chance. Swap back within 15 s: is the bonus still there? Then kill and swap again while it's on, and
+  time when it ends. The planner keeps it on the pistol, and ends it 15 s after the first swap.
+- **Close & Personal's range:** with the talent on, kill an enemy the range finder shows at 8 m. Does the bonus start? Then one at 10 m. The planner says yes at 8 and no at 10; the talent's text says 7 m.
+- **Frenzy after a partial reload:** with Frenzy, reload with a few rounds left. Does the bonus start? Then empty the magazine and reload. The planner says only the second one starts it. With a magazine
+  that isn't a whole number of tens, read the weapon damage it adds: 135 rounds should give 40.5%, not 39%.
+- **Mosquito Song after a swap:** put its debuff on an armored enemy, swap to the rifle within 5 s and shoot the armor. Are the hits still 25% higher? The planner says yes until the 5 s are over.
+- **A marked enemy and skills:** with Mosquito Song's or Sledgehammer's mark on an armored enemy, does a turret's hit on the armor go up too? The planner says yes.
+- **Sledgehammer's second grenade:** mark an enemy, and hit it with another grenade about 5 s later. Does the mark end 10 s after the first grenade or after the second? The planner says the first.
+- **Bond with a second wearer:** stand within 10 m of an ally who also wears Bond, then of two. Does your critical hit damage go up by 30%, then by 60%? The planner has it so with
+  `bond_wearers_nearby` at 1 and 2. If both wearers' bonuses add up on you, it's more.
+- **Precision Strike and skills:** with the bonus up and the target within 20 m, note a hit of an Assault Turret and one of a Stinger Hive, then the same without the bonus. The planner raises the hive's
+  and not the turret's.
+- **Restrained and skills:** with an Assault Turret out and the Tempest in hand, let your shield break. Do the turret's hits go up by 25%? The planner says yes.
+- **A bullets-only bonus and Afterburn:** with the Prima Donna and Loaded for Bear, build the talent's five stacks, hit an enemy once and reload. By the planner the detonation is about 40% of a body shot.
+  If it's about 85%, the bonus reaches blasts. The answer goes for all the bullets-only bonuses.
+- **Y8S4's named gear:** do Siphon's and Magnet's cards say 29.7% or 30% Incoming Repairs? On a Prototype, is the most 43.9%, and 75% Health for Thrive and Hearty?
+- **Strike Order:** with Forward Observer on, aim at an enemy for a second before you shoot. Are your hits 10% higher while it's marked, an Assault Turret's too? Does its death repair 10% of your armor?
+- **Helping Hand:** in a group with four Field General pieces, assist in a marked enemy's kill. Do you get the bonus armor, or only your allies? The planner says only your allies.
+- **August and a weapon swap:** with stacks built, swap away and back. Are they still there? And does the bonus come back with August if its 10 s aren't over? The planner says yes to both.
+- **Technophobia:** which enemies count as mechanical, besides turrets and drones? Do your skills' hits on them go up by 30% too, and a burn's ticks?
+- **Subjugate:** with Sentinel, a Blackout Seeker and The Howl, use the Howl and then the Seeker. Does the Howl's cooldown drop by 12 s? Do the stacks stay if you swap weapons?
+- **On My Mark:** with Blizzard, mark three enemies and shoot one. Does each take about 40% of a normal shot? On a critical hit too?
+- **One in the Head:** as a Sharpshooter, read Headshot Damage with a marksman rifle, a rifle, an assault rifle and a pistol, with all five tiers and with none. The planner adds 15% on the first two only.
+- **Coupler:** with tier 1 alone, reload 11 times. The planner makes the 6th and the 11th take two thirds of the time. If it's the 5th and the 10th, its bonus is one reload late.
+- **Dismantling:** shoot an enemy turret or a Warhound with all four tiers and with none, and let an Assault Turret shoot it too. Is each hit 12% higher? With Technophobia as well, a bullet should deal
+  45.6% more.
+- **Boiling Point's last rounds:** at the shooting range, count the critical hits in the last part of a magazine. The planner says every hit is one; if it's about six in ten, the 60% cap holds there too.
 - **Tech Support and Skilled:** with Tech Support, set an enemy alight with a Firestarter and let the burn finish it. Does the buff start? The planner says no. It says yes for an Incinerator
   Turret's burn.
 

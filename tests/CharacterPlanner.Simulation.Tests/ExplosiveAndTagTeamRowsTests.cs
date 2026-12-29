@@ -23,10 +23,9 @@ public sealed class ExplosiveAndTagTeamRowsTests : FightTests
     public void TenSkillsHitHuntersRogueAgentsAndKeenerForHalf()
     {
         var pack = CommittedPack();
-        var rules = pack.Pack.Simulation.Skills.Where(rule => rule.TargetFactor.Length > 0).ToArray();
+        var rules = pack.Pack.Simulation.Skills.Where(rule => rule.TargetFactor == "explosive_damage_taken_factor").ToArray();
         Assert.Equal(["skill_artillery_turret", "skill_blackout_seeker", "skill_bombardier_drone", "skill_burster_firefly", "skill_cluster_seeker_mine", "skill_explosive_seeker_mine",
             "skill_explosive_sticky_bomb", "skill_leech_hive", "skill_shrapnel_trap", "skill_stinger_hive"], rules.Select(rule => rule.Skill).Order(StringComparer.Ordinal));
-        Assert.All(rules, rule => Assert.Equal("explosive_damage_taken_factor", rule.TargetFactor));
         var build = R266M4Bare().WithActiveSkillSelection("skill_slot_1", "skill_artillery_turret");
         var targets = pack.Pack.Selectors.SingleOrDefault(entry => entry.ID == "enemy_target")?.Values ?? [.. Enumerable.Range(1, 20).Select(target => $"{target}")];
         foreach (var target in targets)

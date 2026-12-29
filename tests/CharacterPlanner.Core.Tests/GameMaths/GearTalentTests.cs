@@ -22,7 +22,7 @@ public sealed class GearTalentTests
         ["Vicious Cycle"] = (["mask_catharsis"], "mask", "weapon_damage"),
         ["Weakest Link"] = (["gloves_overdogs"], "gloves", "weapon_damage_multiplier"),
         ["Over the top"] = (["gloves_bloody_knuckles"], "gloves", "total_weapon_damage"),
-        ["Decoy King"] = (["backpack_sarru"], "backpack", "weapon_damage_multiplier"),
+        ["Decoy King"] = (["backpack_sarru"], "backpack", "projectile_weapon_damage_multiplier"),
     };
 
     private static readonly string[] WeaponSlots = ["primary_weapon", "secondary_weapon", "sidearm"];
@@ -80,7 +80,7 @@ public sealed class GearTalentTests
             ("Perfect Energize", "energize_skill_tier_active", "true", "skill_overcharge", 1),
             ("Weakest Link", "weakest_link_target_active", "true", "weapon_damage_multiplier", .30),
             ("Over the top", "seeing_red_active", "true", "total_weapon_damage", .25),
-            ("Decoy King", "decoy_king_amplification_percent", "25", "weapon_damage_multiplier", .25),
+            ("Decoy King", "decoy_king_amplification_percent", "25", "projectile_weapon_damage_multiplier", .25),
         };
         foreach (var tc in cases)
         {
@@ -141,7 +141,7 @@ public sealed class GearTalentTests
         var numeric = new (string Name, string Key, string Stat, int[] Values, double Factor, string[] Invalid, double Min, double Max, double Step)[]
         {
             ("Vicious Cycle", "vicious_cycle_stacks", "weapon_damage", [0, 1, 15, 30], .015, ["-1", "1.5", "31", "NaN"], 0, 30, 1),
-            ("Decoy King", "decoy_king_amplification_percent", "weapon_damage_multiplier", [0, 5, 10, 25], .01, ["-5", "7", "30", "NaN"], 0, 25, 5),
+            ("Decoy King", "decoy_king_amplification_percent", "projectile_weapon_damage_multiplier", [0, 5, 10, 25], .01, ["-5", "7", "30", "NaN"], 0, 25, 5),
         };
         foreach (var tc in numeric)
         {
@@ -355,9 +355,9 @@ public sealed class GearTalentTests
         foreach (var (remaining, want) in new[] { ("0", 1.0), ("50", 1 + 0.033 * 5), ("55", 1), ("100", 1.33) })
         {
             var context = Context((GamePack.WeaponSlotSelector, owner), ("blossom_harvest_target_remaining_percent", remaining));
-            Close($"Blossom Harvest at {remaining}%", Stats(blossom, context).Of("weapon_damage_multiplier"), want);
+            Close($"Blossom Harvest at {remaining}%", Stats(blossom, context).Of("projectile_weapon_damage_multiplier"), want);
         }
-        var unselected = Stats(blossom, Context((GamePack.WeaponSlotSelector, "sidearm"), ("blossom_harvest_target_remaining_percent", "100"))).Of("weapon_damage_multiplier");
+        var unselected = Stats(blossom, Context((GamePack.WeaponSlotSelector, "sidearm"), ("blossom_harvest_target_remaining_percent", "100"))).Of("projectile_weapon_damage_multiplier");
         Assert.True(unselected == 1, $"Blossom Harvest applied to an unselected weapon: {unselected}");
 
         var (shakedown, shakedownOwner) = NamedHostBuild("Steel & Sons ACR", "weapon_talent_shakedown");
@@ -365,7 +365,7 @@ public sealed class GearTalentTests
         foreach (var (stacks, weapon, headshot) in new[] { ("0", 1.0, 1.0), ("3", 1.12, 1.33), ("4", 1.16, 1.44) })
         {
             var context = Stats(shakedown, Context((GamePack.WeaponSlotSelector, shakedownOwner), ("shakedown_stacks", stacks)));
-            Close($"Shakedown {stacks} on every hit", context.Of("weapon_damage_multiplier"), weapon);
+            Close($"Shakedown {stacks} on every hit", context.Of("projectile_weapon_damage_multiplier"), weapon);
             Close($"Shakedown {stacks} on a headshot", context.Of("headshot_damage_multiplier"), headshot);
         }
     }

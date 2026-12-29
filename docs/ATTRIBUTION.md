@@ -62,7 +62,7 @@ tab, and its combat simulator plays them through timed fights. Known limits:
 - **Enemies:** cadence and hit rates are estimates, and only the enemy you shoot at takes your
   bullets. Statuses last less on enemies that resist them, by the target profile, and never
   grow weaker with repeats. Hunters, Rogue Agents and Aaron Keener take half of explosive
-  damage, by the game files, not yet read in game. Enemies stay at their distance, and
+  damage, and Jasinski none of fire's direct hits, by the game files, not yet read in game. Enemies stay at their distance, and
   which enemy you shoot follows a fixed pattern. Talents whose effects reach enemies you aren't shooting (blasts, spreads, Negotiator's
   Dilemma's share, True Patriot's colours, Ostracize's mark) need several enemies at once, and some a spacing
   or a distance. Skills, swaps and

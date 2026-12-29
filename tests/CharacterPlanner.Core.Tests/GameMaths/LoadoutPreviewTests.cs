@@ -79,7 +79,7 @@ public sealed class LoadoutPreviewTests
         foreach (var o in Outputs(resolved, "skill_slot_1").Where(o => o.Id == "skill_health")) { CloseTo(o.Value, 13272450, 1e-6); }
     }
 
-    /// <summary>G107: Frenzy reads the magazine size with an installed magazine mod, only on its own active weapon.</summary>
+    /// <summary>G107: Frenzy reads the magazine size with an installed magazine mod, only on its own active weapon, without rounding (empty-reload.candidate.1).</summary>
     [Fact]
     public void G107AutomaticMagazineWithInstalledMod()
     {
@@ -89,8 +89,8 @@ public sealed class LoadoutPreviewTests
         b = b.WithModSelection("primary_weapon", "magazine", "weapon_mod_magazine_large_pouch");
         var s = Stats(b, Context((GamePack.WeaponSlotSelector, "primary_weapon"), ("frenzy_active", "true")));
         CloseTo(s.Of("equipped_weapon_magazine_size"), 235, 1e-12);
-        CloseTo(s.Of("weapon_damage"), .69, 1e-12);
-        CloseTo(s.Of("rate_of_fire"), .69, 1e-12);
+        CloseTo(s.Of("weapon_damage"), .705, 1e-12);
+        CloseTo(s.Of("rate_of_fire"), .705, 1e-12);
         CloseTo(Stats(b, Context((GamePack.WeaponSlotSelector, "secondary_weapon"), ("frenzy_active", "true"))).Of("weapon_damage"), 0, 1e-12);
     }
 

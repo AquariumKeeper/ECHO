@@ -188,6 +188,10 @@ public static partial class PackValidator
                 if (!rule.NotTicksOfFits || !rule.NotTicksOf.IsDefaultOrEmpty && (rule.NotTicksOf.Distinct(StringComparer.Ordinal).Count() != rule.NotTicksOf.Length ||
                     rule.NotTicksOf.Any(skill => rule.NotSkills.Contains(skill) || !pack.Simulation.Skills.Any(entry => entry.Skill == skill && entry.StatusRate.Length > 0))))
                 { Error("bad-sim-trigger", path + ".notTicksOf", "notTicksOf needs a buff, stacks, ready or status rule hearing skill_kill, and distinct skills whose simulation rule has a statusRate, none in notSkills"); }
+                // A shield's use is never a skill_use, so naming one would hear nothing.
+                if (!rule.OnlySkillsFits || !rule.OnlySkills.IsDefaultOrEmpty && (rule.OnlySkills.Distinct(StringComparer.Ordinal).Count() != rule.OnlySkills.Length ||
+                    rule.OnlySkills.Any(skill => !pack.Simulation.Skills.Any(entry => entry.Skill == skill && entry.Shield.Length == 0))))
+                { Error("bad-sim-trigger", path + ".onlySkills", "onlySkills needs a buff, stacks or ready rule hearing skill_use, and distinct skills a simulation skill rule makes, none a shield"); }
                 if (rule.LimitBlocks && rule.LimitStat.Length == 0)
                 { Error("bad-sim-trigger", path + ".limitBlocks", "limitBlocks shapes a limitStat, so it needs one"); }
                 // ADR 0061: a limited mark's key on the player while any enemy holds it (Ostracize's 30%), which only that rule turns on.
@@ -714,6 +718,7 @@ public static partial class PackValidator
                     if (!HiddenFactorKey(factor.Key) || statusDamage.Count(other => other.TakenFactor?.Key == factor.Key) > 1 ||
                         pack.Simulation.TakenFactors.Any(row => row.Key == factor.Key))
                     { Error("bad-sim-status-damage", path + ".takenFactor.key", "takenFactor's key needs a true-only selector held only by buffs reset on target_death (not forSkillUsed), that no rule, blast or requires gates on, no zone mark sets and no other factor names"); }
+                    if (factor.ArmorOnly) { Error("bad-sim-status-damage", path + ".takenFactor.armorOnly", "armorOnly applies only to a simulation.takenFactors row"); }
                 }
                 if (!(rule.Period >= MinimumTickPeriod && rule.Period <= MaximumTickPeriod))
                 { Error("bad-sim-status-damage", path + ".period", $"A tick period must be from {MinimumTickPeriod} to {MaximumTickPeriod} seconds"); }

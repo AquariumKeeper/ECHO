@@ -80,6 +80,12 @@ public sealed class StatusStackTalentTests
             if (flag.Length > 0) { context = context.SetItem("brazen_next_shot_active", flag); }
             Multiplier($"Brazen with next shot \"{flag}\"", Stats(ordinary, context), 1);
         }
+        // A kill counts as eight pellets, whatever the shot landed, and takes their place (finisher-brazen.candidate.1).
+        foreach (var (build, slot) in new[] { (ordinary, "primary_weapon"), (perfect, "secondary_weapon") })
+        {
+            Multiplier("Brazen after a kill", Stats(build, Context((GamePack.WeaponSlotSelector, slot), ("brazen_kill_shot", "1"))), 1.28);
+            Multiplier("Brazen after a kill that landed seven", Stats(build, Brazen(slot, "true", "7").Add("brazen_kill_shot", "1")), 1.28);
+        }
         Multiplier("cleared Brazen", Stats(ClearTalent(ordinary, "primary_weapon", "weapon_talent_brazen"), Brazen("primary_weapon", "true", "7")), 1);
         Multiplier("Brazen on the other weapon", Stats(ordinary, Brazen("secondary_weapon", "true", "7")), 1);
         foreach (var invalid in new[] { "-1", "1.5", "101", "NaN" })
@@ -91,15 +97,15 @@ public sealed class StatusStackTalentTests
     }
 
     /// <summary>
-    /// G45: Frenzy gives weapon damage and rate of fire per full ten (or eight, for Perfect Frenzy) rounds of the
-    /// equipped magazine, only when active on its own weapon; the deprecated capacity input is ignored.
+    /// G45: Frenzy gives weapon damage and rate of fire per ten (or eight, for Perfect Frenzy) rounds of the
+    /// equipped magazine, a part of them included since empty-reload.candidate.1 (it rounded down), only when active on its own weapon; the deprecated capacity input is ignored.
     /// </summary>
     [Fact]
     public void G45FrenzyMagazineIntervals()
     {
         var ordinary = WeaponTalentBuild("weapon_talent_frenzy", "primary_weapon");
         var perfect = WeaponTalentBuild("weapon_talent_perfect_frenzy", "secondary_weapon");
-        foreach (var (capacity, want) in new[] { ("0", 0.0), ("9", 0), ("10", .03), ("19", .03), ("20", .06), ("200", .6) })
+        foreach (var (capacity, want) in new[] { ("0", 0.0), ("9", .027), ("10", .03), ("19", .057), ("20", .06), ("200", .6) })
         {
             var result = BuildResolver.Resolve(CapacityPack(capacity), ordinary, Context((GamePack.WeaponSlotSelector, "primary_weapon"), ("frenzy_active", "true")));
             CloseTo(result.Calculation.Stats.Of("weapon_damage"), want, 1e-12);
@@ -107,7 +113,7 @@ public sealed class StatusStackTalentTests
             Assert.False(want > 0 && (!HasTalentContribution(result, "weapon_damage", "weapon_talent_frenzy") || !HasTalentContribution(result, "rate_of_fire", "weapon_talent_frenzy")),
                 $"ordinary Frenzy lost damage/rate provenance at capacity {capacity}");
         }
-        foreach (var (capacity, want) in new[] { ("7", 0.0), ("8", .03), ("15", .03), ("16", .06), ("200", .75) })
+        foreach (var (capacity, want) in new[] { ("7", .02625), ("8", .03), ("15", .05625), ("16", .06), ("200", .75) })
         {
             var result = BuildResolver.Resolve(CapacityPack(capacity), perfect, Context((GamePack.WeaponSlotSelector, "secondary_weapon"), ("frenzy_active", "true")));
             CloseTo(result.Calculation.Stats.Of("weapon_damage"), want, 1e-12);
@@ -127,7 +133,7 @@ public sealed class StatusStackTalentTests
         {
             var result = Resolve(ordinary, Frenzy("primary_weapon", invalid));
             Assert.False(result.Diagnostics.Any(diagnostic => diagnostic.Code == "context-value-invalid"), "deprecated capacity input should be ignored");
-            CloseTo(result.Calculation.Stats.Of("weapon_damage"), .03 * Math.Floor(result.Calculation.Stats.Of("equipped_weapon_magazine_size") / 10), 1e-12);
+            CloseTo(result.Calculation.Stats.Of("weapon_damage"), .03 * result.Calculation.Stats.Of("equipped_weapon_magazine_size") / 10, 1e-12);
         }
     }
 

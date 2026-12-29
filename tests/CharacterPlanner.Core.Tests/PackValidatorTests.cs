@@ -1667,6 +1667,7 @@ public sealed class PackValidatorTests
         Assert.DoesNotContain("takenFactor", System.Text.Encoding.UTF8.GetString(PackWriter.Write(Pack)[PackFiles.Simulation].Span), StringComparison.Ordinal);
         void Refused(GamePack pack, string field) =>
             Assert.Contains(PackValidator.Validate(pack).Diagnostics, d => d.Code == "bad-sim-status-damage" && d.Path == "simulation.statusDamage[0].takenFactor." + field);
+        Refused(WithFactor(good with { ArmorOnly = true }), "armorOnly");
         Refused(WithFactor(good with { Key = "headshot_mode" }), "key");
         Refused(WithFactor(good with { Key = "overwatch_active" }), "key");
         Refused(WithFactor(good, rule => rule with { ResetOn = "" }), "key");
@@ -1691,6 +1692,11 @@ public sealed class PackValidatorTests
         var result = PackValidator.Load(PackWriter.Write(With(good)));
         Assert.Empty(result.Diagnostics);
         Assert.Equal(good, Assert.Single(result.Compiled!.Pack.Simulation.TakenFactors));
+        Assert.DoesNotContain("armorOnly\":false", System.Text.Encoding.UTF8.GetString(PackWriter.Write(With(good))[PackFiles.Simulation].Span).Replace(" ", "", StringComparison.Ordinal), StringComparison.Ordinal);
+        // Stage 3d: one on what the enemy's armor takes alone.
+        var armor = PackValidator.Load(PackWriter.Write(With(good with { ArmorOnly = true })));
+        Assert.Empty(armor.Diagnostics);
+        Assert.True(Assert.Single(armor.Compiled!.Pack.Simulation.TakenFactors).ArmorOnly);
         Assert.DoesNotContain("takenFactors", System.Text.Encoding.UTF8.GetString(PackWriter.Write(Pack)[PackFiles.Simulation].Span), StringComparison.Ordinal);
         void Refused(GamePack pack, string path) =>
             Assert.Contains(PackValidator.Validate(pack).Diagnostics, d => d.Code is "bad-sim-taken-factor" or "bad-sim-status-damage" && d.Path == path);

@@ -1173,6 +1173,7 @@ internal sealed record TriggerWire
     [JsonPropertyName("gainPerSkill")] public List<string>? GainPerSkill { get; init; }
     [JsonPropertyName("notSkills")] public List<string>? NotSkills { get; init; }
     [JsonPropertyName("notTicksOf")] public List<string>? NotTicksOf { get; init; }
+    [JsonPropertyName("onlySkills")] public List<string>? OnlySkills { get; init; }
     [JsonPropertyName("forSkillUsed")] public bool? ForSkillUsed { get; init; }
 }
 
@@ -1426,6 +1427,7 @@ internal sealed record TakenFactorWire
 {
     [JsonPropertyName("key")] public required string Key { get; init; }
     [JsonPropertyName("stat")] public required string Stat { get; init; }
+    [JsonPropertyName("armorOnly")] public bool? ArmorOnly { get; init; }
 }
 
 internal sealed record TargetTierWire

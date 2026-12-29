@@ -411,6 +411,7 @@ public static class PackWriter
             GainPerSkill = Optional(trigger.GainPerSkill),
             NotSkills = Optional(trigger.NotSkills),
             NotTicksOf = Optional(trigger.NotTicksOf),
+            OnlySkills = Optional(trigger.OnlySkills),
             ForSkillUsed = Optional(trigger.ForSkillUsed)
         })),
         Skills = NullIfEmpty(simulation.Skills.Select(skill => new SimSkillWire
@@ -496,7 +497,7 @@ public static class PackWriter
             TickOnApply = Optional(damage.TickOnApply),
             ArmorBonus = Optional(damage.ArmorBonus),
             DurationBonus = Optional(damage.DurationBonus),
-            TakenFactor = damage.TakenFactor is { } factor ? new TakenFactorWire { Key = factor.Key, Stat = factor.Stat } : null
+            TakenFactor = damage.TakenFactor is { } factor ? new TakenFactorWire { Key = factor.Key, Stat = factor.Stat, ArmorOnly = factor.ArmorOnly ? true : null } : null
         })),
         TalentDamage = NullIfEmpty(simulation.TalentDamage.Select(damage => new TalentDamageWire
         {
@@ -638,7 +639,7 @@ public static class PackWriter
             Except = NullIfEmpty(row.Except)
         })),
         SwapStacks = NullIfEmpty(simulation.SwapStacks.Select(row => new SwapStacksWire { Talent = row.Talent, Key = row.Key, Max = row.Max, Duration = row.Duration })),
-        TakenFactors = NullIfEmpty(simulation.TakenFactors.Select(row => new TakenFactorWire { Key = row.Key, Stat = row.Stat })),
+        TakenFactors = NullIfEmpty(simulation.TakenFactors.Select(row => new TakenFactorWire { Key = row.Key, Stat = row.Stat, ArmorOnly = row.ArmorOnly ? true : null })),
         TargetTiers = NullIfEmpty(simulation.TargetTiers.Select(row => new TargetTierWire
         {
             Profile = row.Profile,

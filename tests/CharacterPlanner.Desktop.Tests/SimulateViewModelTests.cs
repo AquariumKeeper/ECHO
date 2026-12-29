@@ -114,6 +114,13 @@ public sealed class SimulateViewModelTests
         simulate.LeaveCover = true;
         simulate.Incoming = true;
         Assert.Null(simulate.Problem);
+        // Holding reloads needs the cycle too, whichever kind it is.
+        simulate.HoldReload = true;
+        simulate.LeaveCover = false;
+        (simulate.PeekSeconds, simulate.CoverSeconds) = ("", "");
+        Assert.Equal("Holding reloads until empty needs a cover cycle: set the peek time and the cover time", simulate.Problem);
+        (simulate.PeekSeconds, simulate.CoverSeconds, simulate.LeaveCover) = ("3", "1", true);
+        Assert.Null(simulate.Problem);
         // Like any cover cycle, it needs random driven fights.
         simulate.Incoming = false;
         simulate.DriveBuffs = false;
@@ -126,7 +133,8 @@ public sealed class SimulateViewModelTests
         simulate.RunCommand.Execute(null);
         await simulate.Running;
         dispatcher.RunPending();
-        Assert.Contains(simulate.Result!.Limitations, note => note.StartsWith("Assumed cover cycle, leaving cover to shoot: 1 s behind cover, then 3 s in the open", StringComparison.Ordinal));
+        Assert.Contains(simulate.Result!.Limitations, note => note.StartsWith("Assumed cover cycle, leaving cover to shoot: 1 s behind cover, then 3 s in the open", StringComparison.Ordinal) &&
+            note.Contains("a magazine is kept until it's empty before it reloads", StringComparison.Ordinal));
     }
 
     [Fact]

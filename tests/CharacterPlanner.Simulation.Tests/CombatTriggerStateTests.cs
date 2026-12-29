@@ -76,7 +76,7 @@ public sealed class CombatTriggerStateTests
     public void BrazenReadsPriorHitsAndUsesAnInclusiveThreshold(int hits, bool active)
     {
         var pack = Pack();
-        var state = new CombatTriggerState(pack, pack.Pack.Simulation.Triggers.Where(rule => rule.Talent == "weapon_talent_brazen"));
+        var state = new CombatTriggerState(pack, pack.Pack.Simulation.Triggers.Where(rule => rule.Talent == "weapon_talent_brazen" && rule.Kind == "pellets"));
         var context = state.Context(Empty.Add("brazen_next_shot_active", "true"), 0, hits, 100);
         Assert.Equal(hits.ToString(System.Globalization.CultureInfo.InvariantCulture), context["brazen_previous_shot_pellets"]);
         Assert.Equal(active, context.ContainsKey("brazen_next_shot_active"));

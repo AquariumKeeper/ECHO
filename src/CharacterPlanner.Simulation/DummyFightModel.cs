@@ -60,6 +60,11 @@ public sealed record DummyFightOptions
     /// behind cover. Null for no open variant.
     /// </summary>
     public double? OpenSeconds { get; init; }
+    /// <summary>
+    /// With a cover cycle: a magazine with rounds left isn't reloaded behind cover. The player holds the reload until it's empty, for talents
+    /// that need that (Frenzy). A rotation swapping when empty already keeps it, but for a weapon a raised shield holds in hand. False tops it up.
+    /// </summary>
+    public bool HoldReload { get; init; }
     /// <summary>The share of the normal enemy hit chance that still lands while peeking, from 0 to 1. A cover cycle under incoming
     /// fire needs it, and there is no default.</summary>
     public double? PeekHitShare { get; init; }
@@ -195,6 +200,8 @@ public sealed record DummyFightOptions
         { throw new ArgumentException("A cover cycle peeks from cover or leaves it, not both", nameof(OpenSeconds)); }
         if (HasCoverCycle != (CoverSeconds is not null))
         { throw new ArgumentException("A cover cycle needs the peek time and the cover time together, or the open time and the cover time", nameof(PeekSeconds)); }
+        if (HoldReload && !HasCoverCycle)
+        { throw new ArgumentException("Holding reloads until empty needs a cover cycle", nameof(HoldReload)); }
         if (PeekHitShare is not null && !HasCoverCycle)
         { throw new ArgumentException("The peek hit share needs a cover cycle", nameof(PeekHitShare)); }
         if (IncludeIncoming && PeekSeconds is not null && PeekHitShare is null)

@@ -1125,12 +1125,22 @@ public sealed record SimTriggerDefinition
     /// counts only what a skill's script or agent does itself (Skilled, Tech Support). Their other kills still count.
     /// </summary>
     public ImmutableArray<string> NotTicksOf { get; init; } = [];
+    /// <summary>
+    /// The skills whose uses the rule hears, on a buff, stacks or ready rule with <c>skill_use</c> as its event or one of its <see cref="Also"/>; empty, the
+    /// default, hears every skill's. For a talent that counts only some skills (Subjugate's Guardian skills). The rule passes over any other
+    /// skill's use whole, as with <see cref="NotSkills"/>; its other events are unchanged.
+    /// </summary>
+    public ImmutableArray<string> OnlySkills { get; init; } = [];
     private bool HearsFromSkills(string name) => Kind is "buff" or "stacks" or "ready" or "status" &&
         (On == name || !Also.IsDefaultOrEmpty && Also.Any(gain => gain.On == name));
     /// <summary>Whether <see cref="NotSkills"/> fits: unset, or on a rule of those kinds hearing <c>skill_kill</c> or <c>skill_hit</c>.</summary>
     public bool NotSkillsFits => NotSkills.IsDefaultOrEmpty || HearsFromSkills("skill_kill") || HearsFromSkills("skill_hit");
     /// <summary>Whether <see cref="NotTicksOf"/> fits: unset, or on a rule of those kinds hearing <c>skill_kill</c>, as a tick is no hit.</summary>
     public bool NotTicksOfFits => NotTicksOf.IsDefaultOrEmpty || HearsFromSkills("skill_kill");
+    /// <summary>Whether <see cref="OnlySkills"/> fits: unset, or on a buff, stacks or ready rule hearing <c>skill_use</c>.</summary>
+    public bool OnlySkillsFits => OnlySkills.IsDefaultOrEmpty || Kind != "status" && HearsFromSkills("skill_use");
+    /// <summary>Whether the rule passes over this skill's <c>skill_use</c>.</summary>
+    public bool PassesOverUse(string skill) => !OnlySkills.IsDefaultOrEmpty && !OnlySkills.Contains(skill);
     /// <summary>Whether the rule passes over a <c>skill_kill</c> or <c>skill_hit</c> this skill made, by a tick of its own status or not.</summary>
     public bool PassesOver(string skill, bool byTick) => !NotSkills.IsDefaultOrEmpty && NotSkills.Contains(skill) ||
         byTick && !NotTicksOf.IsDefaultOrEmpty && NotTicksOf.Contains(skill);
@@ -1402,6 +1412,8 @@ public sealed record SimTakenFactor
 {
     public string Key { get; init; } = "";
     public string Stat { get; init; } = "";
+    /// <summary>The factor multiplies only what the enemy's armor takes, not its health (Mosquito Song, Sledgehammer); a <see cref="SimulationRules.TakenFactors"/> row's only.</summary>
+    public bool ArmorOnly { get; init; }
 }
 
 /// <summary>

@@ -59,4 +59,35 @@ public sealed class PartyTests
             Member("C", "overwatch", "total_weapon_damage", 0.12)]));
         CloseTo(stacked.Of("total_weapon_damage") - plain.Of("total_weapon_damage"), 0.14, 1e-12);
     }
+
+    private static BuildSnapshot FutureInitiative(int pieces) =>
+        new[] { ("mask", "mask_future_initiative_mask"), ("chest", "chest_future_initiative_chest"), ("gloves", "gloves_future_initiative_gloves"),
+            ("holster", "holster_future_initiative_holster"), ("knees", "knees_future_initiative_kneepads") }
+            .Take(pieces).Aggregate(BuildSnapshot.Create(Compiled.Pack, "Giver"), (build, item) => build.WithEquipment(item.Item1, item.Item2));
+
+    /// <summary>Ground Control is in no item's slot: four pieces of its set give it, and fewer don't.</summary>
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(3, false)]
+    [InlineData(4, true)]
+    [InlineData(5, true)]
+    public void AFullSetsOwnTalentIsOffered(int pieces, bool offered)
+    {
+        var effects = PartyEffectSelection.EffectsOf(Compiled, FutureInitiative(pieces), Context());
+        if (!offered) { Assert.Empty(effects); return; }
+        var effect = Assert.Single(effects);
+        Assert.Equal(("ground_control", "ground_control", "Ground Control"), (effect.Id, effect.Stack, effect.Source));
+        Assert.Equal([new("total_weapon_damage", 0.15), new("total_skill_damage", 0.15)], effect.Modifiers);
+    }
+
+    /// <summary>A piece the giver's talent stands in for counts, as it does for the set's bonus; and a slot's effects stay beside the set's.</summary>
+    [Fact]
+    public void ASetPieceCreditCompletesTheSetAndSlottedEffectsStay()
+    {
+        var credited = FutureInitiative(3).WithEquipment("backpack", "backpack_ninjabike_messenger_backpack").WithTalentSelection("backpack", "talent", "gear_talent_resourceful");
+        Assert.Equal(["ground_control"], PartyEffectSelection.EffectsOf(Compiled, credited, Context()).Select(effect => effect.Id));
+
+        var both = FutureInitiative(5).WithEquipment("chest", "chest_n_5_11_tactical_chest").WithTalentSelection("chest", "talent", "gear_talent_vanguard");
+        Assert.Equal(["vanguard", "ground_control"], PartyEffectSelection.EffectsOf(Compiled, both, Context()).Select(effect => effect.Id));
+    }
 }

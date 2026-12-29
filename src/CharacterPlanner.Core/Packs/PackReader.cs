@@ -346,7 +346,7 @@ public static class PackReader
                 MaxMagazine = trigger.MaxMagazine ?? 0, MaxWith = trigger.MaxWith is { } raised ? new SimStackMax { Talent = raised.Talent, Max = raised.Max } : null,
                 Loss = trigger.Loss is not { Count: > 0 } ? [] : [.. trigger.Loss.Select(row => new SimStackLoss { Above = row.Above, Amount = row.Amount })], LossEvery = trigger.LossEvery ?? 0, FiringEvery = trigger.FiringEvery ?? 0, MaxMagazines = trigger.MaxMagazines ?? 0, WhileOff = trigger.WhileOff ?? "", AtReloadEnd = trigger.AtReloadEnd ?? false, LessRounds = trigger.LessRounds ?? 0, GrantRounds = trigger.GrantRounds ?? 0, ToSlot = trigger.ToSlot ?? "", OneOf = Strings(trigger.OneOf), WhileKey = trigger.WhileKey ?? "", WhileValue = trigger.WhileValue ?? "", ScaleStat = trigger.ScaleStat ?? "", NoRenew = trigger.NoRenew ?? false, LimitStat = trigger.LimitStat ?? "", LimitBlocks = trigger.LimitBlocks ?? false, AnyKey = trigger.AnyKey ?? "", EndsWithGate = trigger.EndsWithGate ?? false, LossFromRise = trigger.LossFromRise ?? false, WhileFull = trigger.WhileFull ?? false,
                 WhileArmorBelow = trigger.WhileArmorBelow ?? 0, DurationStat = trigger.DurationStat ?? "", EveryStat = trigger.EveryStat ?? "",
-                WhileOtherSkillCooling = trigger.WhileOtherSkillCooling ?? false, GainPerSkill = Strings(trigger.GainPerSkill), NotSkills = Strings(trigger.NotSkills), NotTicksOf = Strings(trigger.NotTicksOf), ForSkillUsed = trigger.ForSkillUsed ?? false,
+                WhileOtherSkillCooling = trigger.WhileOtherSkillCooling ?? false, GainPerSkill = Strings(trigger.GainPerSkill), NotSkills = Strings(trigger.NotSkills), NotTicksOf = Strings(trigger.NotTicksOf), OnlySkills = Strings(trigger.OnlySkills), ForSkillUsed = trigger.ForSkillUsed ?? false,
                 WhileStatAtLeast = trigger.WhileStatAtLeast is { } gate ? new SimStatGate { Stat = gate.Stat, Value = gate.Value } : null,
                 WhileStatBelow = trigger.WhileStatBelow is { } below ? new SimStatGate { Stat = below.Stat, Value = below.Value } : null
             })],
@@ -369,7 +369,7 @@ public static class PackReader
             {
                 Status = damage.Status, Tick = damage.Tick, Period = damage.Period, TickOnApply = damage.TickOnApply ?? false, ArmorBonus = damage.ArmorBonus ?? "",
                 DurationBonus = damage.DurationBonus ?? "",
-                TakenFactor = damage.TakenFactor is { } factor ? new SimTakenFactor { Key = factor.Key, Stat = factor.Stat } : null
+                TakenFactor = damage.TakenFactor is { } factor ? new SimTakenFactor { Key = factor.Key, Stat = factor.Stat, ArmorOnly = factor.ArmorOnly ?? false } : null
             })],
             TalentDamage = [.. List(simulation.TalentDamage).Select(damage => new SimTalentDamageDefinition
             {
@@ -408,7 +408,7 @@ public static class PackReader
             SkillDamageRepairs = [.. List(simulation.SkillDamageRepairs).Select(row => new SimSkillDamageRepair { Talent = row.Talent, Share = row.Share, Every = row.Every,
                 BonusArmorCap = row.BonusArmorCap ?? "", Except = [.. List(row.Except)] })],
             SwapStacks = [.. List(simulation.SwapStacks).Select(row => new SimSwapStacks { Talent = row.Talent, Key = row.Key, Max = row.Max, Duration = row.Duration })],
-            TakenFactors = [.. List(simulation.TakenFactors).Select(row => new SimTakenFactor { Key = row.Key, Stat = row.Stat })],
+            TakenFactors = [.. List(simulation.TakenFactors).Select(row => new SimTakenFactor { Key = row.Key, Stat = row.Stat, ArmorOnly = row.ArmorOnly ?? false })],
             TargetTiers = [.. List(simulation.TargetTiers).Select(row => new SimTargetTier { Profile = row.Profile,
                 Tiers = [.. List(row.Tiers).Select(share => new SimTierShare { Tier = share.Tier, Share = share.Share })] })],
             TierKeys = [.. List(simulation.TierKeys).Select(row => new SimTierKey { Talent = row.Talent, Key = row.Key, Pick = row.Pick })],

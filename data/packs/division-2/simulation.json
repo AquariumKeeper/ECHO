@@ -117,7 +117,7 @@
     {
       "talent": "weapon_talent_on_empty",
       "key": "on_empty_active",
-      "on": "reload_end",
+      "on": "reload_empty_end",
       "kind": "buff",
       "duration": 10,
       "every": 10
@@ -125,7 +125,7 @@
     {
       "talent": "weapon_talent_perfect_on_empty",
       "key": "on_empty_active",
-      "on": "reload_end",
+      "on": "reload_empty_end",
       "kind": "buff",
       "duration": 10,
       "every": 10
@@ -317,14 +317,16 @@
       "key": "finisher_swap_buff",
       "on": "swap_after_kill",
       "kind": "buff",
-      "duration": 15
+      "duration": 15,
+      "noRenew": true
     },
     {
       "talent": "weapon_talent_perfect_finisher",
       "key": "finisher_swap_buff",
       "on": "swap_after_kill",
       "kind": "buff",
-      "duration": 15
+      "duration": 15,
+      "noRenew": true
     },
     {
       "talent": "gear_talent_unbreakable",
@@ -447,7 +449,7 @@
     {
       "talent": "weapon_talent_frenzy",
       "key": "frenzy_active",
-      "on": "reload_end",
+      "on": "reload_empty_end",
       "kind": "buff",
       "duration": 9,
       "every": 9,
@@ -456,7 +458,7 @@
     {
       "talent": "weapon_talent_perfect_frenzy",
       "key": "frenzy_active",
-      "on": "reload_end",
+      "on": "reload_empty_end",
       "kind": "buff",
       "duration": 9,
       "every": 9,
@@ -528,7 +530,7 @@
       "on": "kill",
       "kind": "buff",
       "duration": 10,
-      "within": 7
+      "within": 9
     },
     {
       "talent": "weapon_talent_perfect_close_personal",
@@ -536,7 +538,7 @@
       "on": "kill",
       "kind": "buff",
       "duration": 10,
-      "within": 7
+      "within": 9
     },
     {
       "talent": "gear_talent_challenger",
@@ -969,7 +971,8 @@
       "on": "hit",
       "kind": "buff",
       "duration": 5,
-      "count": 3
+      "count": 3,
+      "resetOn": "target_death"
     },
     {
       "talent": "weapon_talent_restrained",
@@ -1368,9 +1371,14 @@
     {
       "talent": "gear_talent_adrenaline_rush",
       "key": "adrenaline_rush_active",
-      "kind": "count",
-      "within": 10,
-      "atLeast": 1
+      "on": "second",
+      "kind": "buff",
+      "duration": 5,
+      "every": 5,
+      "whileStatAtLeast": {
+        "stat": "adrenaline_rush_enemies",
+        "value": 1
+      }
     },
     {
       "talent": "gear_talent_perfect_adrenaline_rush",
@@ -1382,9 +1390,14 @@
     {
       "talent": "gear_talent_perfect_adrenaline_rush",
       "key": "adrenaline_rush_active",
-      "kind": "count",
-      "within": 10,
-      "atLeast": 1
+      "on": "second",
+      "kind": "buff",
+      "duration": 5,
+      "every": 5,
+      "whileStatAtLeast": {
+        "stat": "adrenaline_rush_enemies",
+        "value": 1
+      }
     },
     {
       "talent": "gear_talent_bleeding_edge",
@@ -3145,7 +3158,8 @@
       "kind": "buff",
       "duration": 10,
       "resetOn": "target_death",
-      "anyEnemy": true
+      "anyEnemy": true,
+      "noRenew": true
     },
     {
       "talent": "weapon_talent_perfect_sledgehammer",
@@ -3154,7 +3168,8 @@
       "kind": "buff",
       "duration": 10,
       "resetOn": "target_death",
-      "anyEnemy": true
+      "anyEnemy": true,
+      "noRenew": true
     },
     {
       "talent": "gear_talent_perfect_unstoppable_force",
@@ -3285,6 +3300,202 @@
       "applyOnHit": true,
       "chance": 0.4,
       "noRenew": true
+    },
+    {
+      "talent": "weapon_talent_brazen",
+      "key": "brazen_kill_shot",
+      "on": "kill",
+      "kind": "stacks",
+      "max": 1,
+      "resetOn": "shot",
+      "alsoResetOn": "swap"
+    },
+    {
+      "talent": "weapon_talent_perfect_brazen",
+      "key": "brazen_kill_shot",
+      "on": "kill",
+      "kind": "stacks",
+      "max": 1,
+      "resetOn": "shot",
+      "alsoResetOn": "swap"
+    },
+    {
+      "talent": "gear_talent_strike_order",
+      "key": "strike_order_mark_active",
+      "on": "second",
+      "kind": "buff",
+      "duration": 4,
+      "count": 2,
+      "resetOn": "target_death"
+    },
+    {
+      "talent": "gear_talent_strike_order",
+      "key": "strike_order_repair_mark",
+      "on": "second",
+      "kind": "buff",
+      "duration": 4,
+      "count": 2,
+      "consumeOn": "target_death"
+    },
+    {
+      "talent": "gear_talent_strike_order",
+      "key": "strike_order_repair",
+      "on": "target_death",
+      "kind": "buff",
+      "duration": 0.1,
+      "whileKey": "strike_order_repair_mark",
+      "grant": "armor_repair",
+      "grantAmount": 0.1
+    },
+    {
+      "talent": "weapon_talent_convergent",
+      "key": "convergent_stacks",
+      "on": "hit",
+      "kind": "stacks",
+      "max": 25,
+      "count": 2,
+      "whileKey": "convergent_building"
+    },
+    {
+      "talent": "weapon_talent_convergent",
+      "key": "convergent_bonus_stacks",
+      "on": "hit",
+      "kind": "stacks",
+      "max": 25,
+      "count": 4,
+      "whileKey": "convergent_active"
+    },
+    {
+      "talent": "weapon_talent_convergent",
+      "key": "convergent_reload",
+      "on": "reload",
+      "kind": "buff",
+      "whileStatAtLeast": {
+        "stat": "convergent_total_stacks",
+        "value": 25
+      },
+      "consumeOn": "reload_end",
+      "clearsOnConsume": "convergent_stacks"
+    },
+    {
+      "talent": "weapon_talent_convergent",
+      "key": "convergent_reload_bonus_stacks",
+      "on": "reload",
+      "kind": "buff",
+      "whileStatAtLeast": {
+        "stat": "convergent_total_stacks",
+        "value": 25
+      },
+      "consumeOn": "reload_end",
+      "clearsOnConsume": "convergent_bonus_stacks"
+    },
+    {
+      "talent": "weapon_talent_convergent",
+      "key": "convergent_active",
+      "on": "reload_end",
+      "kind": "buff",
+      "duration": 10,
+      "whileKey": "convergent_reload"
+    },
+    {
+      "talent": "weapon_talent_convergent",
+      "key": "convergent_building",
+      "on": "reload_end",
+      "kind": "ready",
+      "duration": 10,
+      "whileKey": "convergent_reload"
+    },
+    {
+      "talent": "weapon_talent_subjugate",
+      "key": "subjugate_two_stacks",
+      "on": "skill_use",
+      "kind": "buff",
+      "duration": 20,
+      "whileKey": "subjugate_one_stack",
+      "onlySkills": [
+        "skill_leech_hive",
+        "skill_corrosive_trap",
+        "skill_blackout_seeker",
+        "skill_the_howl",
+        "skill_trophy_system_drone",
+        "skill_gas_bomber_drone"
+      ]
+    },
+    {
+      "talent": "weapon_talent_subjugate",
+      "key": "subjugate_one_stack",
+      "on": "skill_use",
+      "kind": "buff",
+      "duration": 20,
+      "onlySkills": [
+        "skill_leech_hive",
+        "skill_corrosive_trap",
+        "skill_blackout_seeker",
+        "skill_the_howl",
+        "skill_trophy_system_drone",
+        "skill_gas_bomber_drone"
+      ]
+    },
+    {
+      "talent": "weapon_talent_subjugate",
+      "key": "subjugate_cooldown_cut",
+      "on": "skill_use",
+      "kind": "buff",
+      "duration": 0.1,
+      "whileStatAtLeast": {
+        "stat": "guardian_skills_equipped",
+        "value": 2
+      },
+      "grant": "skill_cooldown_seconds",
+      "grantAmount": 12
+    },
+    {
+      "talent": "gunner_barrage_tier_1",
+      "key": "barrage_active",
+      "on": "kill",
+      "kind": "buff",
+      "duration": 5,
+      "weaponTags": [
+        "weapon_type_assault_rifle",
+        "weapon_type_lmg",
+        "weapon_type_marksman_rifle",
+        "weapon_type_pistol",
+        "weapon_type_rifle",
+        "weapon_type_shotgun",
+        "weapon_type_smg"
+      ]
+    },
+    {
+      "talent": "gunner_coupler_tier_1",
+      "key": "coupler_active",
+      "on": "reload_end",
+      "kind": "buff",
+      "consumeOn": "reload_end",
+      "count": 5,
+      "whileStatBelow": {
+        "stat": "coupler_tier",
+        "value": 2
+      }
+    },
+    {
+      "talent": "gunner_coupler_tier_2",
+      "key": "coupler_active",
+      "on": "reload_end",
+      "kind": "buff",
+      "consumeOn": "reload_end",
+      "count": 4,
+      "whileStatBelow": {
+        "stat": "coupler_tier",
+        "value": 3
+      }
+    },
+    {
+      "talent": "gunner_coupler_tier_3",
+      "key": "coupler_active",
+      "on": "reload_end",
+      "kind": "buff",
+      "consumeOn": "reload_end",
+      "count": 3
     }
   ],
   "skills": [
@@ -3298,7 +3509,8 @@
       "statusArmorBonus": "damage_to_armor",
       "area": "radius_meters",
       "areaFull": "area_full_meters",
-      "areaEdge": 0.1
+      "areaEdge": 0.1,
+      "targetFactor": "fire_damage_taken_factor"
     },
     {
       "skill": "skill_assault_turret",
@@ -3341,7 +3553,8 @@
       "statusArmorBonus": "damage_to_armor",
       "stock": "charge_capacity",
       "stockInterval": 2,
-      "area": "radius_meters"
+      "area": "radius_meters",
+      "targetFactor": "fire_damage_taken_factor"
     },
     {
       "skill": "skill_oxidizer_chem_launcher",
@@ -3372,7 +3585,8 @@
       "status": "burning",
       "statusRate": "assumed_ticking_dps",
       "statusWindow": "burn_duration_seconds",
-      "statusArmorBonus": "damage_to_armor"
+      "statusArmorBonus": "damage_to_armor",
+      "targetFactor": "fire_damage_taken_factor"
     },
     {
       "skill": "skill_artillery_turret",
@@ -4509,6 +4723,20 @@
     {
       "key": "septic_shock_nine_stacks",
       "stat": "septic_shock_damage_taken_factor"
+    },
+    {
+      "key": "mosquito_song_active",
+      "stat": "mosquito_song_armor_taken_factor",
+      "armorOnly": true
+    },
+    {
+      "key": "sledgehammer_target_marked",
+      "stat": "sledgehammer_armor_taken_factor",
+      "armorOnly": true
+    },
+    {
+      "key": "strike_order_mark_active",
+      "stat": "strike_order_damage_taken_factor"
     }
   ],
   "roamingMarks": [
@@ -5285,7 +5513,8 @@
           "duration": 7
         }
       ],
-      "leavesOut": "its fire pool, which burns whoever stays within 5 m for 10 s"
+      "leavesOut": "its fire pool, which burns whoever stays within 5 m for 10 s",
+      "receiverFactor": "enemy_target_fire_damage_factor"
     },
     {
       "id": "grenade_emp",

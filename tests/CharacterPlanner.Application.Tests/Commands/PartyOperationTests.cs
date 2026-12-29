@@ -143,6 +143,23 @@ public sealed class PartyOperationTests
         Assert.Contains(member.Effects, effect => effect.Id == "vindictive" && !effect.Active);
     }
 
+    /// <summary>A set's own talent is in no slot, so four pieces offer its effect, once, and it can be ticked.</summary>
+    [Fact]
+    public void AFullSetsOwnEffectCanBeTicked()
+    {
+        var pieces = new[] { "mask_future_initiative_mask", "gloves_future_initiative_gloves", "holster_future_initiative_holster", "knees_future_initiative_kneepads" }
+            .Select(id => Rules.Items.Single(item => item.ID == id)).ToArray();
+        string Code(int count) => ShareCode.Encode(Applied(Empty(), [.. pieces.Take(count).Select(item => new EquipmentOperation(item.Slot, item.ID))]));
+        var build = Applied(Empty(), new PartyMemberOperation("Healer", Text: Code(4)));
+        Assert.Equal(["ground_control"], build.Party.Single().Effects.Select(effect => effect.Id));
+        var ticked = Applied(build, new PartyBuffOperation("Healer", "ground_control", true)).Party.Single().Effects.Single();
+        Assert.True(ticked.Active);
+        Assert.Equal((0.15, 0.15), (ticked.Values["total_weapon_damage"], ticked.Values["total_skill_damage"]));
+
+        var three = Applied(Empty(), new PartyMemberOperation("Healer", Text: Code(3)));
+        Assert.Equal(Codes.PartyEffectNotOffered, Rejected(three, new PartyBuffOperation("Healer", "ground_control", true)).Code);
+    }
+
     [Fact]
     public void RejectsInvalidMembersAndBuffs()
     {

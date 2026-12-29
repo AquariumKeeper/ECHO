@@ -81,11 +81,11 @@ public sealed class SwapTalentTests
     }
 
     /// <summary>
-    /// G401: Finisher and Busy Little Bee buff the agent while their pistol is holstered, once their assumption is
-    /// set; Finisher not while the pistol is out, and Busy Little Bee on both weapons (R221).
+    /// G401: Finisher and Busy Little Bee buff the agent once their assumption is set, with either weapon in hand: Busy Little Bee since R221, and
+    /// Finisher since finisher-brazen.candidate.1 (it left out the pistol in hand).
     /// </summary>
     [Fact]
-    public void G401SwapTalentsApplyWhileHolstered()
+    public void G401SwapTalentsApplyWithEitherWeapon()
     {
         var b = Build().WithEquipment("primary_weapon", "primary_weapon_acr");
 
@@ -95,16 +95,18 @@ public sealed class SwapTalentTests
         CloseTo(swapped.Calculation.Stats.Of("critical_hit_chance") - plain.Of("critical_hit_chance"), 0.3, 1e-12);
         CloseTo(swapped.Calculation.Stats.Of("critical_hit_damage") - plain.Of("critical_hit_damage"), 0.3, 1e-12);
         var drawn = Stats(finisher, Context(("weapon_slot", "sidearm"), ("finisher_swap_buff", "true")));
-        CloseTo(drawn.Of("critical_hit_chance"), Stats(finisher, Division.Weapon("sidearm")).Of("critical_hit_chance"), 1e-12);
+        var pistol = Stats(finisher, Division.Weapon("sidearm"));
+        CloseTo(drawn.Of("critical_hit_chance") - pistol.Of("critical_hit_chance"), 0.3, 1e-12);
+        CloseTo(drawn.Of("critical_hit_damage") - pistol.Of("critical_hit_damage"), 0.3, 1e-12);
         Assert.True(ContributionValue(swapped, "critical_hit_chance", "weapon_talent_finisher").Found, "the breakdown names Finisher");
 
         var bee = b.WithEquipment("sidearm", "sidearm_busy_little_bee").WithTalentSelection("sidearm", "talent", "weapon_talent_busy_little_bee");
-        var rifle = Stats(bee, Division.Weapon("primary_weapon")).Of("weapon_damage_multiplier");
-        var stacked = Stats(bee, Context(("weapon_slot", "primary_weapon"), ("busy_little_bee_stacks", "5"))).Of("weapon_damage_multiplier");
+        var rifle = Stats(bee, Division.Weapon("primary_weapon")).Of("projectile_weapon_damage_multiplier");
+        var stacked = Stats(bee, Context(("weapon_slot", "primary_weapon"), ("busy_little_bee_stacks", "5"))).Of("projectile_weapon_damage_multiplier");
         CloseTo(stacked / rifle, 2, 1e-12);
         // R221: the bonus reaches the Bee in hand too (R219: both weapons' bullets).
-        var own = Stats(bee, Context(("weapon_slot", "sidearm"), ("busy_little_bee_stacks", "5"))).Of("weapon_damage_multiplier");
-        CloseTo(own / Stats(bee, Division.Weapon("sidearm")).Of("weapon_damage_multiplier"), 2, 1e-12);
+        var own = Stats(bee, Context(("weapon_slot", "sidearm"), ("busy_little_bee_stacks", "5"))).Of("projectile_weapon_damage_multiplier");
+        CloseTo(own / Stats(bee, Division.Weapon("sidearm")).Of("projectile_weapon_damage_multiplier"), 2, 1e-12);
     }
 
     /// <summary>G46: Overclock and its perfect version add reload speed only while active, with provenance, and follow the talent's selection.</summary>
