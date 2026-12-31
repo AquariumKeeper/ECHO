@@ -1,14 +1,14 @@
 {
   "format": "shade-tech.planner-talent-rule-composition",
   "version": 1,
-  "candidate_version": "y8s4-pve.2026-12-29.specialization-nodes.candidate.1",
+  "candidate_version": "y8s4-pve.2026-12-30.skill-ends.candidate.1",
   "base_manifest": {
     "path": "support/base-pack/manifest.json",
-    "sha256": "d0b12d8fccf29ba1c44bc3f512325e19787cc526bf8f51ceda1d85a9859965f9"
+    "sha256": "ba9428ebb305ed0a323f09aac2bf0959872d89afac97ebe6500f67d4eeaea725"
   },
   "overlay_plan": {
     "path": "overlay-plan.json",
-    "sha256": "0aee7a46060e91596289e11a5e99ed7425590ad376e42812c43913a8eb0604b9"
+    "sha256": "38450455e5a5687deae66cfeb6fb52b8d1ac9a7ae147a478741565be996c959d"
   },
   "evidence_root": "support/evidence",
   "assets_root": "pack/assets"

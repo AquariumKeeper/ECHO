@@ -75,7 +75,13 @@ public sealed partial class EditorViewModel
         if (Inspected is not SlotViewModel slot) { return; }
         var build = session.Snapshot.State.Build;
         var item = Items.GetValueOrDefault(build.Equipment.GetValueOrDefault(slot.Id, ""));
-        if (item is null || resolved is null) { (slot.CoreStats, slot.BrandBonuses) = ([], []); return; }
+        if (item is null || resolved is null)
+        {
+            // Figures still being worked out are for an item, or a slot, that isn't shown any more.
+            slotFigures!.Cancel();
+            (slot.CoreStats, slot.BrandBonuses) = ([], []);
+            return;
+        }
         slot.BrandBonuses = BrandBonusLines(resolved, item.ID);
         var snapshot = session.Snapshot;
         if (!Pack.Slots.Any(entry => entry.ID == slot.Id && entry.Weapon) || snapshot.State.Assumptions.GetValueOrDefault(GamePack.WeaponSlotSelector, "") == slot.Id)

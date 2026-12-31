@@ -35,6 +35,48 @@ public sealed class SimulateViewModelTests
         Assert.False(simulate.AverageFight);
     }
 
+    private static SimulateViewModel Skilled(params string[] skills)
+    {
+        var build = BuildSnapshot.Create(Division.Pack).WithEquipment("primary_weapon", "primary_weapon_acr");
+        foreach (var (skill, index) in skills.Select((skill, index) => (skill, index))) { build = build.WithActiveSkillSelection($"skill_slot_{index + 1}", skill); }
+        return new(new PlannerSession(Division, PlannerState.Of(build), new OperationApplier(Division)), new QueueDispatcher()) { FightLength = "3", Fights = "1", IncludeSkills = true, Incoming = true };
+    }
+
+    /// <summary>A skill that sits fights out is never used, so its row doesn't stop the fight, however little of it is filled in.</summary>
+    [Theory]
+    [InlineData(SkillUseViewModel.AfterTime)]
+    [InlineData(SkillUseViewModel.WhileEnemies)]
+    [InlineData(SkillUseViewModel.WhileKey)]
+    public void AnUnfinishedRowOfASkillSittingTheFightOutIsLeftOut(string when)
+    {
+        using var simulate = Skilled("skill_scanner_pulse");
+        simulate.SkillUses[0].When = when;
+        Assert.Null(simulate.Problem);
+        Assert.Empty(simulate.Options().SkillUse);
+        // Filled in, it goes with the fight, whose result says it was dropped.
+        if (when != SkillUseViewModel.AfterTime) { return; }
+        simulate.SkillUses[0].Value = "2";
+        Assert.Equal(2, simulate.Options().SkillUse["skill_slot_1"].Seconds);
+    }
+
+    [Fact]
+    public void AShieldHasNoUseToHold()
+    {
+        using var simulate = Skilled("skill_striker_shield");
+        simulate.IncludeShield = true;
+        simulate.SkillUses[0].When = SkillUseViewModel.AfterTime;
+        simulate.SkillUses[0].Value = "2";
+        Assert.Equal($"{simulate.SkillUses[0].Name} has no damaging skill to hold", simulate.Problem);
+    }
+
+    [Fact]
+    public void ASkillIsntOfferedItsOwnBuffToWaitFor()
+    {
+        using var simulate = Skilled("skill_defender_drone", "skill_assault_turret");
+        Assert.DoesNotContain(simulate.SkillUses[0].Keys, key => key.Id == "defender_drone_active");
+        Assert.Contains(simulate.SkillUses[1].Keys, key => key.Id == "defender_drone_active");
+    }
+
     [Theory]
     [InlineData("0", "500", "1", "", "Fight length must be a number of seconds from 1 to 600")]
     [InlineData("601", "500", "1", "", "Fight length must be a number of seconds from 1 to 600")]
@@ -450,6 +492,36 @@ public sealed class SimulateViewModelTests
         Assert.Equal($"{first.Name} waiting for a talent rule needs talent triggers", simulate.Problem);
     }
 
+    /// <summary>A skill or talent chosen on the Build tab answers the form's problem at once, with nothing on the form touched.</summary>
+    [Fact]
+    public void ASkillOrTalentChosenLaterClearsTheFormsProblem()
+    {
+        var dispatcher = new QueueDispatcher();
+        var session = new PlannerSession(Division, PlannerState.Of(BuildSnapshot.Create(Division.Pack).WithEquipment("primary_weapon", "primary_weapon_acr")), new OperationApplier(Division));
+        using var simulate = new SimulateViewModel(session, dispatcher) { IncludeSkills = true, Incoming = true };
+        var first = simulate.SkillUses[0];
+        void Edit(BuildOperation operation)
+        {
+            Assert.True(session.Apply([operation], session.Snapshot.Revision, EditOrigin.Desktop).Succeeded);
+            dispatcher.RunPending();
+        }
+        Edit(new ContextOperation("weapon_slot", Text: "primary_weapon"));
+        first.When = SkillUseViewModel.AfterTime;
+        first.Value = "2";
+        Assert.Equal($"{first.Name} has no damaging skill to hold", simulate.Problem);
+        Edit(new ActiveSkillOperation("skill_slot_1", "skill_explosive_seeker_mine"));
+        Assert.Null(simulate.Problem);
+        Assert.True(simulate.RunCommand.CanExecute(null));
+
+        first.When = SkillUseViewModel.WhileKey;
+        Assert.Equal($"Choose the talent rule {first.Name} waits for", simulate.Problem);
+        Edit(new TalentOperation("primary_weapon", "talent", "weapon_talent_ignited"));
+        Assert.Equal("target_burning", first.Key.Id);
+        Assert.Null(simulate.Problem);
+        Edit(ActiveSkillOperation.Cleared("skill_slot_1"));
+        Assert.Equal($"{first.Name} has no damaging skill to hold", simulate.Problem);
+    }
+
     [Fact]
     public void ATalentRuleThatLeavesTheBuildIsNotSwappedForAnother()
     {
@@ -549,6 +621,15 @@ public sealed class SimulateViewModelTests
         Assert.Contains(simulate.Result!.Limitations, note => note.Contains("Assumed armor kits: 3 carried, each used if armor is below 50%", StringComparison.Ordinal));
         Assert.True(simulate.Result.Incoming!.ArmorKitsUsed > 0);
         Assert.Contains("Armor kits/fight:", SimulationPresentation.Summary(simulate.Result), StringComparison.Ordinal);
+        // The same kits, used as instant ones; without a number of kits the form says what's missing.
+        simulate.InstantKits = true;
+        Assert.Null(simulate.Problem);
+        simulate.RunCommand.Execute(null);
+        await simulate.Running;
+        dispatcher.RunPending();
+        Assert.Contains(simulate.Result!.Limitations, note => note.StartsWith("Assumed instant armor kits: 3 carried", StringComparison.Ordinal));
+        simulate.ArmorKits = simulate.ArmorKitAtPercent = "";
+        Assert.Equal("Instant kits need the number of armor kits and the armor percentage", simulate.Problem);
     }
 
     // ADR 0077: the committed pack with one test grenade in place of its own, for 100,000 a burst.
@@ -632,13 +713,19 @@ public sealed class SimulateViewModelTests
         Assert.Contains(simulate.Result.Limitations, note => note.StartsWith("Test Grenade: 3 carried", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public async Task ABuildThatReplacesTheKitIsRefusedWhenItRuns()
+    // Survivalist's kit fights since R294; a pack that says the specialization replaces it still has the run refused, and the tab says so.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ABuildThatReplacesTheKitIsRefusedWhenItRuns(bool replaced)
     {
-        var build = BuildSnapshot.Create(Division.Pack).WithEquipment("primary_weapon", "primary_weapon_acr").WithSpecialization("survivalist");
+        var simulation = Division.Pack.Simulation;
+        var pack = !replaced ? Division : Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(Division.Pack with
+        { Simulation = simulation with { ArmorKit = simulation.ArmorKit! with { ReplacedBySpecializations = ["survivalist"], OverTime = [] } } }).Compiled);
+        var build = BuildSnapshot.Create(pack.Pack).WithEquipment("primary_weapon", "primary_weapon_acr").WithSpecialization("survivalist");
         var state = PlannerState.Of(build) with { Assumptions = PlannerState.Of(build).Assumptions.Add("weapon_slot", "primary_weapon").Add("enemy_target", "1") };
         var dispatcher = new QueueDispatcher();
-        using var simulate = new SimulateViewModel(new PlannerSession(Division, state, new OperationApplier(Division)), dispatcher);
+        using var simulate = new SimulateViewModel(new PlannerSession(pack, state, new OperationApplier(pack)), dispatcher);
         simulate.FightLength = "5";
         simulate.Fights = "2";
         simulate.Incoming = true;
@@ -647,7 +734,8 @@ public sealed class SimulateViewModelTests
         simulate.RunCommand.Execute(null);
         await simulate.Running;
         dispatcher.RunPending();
-        Assert.Null(simulate.Result);
+        Assert.Equal(replaced, simulate.Result is null);
+        if (!replaced) { return; }
         Assert.Contains("This build replaces the armor kit", simulate.Status, StringComparison.Ordinal);
     }
 

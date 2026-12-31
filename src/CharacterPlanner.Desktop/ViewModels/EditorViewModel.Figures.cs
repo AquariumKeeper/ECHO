@@ -62,6 +62,7 @@ public sealed partial class EditorViewModel
             Stats.Show(ImmutableDictionary<string, double>.Empty);
             foreach (var group in Summary) { group.Update(); }
             Diagnostics = [];
+            ShowInspected();
             Message = $"The stats couldn't be worked out: {error.Message}";
             ShowDetails();
             return;

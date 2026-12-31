@@ -81,9 +81,9 @@ public sealed class ExoticBulletsRowsTests : FightTests
     [InlineData("sidearm_rabid_d50", "gloves_loaded_for_bear", 399_900, 399_132, 55_626, 53_533)]
     [InlineData("primary_weapon_the_ravenous", "backpack_sarru", 458_751, 458_120, 12_891, 11_681)]
     [InlineData("primary_weapon_prima_donna", "gloves_loaded_for_bear", 470_841, 434_372, 23_067, 15_960, "prima_donna_stacks", "5", "", 1, 0, 60)]
-    // The handoff has 54,790 for the last: 54,789.47 here.
-    [InlineData("sidearm_busy_little_bee", "gloves_loaded_for_bear", 400_766, 394_630, 61_499, 54_789, "", "", "primary_weapon_acr", 3, 0, 60)]
-    [InlineData("sidearm_regulus", "backpack_sarru", 591_216, 590_622, 289_172, 272_057, "", "", "", 3, 2, 60)]
+    // The last two are the planner's since the Bee and the Regulus reload faster (weapon-bases.candidate.1). The handoff had 400,766 to 394,630 and 591,216 to 590,622.
+    [InlineData("sidearm_busy_little_bee", "gloves_loaded_for_bear", 401_215, 395_130, 61_644, 54_672, "", "", "primary_weapon_acr", 3, 0, 60)]
+    [InlineData("sidearm_regulus", "backpack_sarru", 608_740, 611_835, 294_341, 281_064, "", "", "", 3, 2, 60)]
     public void BlastsLoseTheBonusAsShadeTechFound(string weapon, string gear, double before, double now, double talentBefore, double talentNow,
         string setting = "", string value = "", string second = "", int enemies = 1, double spacing = 0, int iterations = 40)
     {

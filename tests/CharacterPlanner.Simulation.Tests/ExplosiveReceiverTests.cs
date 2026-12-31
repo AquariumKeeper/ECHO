@@ -168,12 +168,13 @@ public sealed class ExplosiveReceiverTests : FightTests
 
     [Theory]
     // STICKY_BLAST_HANDOFF.md, which halved the amounts: the mean of seeds 1 and 2, 100 fights each, on Hunters (6) and Rogue Agents (11).
+    // Regicide's are the planner's since the Regulus reloads in 2.54 s, not 2.78 s (weapon-bases.candidate.1); the handoff's were 376,123, 362,903, 365,496 and 355,782.
     [InlineData("hoarder", "grenade_concussion", 648_560, 491_984, 640_736, 473_807)]
     [InlineData("fireworks", "grenade_concussion", 400_511, 349_554, 395_547, 345_649)]
     [InlineData("perfect_delivery", "", 504_584, 446_770, 503_444, 444_083)]
     [InlineData("binary", "", 724_657, 647_376, 743_515, 668_211)]
     [InlineData("none", "grenade_concussion", 330_982, 313_716, 327_892, 310_275)]
-    [InlineData("regicide", "", 376_123, 362_903, 365_496, 355_782)]
+    [InlineData("regicide", "", 391_405, 377_861, 381_022, 370_707)]
     [InlineData("none", "grenade_fragmentation", 323_247, 315_191, 318_576, 310_625)]
     [InlineData("none", "grenade_cluster", 312_275, 307_358, 304_445, 299_574)]
     [InlineData("delivery", "", 391_920, 389_496, 385_290, 382_740)]

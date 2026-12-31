@@ -81,7 +81,8 @@ public sealed class ShieldTests
                         }
                         foreach (var channel in profile.Outputs)
                         {
-                            foreach (var (id, want) in new[] { (channel.Id, channel.Base), ("overcharge_" + channel.Id, channel.Base * (1 + channel.OverchargeBonus)) })
+                            var grade = GradeBonus(skill.ID, channel.Id, rank);
+                            foreach (var (id, want) in new[] { (channel.Id, channel.Base * (1 + grade)), ("overcharge_" + channel.Id, channel.Base * (1 + channel.OverchargeBonus + grade)) })
                             {
                                 Assert.True(outputs.TryGetValue(id, out var output), $"missing reference {id}");
                                 CloseTo(output!.Value, want, 1e-6);

@@ -184,14 +184,14 @@ public sealed class CountsFromHitsRowsTests : FightTests
     [Fact]
     public void BusyLittleBeesCountIsCashedInAtASwap()
     {
-        // R221: the ACR and the Bee in a rotation (1 s swaps), target 3, no enemy fire.
+        // R221: the ACR and the Bee in a rotation (1 s swaps), target 3, no enemy fire. The Bee's reload is 0.01 s shorter since (weapon-bases.candidate.1), which moves R221's 91.02 s, 1.184 stacks and 246,906.
         var build = R221Build(sidearm: "sidearm_busy_little_bee");
         var empty = R221Fight(build, 3, new() { Rotation = new("sidearm") });
-        Uptime(empty, BeeKey, 91.02, 1.184);
+        Uptime(empty, BeeKey, 91.10, 1.185);
         Assert.Equal((233168d, 35d, 20d), (Math.Round(empty.WeaponDps.Mean), empty.Kills, empty.Swaps));
         var kills = R221Fight(build, 3, new() { Rotation = new("sidearm", WeaponSwapMode.AfterKill) });
         Uptime(kills, BeeKey, 50, 0.417);
-        Assert.Equal((246906d, 37d), (Math.Round(kills.WeaponDps.Mean), kills.Kills));
+        Assert.Equal((247589d, 37d), (Math.Round(kills.WeaponDps.Mean), kills.Kills));
         // Without a rotation the setting stands: 10 stacks (+200%) raise the ACR's 265,449 to 457,900 (measured; kills and retargeting
         // keep it under three times).
         var still = R221Fight(build, 3, new(), settings: (BeeKey, "10"));

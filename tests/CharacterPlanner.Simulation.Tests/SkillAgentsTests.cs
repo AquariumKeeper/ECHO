@@ -69,24 +69,24 @@ public sealed class SkillAgentsTests : FightTests
     // R217's fixed lives, for skills whose window in fights isn't the agent's (each an inference).
     private static readonly (string Skill, double Seconds)[] FixedLives =
     [
-        ("skill_sniper_turret", 8), ("skill_artillery_turret", 6), ("skill_leech_hive", 4), ("skill_explosive_seeker_mine", 3.3), ("skill_blackout_seeker", 3.3),
+        ("skill_explosive_seeker_mine", 3.3), ("skill_blackout_seeker", 3.3),
         ("skill_airburst_seeker_mine", 2.3), ("skill_cluster_seeker_mine", 0.1), ("skill_blinder_firefly", 1.45), ("skill_burster_firefly", 1.45),
-        ("skill_demolisher_firefly", 1.45), ("skill_shock_trap", 60), ("skill_shrapnel_trap", 60), ("skill_corrosive_trap", 80)
+        ("skill_demolisher_firefly", 1.45), ("skill_shock_trap", 60), ("skill_shrapnel_trap", 60), ("skill_corrosive_trap", 80), ("skill_gas_bomber_drone", 1)
     ];
 
     [Fact]
     public void TheCommittedPackCarriesOverclocksRows()
     {
-        var rows = CommittedPack().Pack.Simulation.SkillAgents;
+        var rows = CommittedPack().Pack.Simulation.SkillAgents.Where(row => row.Key == OverclockKey).ToArray();
         Assert.Equal([(Overclock, 0.2), ("gear_talent_perfect_overclock", 0.6)], rows.Select(row => (row.Talent, row.Cut)));
         foreach (var row in rows)
         {
-            Assert.Equal((OverclockKey, 5d, 32), (row.Key, row.Linger, row.Agents.Length));
+            Assert.Equal((OverclockKey, 5d, 33), (row.Key, row.Linger, row.Agents.Length));
             Assert.Equal(FixedLives, row.Agents.Where(agent => agent.Seconds is not null).Select(agent => (agent.Skill, agent.Seconds!.Value)));
             Assert.Contains(row.Agents, agent => agent.Skill == "skill_assault_turret" && agent.Seconds is null);
             // R253: the Bombardier Drone's follows its run.
             Assert.Contains(row.Agents, agent => agent.Skill == "skill_bombardier_drone" && agent.Seconds is null);
-            Assert.DoesNotContain(row.Agents, agent => agent.Skill is "skill_explosive_sticky_bomb" or "skill_gas_bomber_drone");
+            Assert.DoesNotContain(row.Agents, agent => agent.Skill == "skill_explosive_sticky_bomb");
         }
         Assert.Equal(rows[0].Agents.Select(agent => agent.Skill), rows[1].Agents.Select(agent => agent.Skill));
     }
@@ -129,14 +129,15 @@ public sealed class SkillAgentsTests : FightTests
     [Fact]
     public void AnAgentsLifeFromTheRowRunsFromEachUseAndTheKeyLingers()
     {
-        // A Sniper Turret, an agent for 10 s from each use, its 28 s cycle from the use: it cuts its own cooldown at each whole second its
-        // agent runs (1 s to 9 s, 1.8 s), so it's back at 26.2 s; that agent runs to 36.2 s (cuts at 27 s to 36 s, 2 s), so back at 52.2 s.
-        var driven = OverclockFight(AgentPack(OverclockRow(new SimSkillAgent { Skill = "skill_sniper_turret", Seconds = 10 })), "true", "skill_sniper_turret");
+        // An Explosive Seeker, an agent for 10 s from each use, its 35 s cooldown from the use: it cuts its own cooldown at each whole second its
+        // agent runs (1 s to 9 s, 1.8 s), so it's back at 33.2 s; that agent runs to 43.2 s (cuts at 34 s to 43 s, 2 s), so back at 66.2 s.
+        var driven = OverclockFight(AgentPack(OverclockRow(new SimSkillAgent { Skill = "skill_explosive_seeker_mine", Seconds = 10 })), "true", "skill_explosive_seeker_mine", duration: 80);
         var starts = UseStarts(driven, "skill_slot_1");
-        Assert.Equal(26.2, starts[1], 6);
-        Assert.Equal(52.2, starts[2], 6);
-        // On from each use to 5 s after its agent ends: 0 s to 15 s, 26.2 s to 41.2 s and 52.2 s to the end.
-        Assert.Equal(15 + 15 + 7.8, AgentSeconds(driven), 6);
+        Assert.Equal(33.2, starts[1], 6);
+        // An enemy dies at 65.7 s, so the third use's hit waits for the next one to arrive; the key's seconds below show the use itself at 66.2 s.
+        Assert.Equal(driven.FirstFightEvents.First(entry => entry.Kind == DummyEventKind.TargetArrived && entry.Time > 66.2).Time, starts[2], 6);
+        // On from each use to 5 s after its agent ends: 0 s to 15 s, 33.2 s to 48.2 s and 66.2 s to the end.
+        Assert.Equal(15 + 15 + 13.8, AgentSeconds(driven), 6);
     }
 
     [Fact]
@@ -155,7 +156,7 @@ public sealed class SkillAgentsTests : FightTests
     [Fact]
     public void EachReloadTakesTheSpeedOnlyWhileTheKeyIsOn()
     {
-        // The Sniper Turret's 10 s agents: the key is on 0 s to 15 s, 26.2 s to 41.2 s and from 52.2 s. Each reload's length shows whether
+        // The Explosive Seeker's 10 s agents: the key is on 0 s to 15 s, 33.2 s to 48.2 s and from 66.2 s. Each reload's length shows whether
         // the reload speed was on as it started: as with the setting on, or off.
         static double[] Lengths(DummyFightResult result, out double[] starts)
         {
@@ -170,16 +171,36 @@ public sealed class SkillAgentsTests : FightTests
             starts = [.. begun];
             return [.. lengths];
         }
-        var row = OverclockRow(new SimSkillAgent { Skill = "skill_sniper_turret", Seconds = 10 });
-        var fast = Lengths(OverclockFight(AgentPack(null), "true", "skill_sniper_turret"), out _).Distinct().Single();
-        var slow = Lengths(OverclockFight(AgentPack(null), "", "skill_sniper_turret"), out _).Distinct().Single();
+        const string Seeker = "skill_explosive_seeker_mine";
+        var row = OverclockRow(new SimSkillAgent { Skill = Seeker, Seconds = 10 });
+        var fast = Lengths(OverclockFight(AgentPack(null), "true", Seeker), out _).Distinct().Single();
+        var slow = Lengths(OverclockFight(AgentPack(null), "", Seeker), out _).Distinct().Single();
         Assert.True(fast < slow);
-        var lengths = Lengths(OverclockFight(AgentPack(row), "", "skill_sniper_turret"), out var times);
-        static bool On(double time) => time < 15 || time >= 26.2 && time < 41.2 || time >= 52.2;
+        var lengths = Lengths(OverclockFight(AgentPack(row), "", Seeker, duration: 80), out var times);
+        static bool On(double time) => time < 15 || time >= 33.2 && time < 48.2 || time >= 66.2;
         for (var i = 0; i < lengths.Length; i++) { Assert.True(lengths[i] == (On(times[i]) ? fast : slow), $"{times[i]}: {lengths[i]}"); }
         // Some reload starts in a linger, after its agent ends, and some with the key off.
-        Assert.Contains(times, time => time is >= 10 and < 15 || time is >= 36.2 and < 41.2);
+        Assert.Contains(times, time => time is >= 10 and < 15 || time is >= 43.2 and < 48.2);
         Assert.Contains(times, time => !On(time));
+    }
+
+    [Fact]
+    public void ARowWithoutACutOnlyDrivesItsKey()
+    {
+        // The turret holds the key throughout, and the sticky bomb is back at 60 s and 120 s, as without the row.
+        var row = OverclockRow(TurretAgent) with { Linger = 0, Cut = null };
+        var driven = OverclockFight(AgentPack(row), "", "skill_assault_turret", "skill_explosive_sticky_bomb", duration: 130);
+        Assert.Equal(130, AgentSeconds(driven), 6);
+        Assert.Equal([0d, 60, 120], UseStarts(driven, "skill_slot_2").Select(time => Math.Round(time, 6)));
+        // Event for event the fight with the setting on: no second passes for the row.
+        Assert.Equal(OverclockFight(AgentPack(null), "true", "skill_assault_turret", "skill_explosive_sticky_bomb", duration: 130).FirstFightEvents, driven.FirstFightEvents);
+        Assert.Contains(driven.Limitations, note => note.Contains("Overclock is on while one of the build's skill agents runs; the player is taken as within range", StringComparison.Ordinal));
+        Assert.DoesNotContain(driven.Limitations, note => note.Contains("off each running skill cooldown", StringComparison.Ordinal));
+        // With no agent skill, and with a linger, the note still reads right.
+        Assert.Contains(OverclockFight(AgentPack(row), "", "skill_explosive_sticky_bomb").Limitations,
+            note => note.Contains("Overclock is on while one of the build's skill agents runs, but none of the build's skills in the fight sets an agent, so never", StringComparison.Ordinal));
+        Assert.Contains(OverclockFight(AgentPack(row with { Linger = 5 }), "", "skill_assault_turret").Limitations,
+            note => note.Contains("Overclock is on while one of the build's skill agents runs and 5 s after; the player is taken as within range", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -196,11 +217,11 @@ public sealed class SkillAgentsTests : FightTests
     [Fact]
     public void AnAgentWithNoLifeIsNamed()
     {
-        // The Sniper Turret has no window: without a life in the row, its agent ends as it starts, and the note says so.
-        var driven = OverclockFight(AgentPack(OverclockRow(new SimSkillAgent { Skill = "skill_sniper_turret" })), "", "skill_sniper_turret");
-        Assert.Contains(driven.Limitations, note => note.Contains("Sniper Turret has no window and no agent life in the pack, so its agent ends as it starts", StringComparison.Ordinal));
-        // Only the linger holds the key: 5 s after the uses at 0 s and 28 s, and 4 s after the one at 56 s, to the fight's end.
-        Assert.Equal(14, AgentSeconds(driven), 6);
+        // The Explosive Seeker has no window: without a life in the row, its agent ends as it starts, and the note says so.
+        var driven = OverclockFight(AgentPack(OverclockRow(new SimSkillAgent { Skill = "skill_explosive_seeker_mine" })), "", "skill_explosive_seeker_mine", duration: 72);
+        Assert.Contains(driven.Limitations, note => note.Contains("Explosive Seeker Mine has no window and no agent life in the pack, so its agent ends as it starts", StringComparison.Ordinal));
+        // Only the linger holds the key: 5 s after the uses at 0 s and 35 s, and 2 s after the one at 70 s, to the fight's end.
+        Assert.Equal(12, AgentSeconds(driven), 6);
     }
 
     [Fact]

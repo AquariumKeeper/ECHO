@@ -1,168 +1,124 @@
 {
   "format": "shade-tech.planner-v2-assembly",
   "version": 1,
-  "plan_sha256": "36302ea024dd15ffddf5e95da677e84411bbc0820580a60eac1f1c20305d68d3",
-  "pack_manifest_sha256": "98fac51b7e060320998893314f5a45046a33b40e066bee229c5dfca6351cc2bc",
+  "plan_sha256": "99cf4f4e6bebf9e94ac716ae8911853f07916aa2854017adfed9593595b2b96c",
+  "pack_manifest_sha256": "dc94f0dd228b778daad6f0e14012b9ea8a758fd3e34fccd0ac6f06a48a1b6751",
   "complete_pack_assembled": true,
   "complete_native_source_derivation": false,
   "consumer_accepted": false,
   "runtime_verified": false,
   "outputs": {
     "support/base-pack/manifest.json": {
-      "sha256": "d0b12d8fccf29ba1c44bc3f512325e19787cc526bf8f51ceda1d85a9859965f9",
-      "bytes": 1818
+      "sha256": "ba9428ebb305ed0a323f09aac2bf0959872d89afac97ebe6500f67d4eeaea725",
+      "bytes": 1827
     },
     "support/base-pack/presentation.json": {
       "sha256": "9098eff537e35d3bf8f4817af08c9ad7ddd111741753452938299bd23da65009",
       "bytes": 20220
     },
     "support/base-pack/provenance.md": {
-      "sha256": "76fa265b5cc812502e91e3552171329822f2d21ec552c0bd0c06b867b04b3639",
-      "bytes": 373085
+      "sha256": "dbfd3d01e1e053bdde5ff17f143a3ae90a488b0ec8bafa3792ca9f01b7b20151",
+      "bytes": 384352
     },
     "support/base-pack/share-codes.json": {
       "sha256": "7ad28718e2f57edbee9512fcbe778df324b3a931ccccf976efaeeb7fa02c4087",
       "bytes": 209
     },
     "support/base-pack/simulation.json": {
-      "sha256": "3a9f81ca8459532f8f0ad1440803ad5fbf1893beec638462cc1cb20c09dfa4e9",
-      "bytes": 132572
+      "sha256": "c25a8acf4712e9b047b963db398dc0181439c2ea28ca73186459873d49c7e9fb",
+      "bytes": 138835
     },
     "support/base-pack/rules.json": {
-      "sha256": "a22fd8232d75e512a6d960c23d0ad43aa7ce8e885f793405de6da6998a5731e8",
-      "bytes": 2989861
+      "sha256": "78abb7851f0cc337da9afdc9d0afec44fda7e30ec0771bff36a80832f54223d8",
+      "bytes": 3023677
     },
     "support/evidence/packet.json": {
-      "sha256": "e99a9b72f8d87e239ec999eb0d6bd878f9f90aedd38c327560a2562f392e2607",
-      "bytes": 4496
+      "sha256": "2b5d16e296eb88663865ad1c4bbd10014c3269e926f6e6283ce8250465d4ddb9",
+      "bytes": 2438
     },
-    "support/evidence/docs/SPECIALIZATION_NODES_SOURCE_REVIEW.md": {
-      "sha256": "b6dfae93fcf18d948f6272558363f738e007fa7208d804fa38c480fa22ddf262",
-      "bytes": 4461
+    "support/evidence/docs/R134_SOURCE_REVIEW.md": {
+      "sha256": "785814e794e4f9d999ef41e9e71c004e7d0cca607735e421c8fe557dffa85679",
+      "bytes": 16677
     },
-    "support/evidence/docs/Y8S4_WEAPONS_SOURCE_REVIEW.md": {
-      "sha256": "0b3bdf2e0726e3a4e5ac4bfeedfc5f8ff0e12c406cc0c734b0b5d668f4e43ff1",
-      "bytes": 4253
+    "support/evidence/docs/R144_SOURCE_REVIEW.md": {
+      "sha256": "a506f01d405a5d84b32c6511164a50807951b1d897bfd51b4db366dd2a223cd5",
+      "bytes": 11526
     },
-    "support/evidence/sources/_bonus_dictionary.mdict": {
-      "sha256": "92ee3d64bae94bf882aab3bf8191782c2df821f8c3766f7cea4ae1eedb10764d",
-      "bytes": 203559
+    "support/evidence/docs/R271_SOURCE_REVIEW.md": {
+      "sha256": "be116be609f1ce1019794ee8b0905b0867112e559f9c3d585373fcbf2d340502",
+      "bytes": 13898
     },
-    "support/evidence/sources/attribute_dictionary.mdict": {
-      "sha256": "3e1162574ddcba70f6b157f0fd2b624109c7adfc718b45096242608240e90c98",
-      "bytes": 165300
+    "support/evidence/docs/SKILL_ENDS_SOURCE_REVIEW.md": {
+      "sha256": "e78a499cde5c6dc5b949bb5b07c8a21d26cf19f0d3cf16d47e0717d53b651238",
+      "bytes": 3991
     },
-    "support/evidence/sources/sharpshooter_elements.mplayerspecializationelement": {
-      "sha256": "247ca88249e1bac149848dda4f00b9cd165e32d2afccb7252b64cd5625107f7f",
-      "bytes": 23482
+    "support/evidence/docs/SNIPER_TURRET_SOURCE_REVIEW.md": {
+      "sha256": "ad65ce2fae4ba9fdfb20f7c679f95f1217eadf4f2fa0eb184930475389b74424",
+      "bytes": 2252
     },
-    "support/evidence/sources/specialization_bonus_headshot_t1.mtalent": {
-      "sha256": "3cb411cdb0bf3e64472a64bec4049ec668a1ccee50a85d57cbd0dc97c9e86ec7",
-      "bytes": 1118
+    "support/evidence/docs/UPDATE_6691917_SOURCE_REVIEW.md": {
+      "sha256": "c5b7667dd36d8b3aa01dd94f7a6a6f219a5fe1c4ee958e466566c8c7f8994aab",
+      "bytes": 11594
     },
-    "support/evidence/sources/specialization_bonus_headshot_t2.mtalent": {
-      "sha256": "18c050f332416d01697f962ebf28b92cf658394c9ebebb98cb8be22876c4bb43",
-      "bytes": 1181
+    "support/evidence/sources/gas_bomber_drone_grenade_drop.mskillscriptgraph": {
+      "sha256": "f772857d459a32693fb67a4eca8cdf109d27fe6d9408d73f83c929036f2e960b",
+      "bytes": 6496
     },
-    "support/evidence/sources/specialization_bonus_headshot_t3.mtalent": {
-      "sha256": "bd144014ee3c86276661b2008dc17b16ba172c6cf303a2dcd5563c19d7e78ac3",
-      "bytes": 1219
+    "support/evidence/sources/npc_drone_gas_bomb_update.mcompoundnode": {
+      "sha256": "04bca8628570e6ab300133c6f5ff4aaeb90b5f0ab5e72978ba27c6232a7ee1b5",
+      "bytes": 12290
     },
-    "support/evidence/sources/specialization_bonus_headshot_t4.mtalent": {
-      "sha256": "1774436192878f085fa2d23a37084bcdf96a96795d4cadd62ce9cd63b8a5d4ed",
-      "bytes": 1181
+    "support/evidence/sources/player_drone_gas.mnpc": {
+      "sha256": "7e0b8b3bc6f570591a38b9685f136ef545ac0d996771a1b2c481c489c68a43db",
+      "bytes": 1052
     },
-    "support/evidence/sources/specialization_bonus_headshot_t5.mtalent": {
-      "sha256": "15c11b49c50aaf7abe80d8edd9aad5679819f50044df281cde93f3acefc713fb",
-      "bytes": 1219
+    "support/evidence/sources/player_skill_dictionary.mdict": {
+      "sha256": "f338ba01d8cffdf96bb593716dac3a9b9726b7a8674b86e83d3476bbd715f100",
+      "bytes": 594518
     },
-    "support/evidence/sources/specialization_survivalist_haste.mtalent": {
-      "sha256": "36623543c405307074a1cb63d4cbf46838c722dd41de347d9d91d179bcd8a830",
-      "bytes": 1318
+    "support/evidence/sources/skill_kill_object_or_start_cooldown.mcompoundnode": {
+      "sha256": "59fd34b149ef84a427e75b51da314c3af08fc44aaa35e52eb1d28b4019652da8",
+      "bytes": 5157
     },
-    "support/evidence/sources/talent_specialization_gunner_barrage.mtalent": {
-      "sha256": "ef1a9c14d2c8b1109315e589a190e894fb8f7150fcca02cf44a74645cab0341e",
-      "bytes": 1371
+    "support/evidence/sources/skill_player_drone_bombardier.mskillscriptgraph": {
+      "sha256": "420264ddb28dc781add0e208560cad1aef9e436eb9bdf1cff7aeb1cee6fff6de",
+      "bytes": 39360
     },
-    "support/evidence/sources/talent_specialization_gunner_coupler_tier1.mtalent": {
-      "sha256": "5ac6e2f8791aaa23c3cec103b6f76d8e0d036e341aa11b586971b65b062ae26f",
-      "bytes": 1381
+    "support/evidence/sources/skill_player_hive_deploy.mskillscriptgraph": {
+      "sha256": "224acda16ad203cc6d5acaee457507a430ac75ece586bdcdd005e11fc86c645b",
+      "bytes": 74774
     },
-    "support/evidence/sources/talent_specialization_gunner_coupler_tier2.mtalent": {
-      "sha256": "a656685ec54fd9a8e875d67aea40bff8f8211eb44bc73f56125fb53a5357c129",
-      "bytes": 1343
+    "support/evidence/sources/skill_player_turret_mortar.mskillscriptgraph": {
+      "sha256": "e9761aac91c45be2f6ba37e77b2c31d3527544772ceaefd17eb1a6210686e374",
+      "bytes": 24839
     },
-    "support/evidence/sources/talent_specialization_gunner_coupler_tier3.mtalent": {
-      "sha256": "35a863a033a919092bb1eb80caa023567506b0ba9bb0171054841f8b1b8c262e",
-      "bytes": 1343
-    },
-    "support/evidence/sources/talent_specialization_gunner_emplacement.mtalent": {
-      "sha256": "9a51f4417bb59e28c9477146af686fb280b4febef16ce2809fc572c45d2b8ed2",
-      "bytes": 1432
-    },
-    "support/evidence/sources/talent_specialization_technician_dismantling_tier1.mtalent": {
-      "sha256": "a3641b7fc1c34ede4b449e0bf604a841bdf1a74ea839cf469d578a53974bcae0",
-      "bytes": 1412
-    },
-    "support/evidence/sources/talent_specialization_technician_dismantling_tier2.mtalent": {
-      "sha256": "5b2e11f0cd3f5e7a7457603645f848608193273bb2ec1b8567578fc4f902fd22",
-      "bytes": 1411
-    },
-    "support/evidence/sources/talent_specialization_technician_dismantling_tier3.mtalent": {
-      "sha256": "96bbf46e5f9ed7339452044d3d3bd9dbc98c3114d2fac1d34d5a8f4e69d78cd4",
-      "bytes": 1411
-    },
-    "support/evidence/sources/talent_specialization_technician_dismantling_tier4.mtalent": {
-      "sha256": "1926a747206c21bfacaaabffef5ba03a3f1b8b0ab2926a822ceb98a63bc4d111",
-      "bytes": 1411
-    },
-    "support/evidence/sources/talentrule_specialization_gunner_barrage.mtalentrules": {
-      "sha256": "75ccf10a39a5663b60a94fede01431eb7474ea2a9322a5677cbe7f19bddc4c94",
-      "bytes": 1596
-    },
-    "support/evidence/sources/talentrule_specialization_gunner_coupler.mtalentrules": {
-      "sha256": "f95a21ea27dcfa9cfd412d9ce432911cc9e1f5e00d49da27e9e32184b8e7ba11",
-      "bytes": 1365
-    },
-    "support/evidence/sources/talentrule_specialization_gunner_emplacement.mtalentrules": {
-      "sha256": "661f0ae8444b73ed0e6e8a375617a5cd9369ba9c68f9d37ad57eefdc2c9159fa",
-      "bytes": 1713
-    },
-    "support/evidence/sources/talentrule_specialization_survivalist_haste.mtalentrules": {
-      "sha256": "f05a260d87e00297233bfa6f7272252af0c80c8eb5171abb1303132c4638b01d",
-      "bytes": 1518
-    },
-    "support/evidence/sources/talentrule_specialization_technician_dismantling.mtalentrules": {
-      "sha256": "618b9e1713d92a476c20a389a6a81dff1215766f094249d08bb17e44fe9ab255",
-      "bytes": 753
-    },
-    "support/evidence/sources/weapon_dictionary.mdict": {
-      "sha256": "12fb07cf834ec51635ea042b3e06edfe6a3bf6e5c8c626e8c613a4c991d043e3",
-      "bytes": 74622
+    "support/evidence/sources/skill_player_turret_sniper.mskillscriptgraph": {
+      "sha256": "c10d7ef8582fe8c8c0f74000c65029759636952f0e6abf872664b6e3816fdda2",
+      "bytes": 33609
     },
     "pack/presentation.json": {
       "sha256": "9098eff537e35d3bf8f4817af08c9ad7ddd111741753452938299bd23da65009",
       "bytes": 20220
     },
     "pack/provenance.md": {
-      "sha256": "11aef4fb40e9c85cab5b57b279f4db4499477ed70d7dca72fbcf4f9387909792",
-      "bytes": 374149
+      "sha256": "c069d18af96ddd9bf0f54dde74b3f017f0d55eaf4aeea50034116bbefa1c76b7",
+      "bytes": 385342
     },
     "pack/share-codes.json": {
       "sha256": "7ad28718e2f57edbee9512fcbe778df324b3a931ccccf976efaeeb7fa02c4087",
       "bytes": 209
     },
     "pack/simulation.json": {
-      "sha256": "d85b0a18e43437fcb987652d6d93d3d49125be3765bed54d3decef53f4ba544e",
-      "bytes": 133689
+      "sha256": "e6cb3f8f4294322bf014a98e25d4d3028757af5a909758d11a8f3288d7c2037c",
+      "bytes": 138601
     },
     "pack/rules.json": {
-      "sha256": "f40a5d74566e2f1083f5a892ba68d70a7ff93735cfccd48546719a1ba1552bda",
-      "bytes": 2996116
+      "sha256": "521b870c076538f52d73d20a564a5135a29176f5e0c56780bf94de3cf7ac35b2",
+      "bytes": 3024389
     },
     "pack/manifest.json": {
-      "sha256": "98fac51b7e060320998893314f5a45046a33b40e066bee229c5dfca6351cc2bc",
-      "bytes": 1834
+      "sha256": "dc94f0dd228b778daad6f0e14012b9ea8a758fd3e34fccd0ac6f06a48a1b6751",
+      "bytes": 1824
     },
     "pack/assets/original-slots/slot_backpack.png": {
       "sha256": "15fb7788e61616847dccd71a085ca69423201a0347f6b250b9cffee77bb621b4",
@@ -197,24 +153,24 @@
       "bytes": 1712
     },
     "overlay-plan.json": {
-      "sha256": "0aee7a46060e91596289e11a5e99ed7425590ad376e42812c43913a8eb0604b9",
-      "bytes": 191592
+      "sha256": "38450455e5a5687deae66cfeb6fb52b8d1ac9a7ae147a478741565be996c959d",
+      "bytes": 101265
     },
     "support/intermediate-manifest.json": {
-      "sha256": "d7bee2f212ae1a2724d722f43bc2fec3fd122162bdf581b456d91142b238d640",
-      "bytes": 1822
+      "sha256": "3828aab310c33513557d6d344753670c08f08413222679356b9c030eab9f37a8",
+      "bytes": 1831
     },
     "reports/artwork.json": {
-      "sha256": "88b971a89491a4645bbe2556d324d5e746a318933662aa604b311360e4722cdf",
+      "sha256": "a37aa121adc68b279f6d37e86def893dda44345160eff462e6295755f7c10484",
       "bytes": 11813
     },
     "composition-plan.json": {
-      "sha256": "36302ea024dd15ffddf5e95da677e84411bbc0820580a60eac1f1c20305d68d3",
-      "bytes": 520
+      "sha256": "99cf4f4e6bebf9e94ac716ae8911853f07916aa2854017adfed9593595b2b96c",
+      "bytes": 510
     },
     "reports/talent-overlay.json": {
-      "sha256": "0d2ef1eacc96606165653e76fb184c33bb514491293fc1dfc9826e998d314de5",
-      "bytes": 193444
+      "sha256": "9385d5c93d37c1ec912fca36352e5ff34321b928f33fd93368903eaa59cbecb3",
+      "bytes": 102211
     }
   }
 }

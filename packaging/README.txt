@@ -1,4 +1,4 @@
-Character Planner 0.2.0-beta.14 — tester release
+Character Planner 0.2.0-beta.15 — tester release
 
 To start, double-click CharacterPlanner.Desktop.exe. It opens the build editor; its
 Simulate tab runs combat simulations against targets, with optional enemy fire,
@@ -26,89 +26,92 @@ original slot images by Shade-Tech contributors (MIT); the app draws its own sym
 for talents, skills, specializations and items. release-manifest.json lists every
 file in this archive with its SHA-256.
 
-New since 0.2.0-beta.13. As before, damaging skills in a fight with "Drive talent
+New since 0.2.0-beta.14. As before, damaging skills in a fight with "Drive talent
 triggers" need "Enemies fire back" too:
-- Year 8 Season 4's new weapons: the exotics August and Sentinel, the named Blackout,
-  Power Spike and Blizzard, and the talent Technophobia.
-  - August's Convergent counts its stacks itself in fights with talent triggers. So does
-    Sentinel's Subjugate, if "Include damaging skills" is on too. Leave "Subjugate stacks"
-    at 0 there.
-  - Technophobia needs the new setting "Target is a skill proxy or mechanical enemy",
-    which then holds for every enemy in the fight.
-  - Blizzard's On My Mark reads "On My Mark: enemies marked". Results show the total over
-    all of them, so above 1 its kill times are too short.
-- Its new gear: the Field General set, the exotic mask Forward Observer, and the named
-  Thrive, Hearty, Siphon, Magnet and Wizard's Vest. Field General's Helping Hand works
-  through a setting and the Party tab, because fights have no allies.
-- "Hold reloads until empty" on the Simulate tab, for fights with a cover time: your
-  weapon reloads only once it's empty, and no longer whenever you're behind cover. It's
-  off by default.
-- The Party tab offers what a member's full gear set gives you, such as Future
-  Initiative's Ground Control. Use "Re-read" on members you added before.
-- "Allies Wearing Bond Nearby" raises Bond's bonus with two or more of them, when "Bond
-  proximity bonus" is set to ally.
-- The Burn Sticky Bomb, Firestarter and Airburst Seeker have a new line on their tile,
-  "Fire damage this enemy takes".
+- "Use instant armor kits" on the Simulate tab, with "Armor kits" and "Use a kit below (%
+  armor)": each kit is a double press, which repairs 25% of your armor at once, without
+  stopping your weapon or waiting for cover, at most once every 5 s. It's off by default.
+  With ten kits and light fire it did 23% more damage than normal kits in our tests, but
+  you went down in 74% of the fights, not 29%. With three kits or heavy fire it did less.
+- Fights with armor kits run with Firewall and Survivalist. Extracellular Matrix Mesh
+  repairs over 10 s and Distributed Repair over 5 s, but not with instant kits.
+- Fights without enemy fire run with Vigilance, Unbreakable, their Perfects, Ablative
+  Nano-Plating, Rebalance and Vicious Cycle, which they refused. What needs you to be hit
+  never happens there, and the result says so.
+- The Party tab offers four tactical links: Demolitionist, Sharpshooter, Survivalist and
+  Firewall. Once ticked, a link counts for every hit, whether its condition holds or not,
+  but Demolitionist's only while "Target Out of Cover" on the Assumptions tab is on. Use
+  "Re-read" on members you added before.
+- The Mender Seeker (Payload and Drive) and the Sniper Turret (Targeting) take a Cooldown
+  mod roll.
+- A Prototype Skill Haste roll can be up to 18%, where 15% was the most.
+- "While a talent rule is on", under "Use Skill 1 when" and "Use Skill 2 when" on the
+  Simulate tab, offers only talents the chosen fight can turn on.
+- "Companion: your own skill near" and "Bond: your own skill near" on the Assumptions tab
+  give those bonuses outside fights.
+- Fixed: an empty weapon slot could show another weapon's stats, and the Simulate tab could
+  keep showing a problem you had already solved on the Build tab.
 
-Changes since 0.2.0-beta.13 that move results. "In fights" means with "Drive talent
-triggers" on:
-- Fifteen specialization nodes did nothing and now count:
-  - One in the Head (Sharpshooter): +3% headshot damage a tier, with rifles and marksman
-    rifles.
-  - Dismantling (Technician): 3% to 12% more damage to machines, with the setting above.
-  - Coupler and Barrage (Gunner), in fights: every 5th, 4th or 3rd reload makes the next
-    50% faster, and a weapon kill gives 5% rate of fire for 5 s. Elsewhere, "Coupler:
-    faster reload" and "Barrage fire rate bonus" set them. Emplacement always needs its
-    setting, "Emplacement: standing still".
-  - Crunch Time (Survivalist): +10% skill haste in cover.
-- Adrenaline Rush and its Perfect give their bonus armor again every 5 s in fights while
-  an enemy is within 10 m. They gave it once. The enemies are counted if you set "Enemies
-  at once"; otherwise set "Adrenaline Rush Stacks". You live much longer under fire: in
-  one of our test fights 17 s instead of 10 s, and in others you no longer go down.
-- Frenzy, On Empty and their Perfects need a reload from an empty magazine in fights. With
-  a cover time you reload before it's empty, so builds with Frenzy lose up to 35% of their
-  damage there. "Hold reloads until empty" brings the bonus back, but it did better in
-  only one of our five test fights, so compare both.
-- Frenzy also counts a part of ten rounds (Perfect: eight): 135 rounds give 40.5%, not
-  39%.
-- Close & Personal and its Perfect count kills within 9 m in fights, not 7 m. A shotgun at
-  8 m does 12 to 25% more in our tests.
-- Brazen and its Perfect: in fights, the shot after a kill with that weapon gets the full
-  bonus. A SPAS-12 at 10 m does 12% more on Normal. Elsewhere, "Brazen Shot After a Kill"
-  sets it.
-- Finisher and its Perfect: the bonus works with any weapon in hand, and another kill and
-  swap no longer renew it.
-- Boiling Point and its Perfect: every hit in the last part of the magazine is critical,
-  where the 60% cap held it back. That's 3 to 10% more damage in our tests.
-- Precision Strike and its Perfect no longer raise the Assault, Sniper and Incinerator
-  Turrets, the Striker and Bombardier Drones, and the Explosive, Airburst, Cluster and
-  Blackout Seekers. Restrained now raises skill damage too.
-- Mosquito Song and Sledgehammer (with its Perfect) multiply damage to armor, where they
-  added to it. In fights their marks stay after a weapon swap, and raise skills and
-  explosions too. Mosquito Song's ends with the enemy, where it carried over to the next,
-  so the pistol alone does up to 4% less on Normal in our tests. A second grenade no
-  longer renews Sledgehammer's.
-- Thirteen bonuses from exotic and named weapons and gear raise your bullets only. They no
-  longer raise Afterburn, Regicide, Binary Trigger's explosion or Geri and Freki's
-  primers: Agonizing Bite, Binary Trigger, Blossom Harvest, Breathe Free, Busy Little
-  Bee, Decoy King, Dragon's Breath, Foam at the Mouth, Gangland Hit, Ortiz Assault
-  Interface, Shakedown, Voracious and "You can look... but you can't touch". Totals drop
-  by 0.1 to 8% in our tests, and only for builds that have both.
-- Jasinski takes no damage from the direct hits of the Burn Sticky Bomb, Firestarter,
-  Airburst Seeker and Incendiary Grenade.
+Changes since 0.2.0-beta.14 that move results. "In fights" means with "Drive talent
+triggers" and "Include damaging skills" on:
+- Expertise raises 31 more skills. Each takes 1% a grade on one value: damage (Corrosive
+  Trap, The Howl), repair (Repair Trap, Mender Seeker), a shield's active regeneration, or
+  a duration, radius or effect. The Corrosive Trap at grade 30 does 30% more damage at
+  Skill Tier 0 and 12% more at tier 6.
+- Nineteen weapons have the current game files' base stats. For one weapon alone:
+  - Froth does 25 to 29% more (base damage and reload) and Sheriff 12 to 13% (reload).
+  - Achilles does 4 to 5% more and Bittersweet 2%, with 80% headshot damage each.
+  - Baker's Dozen does 4 to 5% less (reload), and the Police UMP-45 6% less at 19 m, with
+    16 m optimal range.
+  - Regulus does 2% more, and about 4% more in our tests where its Regicide explosions hit.
+  - Dread Edict, Bluescreen, Sweet Dreams, Busy Little Bee, MP7, Swap Chain, Oxpecker,
+    Ouroboros, Doctor Home and Mantis change by 1% or less. The SPAS-12 and Thorn show
+    another full reload on the Stats tab, but fights count shells.
+- In fights, your own turrets, hives, Smart Covers and some other skills turn on Companion,
+  Perfect Companion and Bond's smaller bonus while they're out. It took a setting before.
+  With one of them out, builds with Companion did 3 to 15% more in our tests. Bond gave up
+  to 2% at Skill Tier 0 and 8 to 26% with a turret at tier 5. The Decoy and the Shock,
+  Shrapnel and Corrosive Traps don't count.
+- In fights, a Sniper or Artillery Turret's cooldown starts once the turret is gone, 2 s
+  after its last shot, and the Gas Bomber's once its drone is:
+  - Tag Team and Skilled can't shorten it while the turret still fires. On Normal, a Sniper
+    Turret at tier 6 does 23% less with Tag Team and 17% less with Skilled. On Heroic it's
+    8% less with Tag Team, and the same with Skilled.
+  - Overclock and Explosive Delivery count both turrets and the Leech Hive for as long as
+    they're out. That's up to 12% more with Perfect Explosive Delivery and 2 to 3% with
+    Overclock or its Perfect at tier 6. Perfect Overclock with a Sniper Turret at tier 0
+    does 5 to 6% less.
+  - The Gas Bomber alone does up to 1% less, also without "Drive talent triggers". With
+    Overclock it does 1 to 2% more, because Overclock now counts its drone.
+- The Defender Drone's cut and the Fortified Smart Cover's bonus armor count their mod
+  rolls and Expertise. In our tests builds did up to 19% more damage, because you live
+  longer. An overcharged Defender stops every bullet from grade 25.
+- The Booster Hive, Artificer Hive and Precision Smart Cover count theirs too, for up to 2%.
+- The Blackout Seeker's damage takes Explosive Damage, and the Leech Hive's repair takes
+  Skill Damage.
+- Two specialization nodes work in fights with "Drive talent triggers" and "Enemies fire
+  back", when your armor breaks: Crisis Response (Demolitionist) refills your weapons, and
+  Fiery Response (Firewall) burns the enemy you shoot within 5 m, or at any range if you
+  set no target distance. The first gave 1 to 2% in our tests, the second 2 to 22%.
+- Hardened Armor Kits, Stimulant Patch and Emergency Cleanse no longer come on for an
+  instant kit. Without "Use instant armor kits" that only touches Hackstep Protocol.
+- A fight you lose for good no longer counts a reload or swap that was about to start.
+- The list from "Capture first-fight events" includes skill damage at the fight's very last
+  moment, and a kill it makes.
 
 Most of these come from the game files and haven't been read in game. Other fights give
-the same results as 0.2.0-beta.13's.
+the same results as 0.2.0-beta.14's.
 
-New in 0.2.0-beta.13, for testers coming from beta.12:
-- Dragon's Breath, Vanguard and Flatline fight with talent triggers, and seven talents
-  now fight beside their Perfects.
-- Tag Team was too strong, and Hunters, Rogue Agents and Aaron Keener take half of
-  explosive damage, so many fights moved.
-- Talents that cut skill cooldowns only cut ones already running, and several talents
-  changed whose kills and hits they count.
-- Unnerve's marks raise skills and statuses, and four Perfect talents have the game
-  files' values.
+New in 0.2.0-beta.14, for testers coming from beta.13:
+- Year 8 Season 4's weapons and gear, "Hold reloads until empty", and party effects from
+  full gear sets.
+- Fifteen specialization nodes that did nothing now count, and Adrenaline Rush gives its
+  bonus armor every 5 s.
+- Frenzy and On Empty need a reload from an empty magazine in fights, so with a cover time
+  they do less.
+- Mosquito Song and Sledgehammer multiply damage to armor, Boiling Point's hits in the
+  last part of the magazine are all critical, and thirteen bonuses from exotic and named
+  items raise your bullets only.
 
 Builds saved with an earlier beta open unchanged.
 

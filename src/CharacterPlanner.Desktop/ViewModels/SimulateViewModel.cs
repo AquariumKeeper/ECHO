@@ -27,17 +27,21 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
     private string seenActive = "";
     private string seenAttackers = "";
     private int observesSessionChanges;
+    // 1 while a skill waits for something: then the form's check reads the skills, talents, nodes and assumptions too.
+    private int holdsSkill;
+    private PlannerState? checkedState;
     private int refreshPosted;
     private string? message;
     private bool enemiesShrink;
     private bool leaveCover;
     private bool holdReload;
+    private bool instantKits;
     private string fightLength = "60", fights = "500", swaps = NoSwaps, swapTime = "1", distance = "", seed = "1", pickupDelay = "2", pickupChance = "100", clearKills = "", peekSeconds = "", coverSeconds = "", peekHitPercent = "", enemiesAtOnce = "", armorKits = "", armorKitAtPercent = "", focusSeconds = "", enemySpacing = "";
     private bool averageFight, incoming, includeSkills, includeShield, captureEvents;
     private bool driveBuffs = true;
     private Choice swapWeapon = Choice.None;
     private Choice grenade = Choice.None;
-    private (Core.Builds.BuildSnapshot, ImmutableDictionary<string, string>, bool, bool, string)? offeredFor;
+    private (Core.Builds.BuildSnapshot, ImmutableDictionary<string, string>, DummyFightOptions)? offeredFor;
 
     public SimulateViewModel(PlannerSession session, IUiDispatcher ui)
     {
@@ -182,6 +186,8 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
     public string ArmorKits { get => armorKits; set { if (SetProperty(ref armorKits, value ?? "")) { Check(); } } }
     /// <summary>The share of max armor below which a kit is used, needed with kits. There is no default.</summary>
     public string ArmorKitAtPercent { get => armorKitAtPercent; set { if (SetProperty(ref armorKitAtPercent, value ?? "")) { Check(); } } }
+    /// <summary>The kits are used as instant kits, which repair less at once without stopping the weapon (ADR 0010 stage 2).</summary>
+    public bool InstantKits { get => instantKits; set { if (SetProperty(ref instantKits, value)) { Check(); } } }
     public bool Incoming { get => incoming; set { if (SetProperty(ref incoming, value)) { Check(); } } }
     public bool IncludeSkills { get => includeSkills; set { if (SetProperty(ref includeSkills, value)) { Check(); } } }
     /// <summary>Each skill slot's "Use when" (ADR 0014), shown with damaging skills included.</summary>
@@ -299,9 +305,11 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
     private void Check()
     {
         Invalidate(null);
+        checkedState = session.Snapshot.State;
+        Volatile.Write(ref holdsSkill, SkillUses.Any(use => use.When != SkillUseViewModel.WhenReady) ? 1 : 0);
         Problem = Validate(FightLength, Fights, SwapTime, Distance, pickupDelay: PickupDelay, pickupChance: PickupChance, clearKills: ClearKills,
             peekSeconds: PeekSeconds, coverSeconds: CoverSeconds, peekHitPercent: PeekHitPercent, incoming: Incoming, enemiesAtOnce: EnemiesAtOnce,
-            armorKits: ArmorKits, armorKitAtPercent: ArmorKitAtPercent, focusSeconds: FocusSeconds, enemySpacing: EnemySpacing, leaveCover: LeaveCover, holdReload: HoldReload);
+            armorKits: ArmorKits, armorKitAtPercent: ArmorKitAtPercent, focusSeconds: FocusSeconds, enemySpacing: EnemySpacing, leaveCover: LeaveCover, holdReload: HoldReload, instantKits: InstantKits);
         if (Problem is not null) { return; }
         var cover = PeekSeconds.Trim().Length > 0;
         var enemies = EnemiesAtOnce.Trim().Length > 0;
@@ -343,12 +351,14 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
         if (Problem is not null) { return; }
         // Each slot's "Use when", checked as the engine checks it.
         var build = session.Snapshot.State.Build;
-        var damaging = session.Pack.Pack.Simulation.Skills.Select(rule => rule.Skill).ToHashSet(StringComparer.Ordinal);
+        // A shield is raised by its own rules, never held.
+        var damaging = session.Pack.Pack.Simulation.Skills.Where(rule => rule.Shield.Length == 0).Select(rule => rule.Skill).ToHashSet(StringComparer.Ordinal);
         var aside = session.Pack.Pack.Simulation.SkillsAside.Select(entry => entry.Skill).ToHashSet(StringComparer.Ordinal);
         // So does a skill whose gate the settings don't hold (ADR 0027), read as the engine reads them: unset selectors at their
         // defaults, and cover held on through a cover cycle.
         var settings = ResolveAssumptions.WithSelectorDefaults(session.Pack.Pack, session.Snapshot.State.Assumptions);
-        if (cover && session.Pack.Pack.Selectors.Any(selector => selector.ID == DummyFightOptions.CoverInput)) { settings = settings.SetItem(DummyFightOptions.CoverInput, "true"); }
+        if (cover && session.Pack.Pack.Selectors.Any(selector => selector.ID == DummyFightOptions.CoverInput))
+        { settings = LeaveCover ? settings.Remove(DummyFightOptions.CoverInput) : settings.SetItem(DummyFightOptions.CoverInput, "true"); }
         aside.UnionWith(session.Pack.Pack.Simulation.Skills.Where(rule => !ResolveAssumptions.Matches(rule.RequiresContext, settings)).Select(rule => rule.Skill));
         // So does one used only once armor falls, without enemy fire (ADR 0030).
         if (!Incoming) { aside.UnionWith(session.Pack.Pack.Simulation.Skills.Where(rule => rule.UseArmorBelow > 0).Select(rule => rule.Skill)); }
@@ -386,28 +396,32 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
         var pack = session.Pack;
         var snapshot = session.Snapshot;
         // Resolving the build is the costly part, so it's redone only when the build, the assumptions or these options change.
-        var asked = (snapshot.State.Build, snapshot.State.Assumptions, DriveBuffs, Incoming, Swaps == NoSwaps ? "" : SwapWeapon.Id);
-        if (asked.Equals(offeredFor)) { return; }
-        offeredFor = asked;
-        var talents = DummyWeaponSimulator.RuleTalents(pack, snapshot.State.Build, snapshot.State.Assumptions, new DummyFightOptions
+        var options = new DummyFightOptions
         {
             DriveSimpleBuffs = DriveBuffs,
             IncludeIncoming = Incoming,
-            Rotation = asked.Item5.Length == 0 ? null : new(asked.Item5)
-        });
+            IncludeSkills = true,
+            Rotation = Swaps == NoSwaps || SwapWeapon.Id.Length == 0 ? null : new(SwapWeapon.Id),
+            Distance = Distance.Trim().Length > 0 || !TargetDistances.IsEmpty ? 1 : null,
+            ArmorKits = KitCount() is null ? null : 1,
+            EnemiesAtOnce = EnemyCount() is null ? null : DummyFightOptions.MinimumEnemiesAtOnce,
+            PeekSeconds = PeekSeconds.Trim().Length > 0 && !LeaveCover ? 1 : null,
+            OpenSeconds = PeekSeconds.Trim().Length > 0 && LeaveCover ? 1 : null
+        };
+        var asked = (snapshot.State.Build, snapshot.State.Assumptions, options);
+        if (asked.Equals(offeredFor)) { return; }
+        offeredFor = asked;
         var names = pack.Pack.Talents.ToDictionary(talent => talent.ID, talent => talent.Name, StringComparer.Ordinal);
         // A buff hive owns its charges' rule (ADR 0031).
         foreach (var skill in pack.Pack.ActiveSkills) { names.TryAdd(skill.ID, skill.Name); }
-        // A cycle's key is never off, so a skill can't wait for it (ADR 0041); nor can it wait for a factor's key held on each enemy, which fights
-        // keep off in the player's state (ADR 0046, ADR 0061).
-        var hidden = pack.Pack.Simulation.TakenFactors.Select(row => row.Key).Concat(pack.Pack.Simulation.StatusDamage.Select(row => row.TakenFactor?.Key ?? ""))
-            .ToHashSet(StringComparer.Ordinal);
-        ImmutableArray<Choice> keys = [.. pack.Pack.Simulation.Triggers.Where(rule => talents.Contains(rule.Talent) && rule.Key.Length > 0 && rule.Kind != "cycle" && !hidden.Contains(rule.Key))
-            .Select(rule => new Choice(rule.Key, $"{names.GetValueOrDefault(rule.Talent, rule.Talent)}: {rule.Key}"))
+        ImmutableArray<(string Owner, Choice Key)> keys = [.. DummyWeaponSimulator.WaitableKeys(pack, snapshot.State.Build, snapshot.State.Assumptions, options)
+            .Select(entry => (entry.Talent, new Choice(entry.Key, $"{names.GetValueOrDefault(entry.Talent, entry.Talent)}: {entry.Key}")))
             // A selected skill's zone mark sets a key too (ADR 0036).
             .Concat(pack.Pack.Simulation.Skills.Where(rule => DriveBuffs && rule.Zones is { Key.Length: > 0 } && snapshot.State.Build.ActiveSkillSelections.Values.Contains(rule.Skill))
-                .Select(rule => new Choice(rule.Zones!.Key, $"{names.GetValueOrDefault(rule.Skill, rule.Skill)}: {rule.Zones.Key}"))).DistinctBy(choice => choice.Id)];
-        foreach (var use in SkillUses) { use.Offer(keys); }
+                .Select(rule => (rule.Skill, new Choice(rule.Zones!.Key, $"{names.GetValueOrDefault(rule.Skill, rule.Skill)}: {rule.Zones.Key}"))))];
+        // A skill waiting for a buff only its own use brings would never be used.
+        foreach (var use in SkillUses)
+        { use.Offer([.. keys.Where(key => key.Owner != snapshot.State.Build.ActiveSkillSelections.GetValueOrDefault(use.Slot, "")).Select(key => key.Key).DistinctBy(choice => choice.Id)]); }
     }
 
     private void Run()
@@ -418,7 +432,21 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
         Check();
         if (Problem is not null) { return; }
         requestRevision = snapshot.Revision;
-        var options = new DummyFightOptions
+        var options = Options();
+        Volatile.Write(ref observesSessionChanges, 1);
+        IsRunning = true;
+        message = "Running simulation…";
+        OnPropertyChanged(nameof(Status));
+        Running = simulation.Start(new(options));
+    }
+
+    /// <summary>The fight the form describes, parsed as <see cref="Validate"/> reads it, so call this once that has passed.</summary>
+    internal DummyFightOptions Options()
+    {
+        // Parsed trimmed, as Validate read them: Trim removes spaces double.Parse would refuse (a pasted no-break space).
+        static double Number(string text) => double.Parse(text.Trim(), CultureInfo.CurrentCulture);
+        static double? Optional(string text) => text.Trim().Length == 0 ? null : Number(text);
+        return new()
         {
             Duration = Number(FightLength),
             Iterations = int.Parse(Fights.Trim(), CultureInfo.CurrentCulture),
@@ -445,23 +473,19 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
             FocusSeconds = Optional(FocusSeconds),
             EnemySpacing = Optional(EnemySpacing),
             // Hidden with skills left out, the rows play no part then.
-            SkillUse = !IncludeSkills ? ImmutableDictionary<string, SkillUseCondition>.Empty : SkillUses.Select(use => (use.Slot, Condition: use.Condition(CultureInfo.CurrentCulture)))
+            // An unfinished row passes only on a skill sitting the fight out, which is never used, so it's left out too.
+            SkillUse = !IncludeSkills ? ImmutableDictionary<string, SkillUseCondition>.Empty : SkillUses
+                .Where(use => use.Problem(true, true, DriveBuffs, EnemyCount(), CultureInfo.CurrentCulture) is null)
+                .Select(use => (use.Slot, Condition: use.Condition(CultureInfo.CurrentCulture)))
                 .Where(use => use.Condition is not null).ToImmutableDictionary(use => use.Slot, use => use.Condition!, StringComparer.Ordinal),
             ArmorKits = KitCount(),
             Grenade = ThrowsGrenade ? Grenade.Id : null,
             GrenadeUse = ThrowsGrenade ? GrenadeUse.Condition(CultureInfo.CurrentCulture) : null,
             ArmorKitAtPercent = Optional(ArmorKitAtPercent),
+            InstantKits = InstantKits,
             Rotation = Swaps == NoSwaps ? null : new(SwapWeapon.Id, Swaps == SwapAfterKill ? WeaponSwapMode.AfterKill : WeaponSwapMode.WhenEmpty,
                 Number(SwapTime))
         };
-        // Parsed trimmed, as Validate read them: Trim removes spaces double.Parse would refuse (a pasted no-break space).
-        static double Number(string text) => double.Parse(text.Trim(), CultureInfo.CurrentCulture);
-        static double? Optional(string text) => text.Trim().Length == 0 ? null : Number(text);
-        Volatile.Write(ref observesSessionChanges, 1);
-        IsRunning = true;
-        message = "Running simulation…";
-        OnPropertyChanged(nameof(Status));
-        Running = simulation.Start(new(options));
     }
 
     private void ShowProgress(SimulationRunProgress update)
@@ -522,7 +546,7 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
     private void OnChanged(SessionSnapshot snapshot)
     {
         var active = snapshot.State.Assumptions.GetValueOrDefault(GamePack.WeaponSlotSelector, "");
-        if (Volatile.Read(ref observesSessionChanges) == 0 && ReferenceEquals(snapshot.State.Build.Equipment, Volatile.Read(ref seenEquipment)) && active == Volatile.Read(ref seenActive) &&
+        if (Volatile.Read(ref observesSessionChanges) == 0 && Volatile.Read(ref holdsSkill) == 0 && ReferenceEquals(snapshot.State.Build.Equipment, Volatile.Read(ref seenEquipment)) && active == Volatile.Read(ref seenActive) &&
             Attackers(snapshot) == Volatile.Read(ref seenAttackers)) { return; }
         if (Interlocked.Exchange(ref refreshPosted, 1) != 0) { return; }
         ui.Post(() =>
@@ -542,7 +566,7 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
                 message = "Build changed; run the simulation again.";
                 OnPropertyChanged(nameof(Status));
             }
-            else if ((weaponsChanged || equipmentChanged || attackersChanged) && !IsRunning) { Check(); }
+            else if ((weaponsChanged || equipmentChanged || attackersChanged || holdsSkill != 0 && !ReferenceEquals(current.State, checkedState)) && !IsRunning) { Check(); }
         });
     }
 
@@ -562,7 +586,7 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
     public static string? Validate(string fightLength, string fights, string swapTime, string distance, IFormatProvider? culture = null,
         string pickupDelay = "2", string pickupChance = "100", string clearKills = "",
         string peekSeconds = "", string coverSeconds = "", string peekHitPercent = "", bool incoming = false, string enemiesAtOnce = "",
-        string armorKits = "", string armorKitAtPercent = "", string focusSeconds = "", string enemySpacing = "", bool leaveCover = false, bool holdReload = false)
+        string armorKits = "", string armorKitAtPercent = "", string focusSeconds = "", string enemySpacing = "", bool leaveCover = false, bool holdReload = false, bool instantKits = false)
     {
         culture ??= CultureInfo.CurrentCulture;
         if (!double.TryParse(fightLength.Trim(), NumberStyles.Float, culture, out var seconds) || !double.IsFinite(seconds) || seconds <= 0 || seconds > SimulationLimits.MaximumFightDuration)
@@ -606,6 +630,7 @@ public sealed class SimulateViewModel : ViewModelBase, IDisposable
         if (armorKitAtPercent.Trim().Length > 0 && !InRange(armorKitAtPercent, DummyFightOptions.MinimumArmorKitPercent, DummyFightOptions.MaximumArmorKitPercent, culture))
         { return string.Create(culture, $"Use a kit below must be a percentage from {DummyFightOptions.MinimumArmorKitPercent:G} to {DummyFightOptions.MaximumArmorKitPercent:G}, or empty for none"); }
         if (armorKits.Trim().Length > 0 != armorKitAtPercent.Trim().Length > 0) { return "Armor kits need the number of kits and the armor percentage"; }
+        if (instantKits && armorKits.Trim().Length == 0) { return "Instant kits need the number of armor kits and the armor percentage"; }
         return null;
     }
 

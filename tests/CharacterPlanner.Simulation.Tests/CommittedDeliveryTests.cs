@@ -2021,7 +2021,7 @@ public sealed class CommittedDeliveryTests : FightTests
         var refused = Assert.Throws<SimulationException>(() => DummyWeaponSimulator.RunAgainstTargets(pack, build, Context.Add("enemy_target", "1").Add("enemy_difficulty", "1"),
             new() { Duration = 10, Mode = SimulationMode.Random, Iterations = 1, Seed = 1, DriveSimpleBuffs = true, Rotation = new("secondary_weapon") },
             cancellationToken: TestContext.Current.CancellationToken));
-        Assert.Contains("Stacks rules on one key must be one talent's", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("Future Perfect and Future Perfection share one count", refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -2258,21 +2258,24 @@ public sealed class CommittedDeliveryTests : FightTests
     }
 
     [Fact]
-    public void CommittedArmorKitIsTheNormalKit()
+    public void CommittedArmorKitIsTheNormalKitButForTwoNodes()
     {
         var pack = CommittedPack();
         var kit = pack.Pack.Simulation.ArmorKit!;
         Assert.Equal((1d, 2.5, 0.3, 4.9), (kit.Repair, kit.UseSeconds, kit.ExtendSeconds, kit.MaxUseSeconds));
-        Assert.Equal(["firewall", "survivalist"], kit.ReplacedBySpecializations);
+        Assert.Empty(kit.ReplacedBySpecializations);
+        Assert.Equal(
+        [
+            new SimKitRepair { Node = "firewall_extracellular_matrix_mesh_tier_1", Armor = 2, Health = 2, Seconds = 10, Period = 0.5, Bonus = "specialization_kit_bonus" },
+            new SimKitRepair { Node = "survivalist_distributed_repair_tier_1", Armor = 1, Seconds = 5, Period = 0.5, Bonus = "specialization_kit_bonus" }
+        ], kit.OverTime);
         Assert.Equal(["gear_talent_hackstep_protocol"], kit.ReplacedByTalents);
         var context = Context.Add("enemy_target", "1").Add("enemy_difficulty", "1");
         DummyFightResult Fight(string specialization) => DummyWeaponSimulator.RunAgainstTargets(pack,
             Equip(pack.Pack, "primary_weapon_acr", "mask_badger_tuff_mask", "chest_badger_tuff_chest", "gloves_badger_tuff_gloves", "holster_badger_tuff_holster", "knees_badger_tuff_kneepads").WithSpecialization(specialization), context,
             new() { Duration = 120, Mode = SimulationMode.Random, Iterations = 1, Seed = 1, DriveSimpleBuffs = true, IncludeIncoming = true, ArmorKits = 3, ArmorKitAtPercent = 50 },
             cancellationToken: TestContext.Current.CancellationToken);
-        Assert.True(Fight("gunner").Incoming!.ArmorKitsUsed > 0);
-        Assert.Equal("armor-kits-unsupported", Assert.Throws<SimulationException>(() => Fight("firewall")).Code);
-        Assert.Equal("armor-kits-unsupported", Assert.Throws<SimulationException>(() => Fight("survivalist")).Code);
+        Assert.All(new[] { "gunner", "firewall", "survivalist" }, specialization => Assert.True(Fight(specialization).Incoming!.ArmorKitsUsed > 0));
     }
 
     [Theory]

@@ -52,7 +52,7 @@ public static class StatResolver
         void Failed(ModifierSource source, string path, string error) =>
             diagnostics.Add(new("error", "modifier-eval", $"Could not evaluate a modifier from {source.Name}, so it is left out: {error}", source.Id, path));
         var immediate = new Dictionary<string, List<Contribution>>(StringComparer.Ordinal);
-        var deferred = new Dictionary<string, List<(Contribution Contribution, Expression Expression, string Path)>>(StringComparer.Ordinal);
+        var deferred = new Dictionary<string, List<(Contribution Contribution, Expression Expression, string Path, ImmutableDictionary<string, double> Inputs)>>(StringComparer.Ordinal);
         void Push(string stat, Contribution contribution)
         {
             if (!immediate.TryGetValue(stat, out var contributions)) { immediate[stat] = contributions = []; }
@@ -80,10 +80,10 @@ public static class StatResolver
                     if (compiled.DerivedValueReads.Contains($"{path}.value"))
                     {
                         if (!deferred.TryGetValue(modifier.Stat, out var pending)) { deferred[modifier.Stat] = pending = []; }
-                        pending.Add((contribution, expression, path + ".value"));
+                        pending.Add((contribution, expression, path + ".value", batch.Inputs));
                         continue;
                     }
-                    if (!EvaluationGuard.TryEvaluate(expression, scope, "value", out var value, out var error)) { Failed(batch.Source, path + ".value", error); continue; }
+                    if (!EvaluationGuard.TryEvaluate(expression, batch.Inputs.IsEmpty ? scope : scope with { Stats = batch.Inputs }, "value", out var value, out var error)) { Failed(batch.Source, path + ".value", error); continue; }
                     contribution = contribution with { Value = value };
                 }
                 Push(modifier.Stat, contribution);
@@ -106,11 +106,14 @@ public static class StatResolver
             // including overrides declared later in the original source list.
             if (deferred.TryGetValue(id, out var pending))
             {
-                foreach (var (contribution, expression, path) in pending)
+                foreach (var (contribution, expression, path, inputs) in pending)
                 {
+                    // A skill's own inputs join the stats for its value alone. No stat has such a name, and each value sets the ones it reads.
+                    foreach (var (input, amount) in inputs) { stats[input] = amount; }
                     if (!EvaluationGuard.TryEvaluate(expression, finalized, "value", out var value, out var error)) { Failed(contribution.Source, path, error); continue; }
                     contributions.Add(contribution with { Value = value });
                 }
+                foreach (var input in pending.SelectMany(entry => entry.Inputs.Keys)) { stats.Remove(input); }
             }
             var aggregated = ModifierAggregator.Aggregate(basis, contributions.ToImmutable(), definition.Min, definition.Max);
             // Finite inputs can still overflow. The stat then takes the value in its bounds nearest 0, and the

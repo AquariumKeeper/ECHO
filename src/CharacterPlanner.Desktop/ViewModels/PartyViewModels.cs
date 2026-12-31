@@ -31,17 +31,12 @@ public sealed class PartyViewModel : ViewModelBase
     internal PartyViewModel(EditorViewModel editor)
     {
         this.editor = editor;
-        // An effect's definition and the talent giving it, by effect id: the last talent listing it, as the resolver reads them.
-        var definitions = new Dictionary<string, (AllyEffect Effect, string Talent)>(StringComparer.Ordinal);
-        foreach (var talent in editor.Pack.Talents)
-        {
-            foreach (var effect in talent.AllyEffects) { definitions[effect.ID] = (effect, talent.Name); }
-        }
-        Definitions = definitions.ToImmutableDictionary(StringComparer.Ordinal);
+        Definitions = PartyEffectSelection.Definitions(editor.Pack);
     }
 
     internal EditorViewModel Editor => editor;
-    internal ImmutableDictionary<string, (AllyEffect Effect, string Talent)> Definitions { get; }
+    /// <summary>An effect's definition and what gives it, a talent or a specialization, by effect id.</summary>
+    internal IReadOnlyDictionary<string, AllyEffectSource> Definitions { get; }
 
     public ImmutableArray<PartyMemberViewModel> Members { get => members; private set { if (SetProperty(ref members, value)) { OnPropertyChanged(nameof(IsEmpty)); } } }
     public bool IsEmpty => Members.IsEmpty;
@@ -189,8 +184,8 @@ public sealed class PartyMemberViewModel : ViewModelBase
         Armor.Refresh(member.Armor);
         BuffChoices = IsHandEntered
             ? [.. definitions.Where(pair => !member.Effects.Any(effect => effect.Id == pair.Key))
-                .Select(pair => new Choice(pair.Key, pair.Value.Effect.Name != pair.Value.Talent && !pair.Value.Effect.Name.StartsWith(pair.Value.Talent, StringComparison.Ordinal)
-                    ? $"{pair.Value.Effect.Name} ({pair.Value.Talent})"
+                .Select(pair => new Choice(pair.Key, !pair.Value.Effect.Name.StartsWith(pair.Value.Source, StringComparison.Ordinal)
+                    ? $"{pair.Value.Effect.Name} ({pair.Value.Source})"
                     : pair.Value.Effect.Name))
                 .OrderBy(choice => choice.Name, StringComparer.Ordinal)]
             : [];

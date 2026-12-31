@@ -1463,21 +1463,24 @@
       "duration": 10,
       "grant": "temporary_armor",
       "grantDuration": 10,
-      "grantAmountStat": "gunner_hardened_armor_kits_bonus_armor"
+      "grantAmountStat": "gunner_hardened_armor_kits_bonus_armor",
+      "kitKind": "normal"
     },
     {
       "talent": "demolitionist_stimulant_patch_tier_1",
       "key": "stimulant_patch_active",
       "on": "armor_kit",
       "kind": "buff",
-      "durationStat": "demolitionist_stimulant_patch_duration"
+      "durationStat": "demolitionist_stimulant_patch_duration",
+      "kitKind": "normal"
     },
     {
       "talent": "sharpshooter_emergency_cleanse_tier_1",
       "key": "emergency_cleanse_active",
       "on": "armor_kit",
       "kind": "buff",
-      "durationStat": "sharpshooter_emergency_cleanse_duration"
+      "durationStat": "sharpshooter_emergency_cleanse_duration",
+      "kitKind": "normal"
     },
     {
       "talent": "weapon_talent_future_perfect",
@@ -3448,6 +3451,73 @@
       },
       "grant": "skill_cooldown_seconds",
       "grantAmount": 12
+    },
+    {
+      "talent": "gunner_barrage_tier_1",
+      "key": "barrage_active",
+      "on": "kill",
+      "kind": "buff",
+      "duration": 5,
+      "weaponTags": [
+        "weapon_type_assault_rifle",
+        "weapon_type_lmg",
+        "weapon_type_marksman_rifle",
+        "weapon_type_pistol",
+        "weapon_type_rifle",
+        "weapon_type_shotgun",
+        "weapon_type_smg"
+      ]
+    },
+    {
+      "talent": "gunner_coupler_tier_1",
+      "key": "coupler_active",
+      "on": "reload_end",
+      "kind": "buff",
+      "consumeOn": "reload_end",
+      "count": 5,
+      "whileStatBelow": {
+        "stat": "coupler_tier",
+        "value": 2
+      }
+    },
+    {
+      "talent": "gunner_coupler_tier_2",
+      "key": "coupler_active",
+      "on": "reload_end",
+      "kind": "buff",
+      "consumeOn": "reload_end",
+      "count": 4,
+      "whileStatBelow": {
+        "stat": "coupler_tier",
+        "value": 3
+      }
+    },
+    {
+      "talent": "gunner_coupler_tier_3",
+      "key": "coupler_active",
+      "on": "reload_end",
+      "kind": "buff",
+      "consumeOn": "reload_end",
+      "count": 3
+    },
+    {
+      "talent": "demolitionist_crisis_response_tier_1",
+      "key": "crisis_response_refill",
+      "on": "armor_break",
+      "kind": "buff",
+      "duration": 0.1,
+      "every": 20,
+      "refill": "both"
+    },
+    {
+      "talent": "firewall_fiery_response_tier_1",
+      "key": "target_burning",
+      "on": "armor_break",
+      "kind": "status",
+      "status": "burning",
+      "duration": 7,
+      "every": 10,
+      "within": 5
     }
   ],
   "skills": [
@@ -4010,10 +4080,7 @@
     "useSeconds": 2.5,
     "extendSeconds": 0.3,
     "maxUseSeconds": 4.9,
-    "replacedBySpecializations": [
-      "firewall",
-      "survivalist"
-    ],
+    "replacedBySpecializations": [],
     "replacedByTalents": [
       "gear_talent_hackstep_protocol"
     ],
@@ -4026,7 +4093,24 @@
     "instant": {
       "repair": 0.25,
       "cooldown": 5
-    }
+    },
+    "overTime": [
+      {
+        "node": "firewall_extracellular_matrix_mesh_tier_1",
+        "armor": 2,
+        "health": 2,
+        "seconds": 10,
+        "period": 0.5,
+        "bonus": "specialization_kit_bonus"
+      },
+      {
+        "node": "survivalist_distributed_repair_tier_1",
+        "armor": 1,
+        "seconds": 5,
+        "period": 0.5,
+        "bonus": "specialization_kit_bonus"
+      }
+    ]
   },
   "blasts": [
     {
@@ -4604,6 +4688,207 @@
         },
         {
           "skill": "skill_bombardier_drone"
+        }
+      ]
+    },
+    {
+      "talent": "gear_talent_companion",
+      "key": "companion_skill_near",
+      "linger": 0,
+      "agents": [
+        {
+          "skill": "skill_assault_turret"
+        },
+        {
+          "skill": "skill_incinerator_turret"
+        },
+        {
+          "skill": "skill_sniper_turret",
+          "seconds": 8
+        },
+        {
+          "skill": "skill_artillery_turret",
+          "seconds": 6
+        },
+        {
+          "skill": "skill_restorer_hive"
+        },
+        {
+          "skill": "skill_stinger_hive"
+        },
+        {
+          "skill": "skill_reviver_hive"
+        },
+        {
+          "skill": "skill_booster_hive"
+        },
+        {
+          "skill": "skill_artificer_hive"
+        },
+        {
+          "skill": "skill_leech_hive",
+          "seconds": 4
+        },
+        {
+          "skill": "skill_repair_trap"
+        },
+        {
+          "skill": "skill_fortified_smart_cover"
+        },
+        {
+          "skill": "skill_precision_smart_cover"
+        },
+        {
+          "skill": "skill_remote_pulse"
+        },
+        {
+          "skill": "skill_defender_drone"
+        },
+        {
+          "skill": "skill_fixer_drone"
+        },
+        {
+          "skill": "skill_tactician_drone"
+        },
+        {
+          "skill": "skill_trophy_system_drone"
+        },
+        {
+          "skill": "skill_mender_seeker_mine"
+        }
+      ]
+    },
+    {
+      "talent": "gear_talent_perfect_companion",
+      "key": "companion_skill_near",
+      "linger": 0,
+      "agents": [
+        {
+          "skill": "skill_assault_turret"
+        },
+        {
+          "skill": "skill_incinerator_turret"
+        },
+        {
+          "skill": "skill_sniper_turret",
+          "seconds": 8
+        },
+        {
+          "skill": "skill_artillery_turret",
+          "seconds": 6
+        },
+        {
+          "skill": "skill_restorer_hive"
+        },
+        {
+          "skill": "skill_stinger_hive"
+        },
+        {
+          "skill": "skill_reviver_hive"
+        },
+        {
+          "skill": "skill_booster_hive"
+        },
+        {
+          "skill": "skill_artificer_hive"
+        },
+        {
+          "skill": "skill_leech_hive",
+          "seconds": 4
+        },
+        {
+          "skill": "skill_repair_trap"
+        },
+        {
+          "skill": "skill_fortified_smart_cover"
+        },
+        {
+          "skill": "skill_precision_smart_cover"
+        },
+        {
+          "skill": "skill_remote_pulse"
+        },
+        {
+          "skill": "skill_defender_drone"
+        },
+        {
+          "skill": "skill_fixer_drone"
+        },
+        {
+          "skill": "skill_tactician_drone"
+        },
+        {
+          "skill": "skill_trophy_system_drone"
+        },
+        {
+          "skill": "skill_mender_seeker_mine"
+        }
+      ]
+    },
+    {
+      "talent": "gear_talent_bond",
+      "key": "bond_skill_near",
+      "linger": 0,
+      "agents": [
+        {
+          "skill": "skill_assault_turret"
+        },
+        {
+          "skill": "skill_incinerator_turret"
+        },
+        {
+          "skill": "skill_sniper_turret",
+          "seconds": 8
+        },
+        {
+          "skill": "skill_artillery_turret",
+          "seconds": 6
+        },
+        {
+          "skill": "skill_restorer_hive"
+        },
+        {
+          "skill": "skill_stinger_hive"
+        },
+        {
+          "skill": "skill_reviver_hive"
+        },
+        {
+          "skill": "skill_booster_hive"
+        },
+        {
+          "skill": "skill_artificer_hive"
+        },
+        {
+          "skill": "skill_leech_hive",
+          "seconds": 4
+        },
+        {
+          "skill": "skill_repair_trap"
+        },
+        {
+          "skill": "skill_fortified_smart_cover"
+        },
+        {
+          "skill": "skill_precision_smart_cover"
+        },
+        {
+          "skill": "skill_remote_pulse"
+        },
+        {
+          "skill": "skill_defender_drone"
+        },
+        {
+          "skill": "skill_fixer_drone"
+        },
+        {
+          "skill": "skill_tactician_drone"
+        },
+        {
+          "skill": "skill_trophy_system_drone"
+        },
+        {
+          "skill": "skill_mender_seeker_mine"
         }
       ]
     }

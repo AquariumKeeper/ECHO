@@ -272,11 +272,13 @@ public static class PackReader
                 ExcludeTags = Strings(copy.ExcludeTags),
                 ExcludeTalents = Strings(copy.ExcludeTalents)
             } : null,
-            AllyEffects = [.. List(talent.AllyEffects).Select(effect => new AllyEffect
-            { ID = effect.Id, Stack = effect.Stack, Name = effect.Name, Description = effect.Description ?? "", Modifiers = Modifiers(effect.Modifiers) })],
+            AllyEffects = AllyEffects(talent.AllyEffects),
             Coverage = talent.Coverage is { } coverage ? new TalentCoverage
             { Status = coverage.Status, Omits = Strings(coverage.Omits), Evidence = coverage.Evidence, SettleBy = coverage.SettleBy ?? "" } : null
         };
+
+        private static ImmutableArray<AllyEffect> AllyEffects(List<AllyEffectWire>? effects) => [.. List(effects).Select(effect => new AllyEffect
+        { ID = effect.Id, Stack = effect.Stack, Name = effect.Name, Description = effect.Description ?? "", Modifiers = Modifiers(effect.Modifiers) })];
 
         /// <summary>A preview output's condition; an empty one would read as no condition, so it must be left out instead.</summary>
         private string When(string? when, string path)
@@ -320,7 +322,7 @@ public static class PackReader
             Nodes = [.. List(specialization.Nodes).Select(node => new SpecializationNodeDefinition
             {
                 ID = node.Id, Name = node.Name, Description = node.Description ?? "", BudgetID = node.BudgetId, Cost = node.Cost ?? 0, Tier = node.Tier ?? 0,
-                Prerequisites = Strings(node.Prerequisites), Modifiers = Modifiers(node.Modifiers)
+                Prerequisites = Strings(node.Prerequisites), Modifiers = Modifiers(node.Modifiers), AllyEffects = AllyEffects(node.AllyEffects)
             })]
         };
 
@@ -346,7 +348,7 @@ public static class PackReader
                 MaxMagazine = trigger.MaxMagazine ?? 0, MaxWith = trigger.MaxWith is { } raised ? new SimStackMax { Talent = raised.Talent, Max = raised.Max } : null,
                 Loss = trigger.Loss is not { Count: > 0 } ? [] : [.. trigger.Loss.Select(row => new SimStackLoss { Above = row.Above, Amount = row.Amount })], LossEvery = trigger.LossEvery ?? 0, FiringEvery = trigger.FiringEvery ?? 0, MaxMagazines = trigger.MaxMagazines ?? 0, WhileOff = trigger.WhileOff ?? "", AtReloadEnd = trigger.AtReloadEnd ?? false, LessRounds = trigger.LessRounds ?? 0, GrantRounds = trigger.GrantRounds ?? 0, ToSlot = trigger.ToSlot ?? "", OneOf = Strings(trigger.OneOf), WhileKey = trigger.WhileKey ?? "", WhileValue = trigger.WhileValue ?? "", ScaleStat = trigger.ScaleStat ?? "", NoRenew = trigger.NoRenew ?? false, LimitStat = trigger.LimitStat ?? "", LimitBlocks = trigger.LimitBlocks ?? false, AnyKey = trigger.AnyKey ?? "", EndsWithGate = trigger.EndsWithGate ?? false, LossFromRise = trigger.LossFromRise ?? false, WhileFull = trigger.WhileFull ?? false,
                 WhileArmorBelow = trigger.WhileArmorBelow ?? 0, DurationStat = trigger.DurationStat ?? "", EveryStat = trigger.EveryStat ?? "",
-                WhileOtherSkillCooling = trigger.WhileOtherSkillCooling ?? false, GainPerSkill = Strings(trigger.GainPerSkill), NotSkills = Strings(trigger.NotSkills), NotTicksOf = Strings(trigger.NotTicksOf), OnlySkills = Strings(trigger.OnlySkills), ForSkillUsed = trigger.ForSkillUsed ?? false,
+                WhileOtherSkillCooling = trigger.WhileOtherSkillCooling ?? false, GainPerSkill = Strings(trigger.GainPerSkill), NotSkills = Strings(trigger.NotSkills), NotTicksOf = Strings(trigger.NotTicksOf), OnlySkills = Strings(trigger.OnlySkills), KitKind = trigger.KitKind ?? "", ForSkillUsed = trigger.ForSkillUsed ?? false,
                 WhileStatAtLeast = trigger.WhileStatAtLeast is { } gate ? new SimStatGate { Stat = gate.Stat, Value = gate.Value } : null,
                 WhileStatBelow = trigger.WhileStatBelow is { } below ? new SimStatGate { Stat = below.Stat, Value = below.Value } : null
             })],
@@ -562,7 +564,9 @@ public static class PackReader
                 ReplacedBySpecializations = Strings(kit.ReplacedBySpecializations),
                 ReplacedByTalents = Strings(kit.ReplacedByTalents),
                 Abilities = [.. (kit.Abilities ?? []).Select(ability => new SimKitAbility { Talent = ability.Talent, Cooldown = ability.Cooldown })],
-                Instant = kit.Instant is { } instant ? new SimInstantKit { Repair = instant.Repair, Cooldown = instant.Cooldown } : null
+                Instant = kit.Instant is { } instant ? new SimInstantKit { Repair = instant.Repair, Cooldown = instant.Cooldown } : null,
+                OverTime = [.. List(kit.OverTime).Select(row => new SimKitRepair
+                { Node = row.Node, Armor = row.Armor ?? 0, Health = row.Health ?? 0, Seconds = row.Seconds, Period = row.Period, Bonus = row.Bonus ?? "" })]
             } : null,
             BodyParts = simulation.BodyParts is { } parts
                 ? new SimBodyParts { ArmShare = parts.ArmShare, LegShare = parts.LegShare, ArmDamage = parts.ArmDamage, LegDamage = parts.LegDamage }

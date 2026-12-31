@@ -107,7 +107,7 @@ internal sealed record ShieldProfile(string Slot, string Skill, double Health, d
         var candidates = resolved.ActiveSkillPreviews.SelectMany(pair => pack.Simulation.Skills
             .Where(rule => rule.Skill == pair.Value.SkillId && rule.Shield.Length > 0)
             .Select(rule => (Slot: pair.Key, Preview: pair.Value, Rule: rule))).ToArray();
-        if (candidates.Length != 1) { throw new SimulationException("shield-required", "Exactly one selected shield with an explicit simulation rule is required"); }
+        if (candidates.Length != 1) { throw new SimulationException("shield-required", "Including the shield needs one shield in the build's skill slots"); }
         return candidates[0];
     }
 

@@ -1,6 +1,6 @@
 # ADR 0032: The Defender Drone and Fortified Smart Cover in fights
 
-Status: Done, 2026-11-22: the engine is built (#373), and the rows from `r154.candidate.1` are in (#375). With the live reads asked for (R152), the owner chose the Defender Drone and Fortified Smart Cover
+Status: Done, 2026-11-22 (call 3 reversed 2026-12-30): the engine is built (#373), and the rows from `r154.candidate.1` are in (#375). With the live reads asked for (R152), the owner chose the Defender Drone and Fortified Smart Cover
 next among the support skills. R153's readings are in, and the owner's calls follow them.
 From the coverage survey's "Other skills with no fight rule" row (SIMULATOR_COVERAGE_SURVEY.md).
 
@@ -59,7 +59,7 @@ R153 (ShadeTech, R153_SOURCE_REVIEW.md, evidence packet `r153-evidence-v1`), rea
   ends (inferred); re-entering gives it again in full. Its own 1,000 health ends it if killed; whether enemies aim at it isn't in the
   data. 30 s, cooldown 45 s from its end; the pack matches, without the 3 s floor. Its blast and pulse resistance reach nothing fights
   play.
-- **Both:** a pack modifier can't read a skill's mod roll, so neither modifier carries its skill's roll (as R151 found for the
+- **Both:** a pack modifier can't read a skill's mod roll (it can since 2026-12-30, see call 3), so neither modifier carries its skill's roll (as R151 found for the
   Booster). Eleven in-game checks (IN_GAME_CHECKS.md).
 
 ## Decision
@@ -75,8 +75,13 @@ The owner's calls (2026-11-22, after R153), and the plan they settle:
    land only while peeking), so a cycle gets the single grant as the cover deploys, not one each return behind cover. An earlier
    reading of this call, a grant at each return to cover with leaving taking what's left, would have taken the bonus away exactly
    while hits land.
-3. **Mod rolls are noted, not modelled** (owner): fights use each skill's base and tier, with a limitation note; a skill's modifier
-   reading its own outputs is a later engine change.
+3. **Reversed 2026-12-30: mod rolls and Expertise count** (owner). The Defender's scale its whole cut, up to 100%; the Fortified's add
+   percentage points of maximum armor. R296 confirmed both from the source and sent the rows (`shield-skills.candidate.1`). An overcharged
+   Defender stops every bullet from grade 25, or from grade 19 with a 6% roll; nothing in the source limits it. The first call, of
+   2026-11-22: **mod rolls are noted, not modelled** (owner): fights use each skill's base and tier, with a limitation note; a skill's modifier
+   reading its own outputs is a later engine change. That change is in since 2026-12-30: a skill's modifier value may read its own mod
+   rolls and Expertise grade. The Booster's, the Artificer's and
+   the Precision Smart Cover's do (R293). These two rows followed the same day.
 
 ## Plan
 

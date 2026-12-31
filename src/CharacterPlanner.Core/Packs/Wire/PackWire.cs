@@ -385,6 +385,7 @@ internal sealed record NodeWire
     [JsonPropertyName("tier")] public long? Tier { get; init; }
     [JsonPropertyName("prerequisites")] public List<string>? Prerequisites { get; init; }
     [JsonPropertyName("modifiers")] public List<ModifierWire>? Modifiers { get; init; }
+    [JsonPropertyName("allyEffects")] public List<AllyEffectWire>? AllyEffects { get; init; }
 }
 
 internal sealed record SimulationWire
@@ -492,6 +493,17 @@ internal sealed record ArmorKitWire
     [JsonPropertyName("replacedByTalents")] public List<string>? ReplacedByTalents { get; init; }
     [JsonPropertyName("abilities")] public List<KitAbilityWire>? Abilities { get; init; }
     [JsonPropertyName("instant")] public InstantKitWire? Instant { get; init; }
+    [JsonPropertyName("overTime")] public List<KitRepairWire>? OverTime { get; init; }
+}
+
+internal sealed record KitRepairWire
+{
+    [JsonPropertyName("node")] public required string Node { get; init; }
+    [JsonPropertyName("armor")] public double? Armor { get; init; }
+    [JsonPropertyName("health")] public double? Health { get; init; }
+    [JsonPropertyName("seconds")] public required double Seconds { get; init; }
+    [JsonPropertyName("period")] public required double Period { get; init; }
+    [JsonPropertyName("bonus")] public string? Bonus { get; init; }
 }
 
 internal sealed record AlternationWire
@@ -614,7 +626,7 @@ internal sealed record SkillAgentsWire
     [JsonPropertyName("talent")] public required string Talent { get; init; }
     [JsonPropertyName("key")] public required string Key { get; init; }
     [JsonPropertyName("linger")] public required double Linger { get; init; }
-    [JsonPropertyName("cut")] public required double Cut { get; init; }
+    [JsonPropertyName("cut")] public double? Cut { get; init; }
     [JsonPropertyName("agents")] public required List<SkillAgentWire> Agents { get; init; }
 }
 
@@ -1174,6 +1186,7 @@ internal sealed record TriggerWire
     [JsonPropertyName("notSkills")] public List<string>? NotSkills { get; init; }
     [JsonPropertyName("notTicksOf")] public List<string>? NotTicksOf { get; init; }
     [JsonPropertyName("onlySkills")] public List<string>? OnlySkills { get; init; }
+    [JsonPropertyName("kitKind")] public string? KitKind { get; init; }
     [JsonPropertyName("forSkillUsed")] public bool? ForSkillUsed { get; init; }
 }
 

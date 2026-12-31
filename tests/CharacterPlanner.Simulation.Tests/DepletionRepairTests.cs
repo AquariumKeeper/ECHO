@@ -79,10 +79,11 @@ public sealed partial class IncomingFightTests
     }
 
     [Fact]
-    public void WithoutEnemyFireARuleOnADepletionRepairIsRefused()
+    public void WithoutEnemyFireARuleOnADepletionRepairNeverFires()
     {
-        Assert.Equal("trigger-event-unsupported", Assert.Throws<SimulationException>(() =>
-            Run(DepletionFixture("depletion_repair"), Options with { IncludeIncoming = false, DriveSimpleBuffs = true })).Code);
+        var result = Run(DepletionFixture("depletion_repair"), Options with { IncludeIncoming = false, DriveSimpleBuffs = true });
+        Assert.True(result.ShotsFired > 0);
+        Assert.Contains(result.Limitations, note => note.StartsWith("This fight has no enemy fire, so you're never hit", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -5,10 +5,16 @@ using static CharacterPlanner.Core.Diagnostics.ReferenceText;
 
 namespace CharacterPlanner.Core.Engine;
 
+/// <summary>
+/// The equipped skills. <paramref name="Inputs"/> holds each slot's own mod rolls and grade, which its skill's modifiers and previews
+/// read; a roll or grade that doesn't fit counts as 0 and is reported in <paramref name="InputDiagnostics"/>.
+/// </summary>
 public sealed record SelectedActiveSkills(
     ImmutableDictionary<string, ActiveSkillDefinition> Accepted,
     ImmutableArray<ModifierBatch> Batches,
-    ImmutableArray<BuildDiagnostic> Diagnostics);
+    ImmutableArray<BuildDiagnostic> Diagnostics,
+    ImmutableDictionary<string, ImmutableDictionary<string, double>> Inputs,
+    ImmutableArray<BuildDiagnostic> InputDiagnostics);
 
 public static class ActiveSkillSelection
 {
@@ -36,8 +42,27 @@ public static class ActiveSkillSelection
             { diagnostics.Add(new("error", "duplicate-active-skill-family", $"{skill.Name} can't be equipped alongside {earlier}: both are {skill.Family} variants", slot.ID)); continue; }
             if (skill.Family.Length > 0) { families[skill.Family] = skill.Name; }
             accepted[slot.ID] = skill;
-            batches.Add(ModifierBatch.ActiveSkill(skill));
         }
-        return new(accepted.ToImmutable(), batches.ToImmutable(), diagnostics.ToImmutable());
+        var chosen = accepted.ToImmutable();
+        var (inputs, problems) = Inputs(build, chosen);
+        foreach (var slot in pack.ActiveSkillSlots.Where(slot => chosen.ContainsKey(slot.ID))) { batches.Add(ModifierBatch.ActiveSkill(chosen[slot.ID], inputs[slot.ID])); }
+        return new(chosen, batches.ToImmutable(), diagnostics.ToImmutable(), inputs, problems);
+    }
+
+    private static (ImmutableDictionary<string, ImmutableDictionary<string, double>> Inputs, ImmutableArray<BuildDiagnostic> Problems) Inputs(BuildSnapshot build,
+        ImmutableDictionary<string, ActiveSkillDefinition> accepted)
+    {
+        var diagnostics = ImmutableArray.CreateBuilder<BuildDiagnostic>();
+        var ranks = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var (slot, upgrade) in build.SkillUpgrades.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            if (!accepted.TryGetValue(slot, out var skill) || skill.Upgrade is null || upgrade.SkillId != skill.ID || upgrade.Rank < 0 || upgrade.Rank > skill.Upgrade.MaxRank)
+            { diagnostics.Add(new("error", "invalid-skill-upgrade", $"Skill upgrade in {Quote(slot)} requires an accepted matching skill and a supported integer rank", slot)); continue; }
+            ranks[slot] = upgrade.Rank;
+        }
+        var mods = SkillModInputSelection.Select(build, accepted);
+        diagnostics.AddRange(mods.Diagnostics);
+        return (mods.Inputs.ToImmutableDictionary(pair => pair.Key, pair => pair.Value.SetItem(GamePack.SkillUpgradeRankInput, ranks.GetValueOrDefault(pair.Key)), StringComparer.Ordinal),
+            diagnostics.ToImmutable());
     }
 }

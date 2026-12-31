@@ -316,7 +316,7 @@ public sealed class SkillDamageSchedule
             if (rule.Shield.Length > 0)
             {
                 if (shieldsHandled) { continue; }
-                throw new SimulationException("skill-shield-unsupported", "Shields require the incoming-damage scheduler");
+                throw new SimulationException("skill-shield-unsupported", "This build has a shield in a skill slot: include the shield in the fight too, or leave skills out");
             }
             double Read(string id)
             {

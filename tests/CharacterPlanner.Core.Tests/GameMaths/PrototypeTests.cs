@@ -78,6 +78,21 @@ public sealed class PrototypeTests
         Assert.True(Messages(Resolve(Prototype(WithCore(chest, "skill_tier_gear_core", 1))), "attribute-roll-invalid").Length == 1, "a Prototype Skill Tier core can't stay at 1");
     }
 
+    /// <summary>Skill Haste on a Prototype item goes up to 18% (weapon-bases.candidate.1); 16.3% was read in game. An ordinary item stops at 12%.</summary>
+    [Theory]
+    [InlineData(0.12, true, true)]
+    [InlineData(0.15, false, true)]
+    [InlineData(0.163, false, true)]
+    [InlineData(0.18, false, true)]
+    [InlineData(0.181, false, false)]
+    public void PrototypeSkillHasteGoesUpTo18Percent(double roll, bool ordinary, bool prototype)
+    {
+        const string Mask = "mask_n_5_11_tactical_mask";
+        var build = Build().WithEquipment("mask", Mask).WithAttributeRoll("mask", "minor_1", new("skill_haste_gear_minor", roll));
+        Assert.Equal((ordinary, prototype), (Messages(Resolve(build), "attribute-roll-invalid").Length == 0,
+            Messages(Resolve(build.WithPrototype("mask", new(Mask, "", 0))), "attribute-roll-invalid").Length == 0));
+    }
+
     /// <summary>G390: augments add their level's value; invalid selections are diagnosed and leave the item at its normal quality.</summary>
     [Fact]
     public void G390AugmentsAndInvalidSelections()

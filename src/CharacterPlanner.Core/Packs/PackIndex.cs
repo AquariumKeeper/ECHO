@@ -26,6 +26,7 @@ internal sealed class PackIndex
     private readonly Lazy<ImmutableArray<TalentDefinition>> slotlessSetTalents;
     private readonly Lazy<ImmutableArray<TalentDefinition>> ruledSetTalents;
     private readonly Lazy<FrozenSet<string>> activeSkillSlotIds;
+    private readonly Lazy<FrozenDictionary<string, AllyEffectSource>> allyEffects;
 
     private PackIndex(GamePack pack)
     {
@@ -47,6 +48,8 @@ internal sealed class PackIndex
         accountUpgrades = new(() => pack.AccountUpgrades.ToFrozenDictionary(upgrade => upgrade.ID, StringComparer.Ordinal));
         slotIds = new(() => pack.Slots.Select(slot => slot.ID).ToFrozenSet(StringComparer.Ordinal));
         activeSkillSlotIds = new(() => pack.ActiveSkillSlots.Select(slot => slot.ID).ToFrozenSet(StringComparer.Ordinal));
+        allyEffects = new(() => AllyEffectSource.In(pack).GroupBy(source => source.Effect.ID, StringComparer.Ordinal)
+            .ToFrozenDictionary(group => group.Key, group => group.Last(), StringComparer.Ordinal));
     }
 
     /// <summary>Set talents no item's talent slot offers.</summary>
@@ -61,4 +64,6 @@ internal sealed class PackIndex
     public FrozenDictionary<string, AccountUpgradeDefinition> AccountUpgrades => accountUpgrades.Value;
     public FrozenSet<string> SlotIds => slotIds.Value;
     public FrozenSet<string> ActiveSkillSlotIds => activeSkillSlotIds.Value;
+    /// <summary>The ally effects of talents and specialization nodes; the last one wins in an unvalidated pack that repeats an id.</summary>
+    public FrozenDictionary<string, AllyEffectSource> AllyEffects => allyEffects.Value;
 }

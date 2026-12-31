@@ -231,7 +231,10 @@ public sealed class SkillPreviewTests
                         }
                         foreach (var channel in profile)
                         {
-                            foreach (var (id, want) in new[] { (channel.Id + "_base", channel.Base), (channel.Id + "_tier_bonus", 0), ("overcharge_" + channel.Id, channel.OverchargeBonus) })
+                            // Fortified Cover's grade adds points beside the tier's; the Defender's scales the whole cut.
+                            var grade = GradeBonus(skill.ID, channel.Id, rank);
+                            var (points, factor) = skill.ID == "skill_defender_drone" ? (0.0, 1 + grade) : (grade, 1.0);
+                            foreach (var (id, want) in new[] { (channel.Id + "_base", channel.Base * factor), (channel.Id + "_tier_bonus", points), ("overcharge_" + channel.Id, (channel.OverchargeBonus * factor) + points) })
                             {
                                 Assert.True(outputs.TryGetValue(id, out var output), $"missing reference {id} on {skill.ID}");
                                 CloseTo(output!.Value, want, 1e-6);

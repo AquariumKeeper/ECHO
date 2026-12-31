@@ -1776,6 +1776,63 @@ public sealed partial class IncomingFightTests
         Assert.StartsWith("d2p-incoming-random-v75/", result.Contract, StringComparison.Ordinal);
     }
 
+    /// <summary><see cref="KitFixture"/> with a node whose repair over time takes the place of the kit's own (ADR 0010 stage 4).</summary>
+    private static (CompiledPackExpressions Pack, BuildSnapshot Build) KitOverTime(SimKitRepair row, bool active = true, params (string Id, string Formula)[] changes)
+    {
+        var (original, build) = KitFixture(changes);
+        var rules = original.Pack with
+        {
+            Specializations = [new() { ID = "medic", Name = "Medic", Budgets = [new() { ID = "total", Name = "Total", Points = 1 }], Nodes = [new() { ID = "slow_kit", Name = "Slow Kit", BudgetID = "total", Cost = 1, Tier = 1 }] }],
+            Simulation = original.Pack.Simulation with { ArmorKit = original.Pack.Simulation.ArmorKit! with { OverTime = [row] } }
+        };
+        build = build.WithSpecialization("medic");
+        return (Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(rules).Compiled), active ? build.WithSpecializationNode("slow_kit", true) : build);
+    }
+
+    private static readonly SimKitRepair SlowKit = new() { Node = "slow_kit", Armor = 1, Health = 0.02, Seconds = 5, Period = 0.5 };
+
+    [Fact]
+    public void AKitWithANodesRepairOverTimeRepairsInParts()
+    {
+        // As above, the kit is used from 2 to 5.4 s, but repairs nothing then. From there 3 of the 30 armor and 2 of the 1000 health come every
+        // half second, the tenth and last at 10.4 s; the hit each second keeps both pools from filling.
+        var result = Run(KitOverTime(SlowKit), Kits(12));
+        var used = Assert.Single(result.FirstFightEvents, e => e.Kind == DummyEventKind.ArmorKitUsed);
+        Assert.Equal((5.4, 0d), (Math.Round(used.Time, 9), used.Damage));
+        var expected = Enumerable.Range(1, 10).Select(part => Math.Round(5.4 + part * 0.5, 9));
+        Assert.Equal(expected, Times(result, DummyEventKind.ArmorRepaired).Select(at => Math.Round(at, 9)));
+        Assert.Equal(expected, Times(result, DummyEventKind.HealthRepaired).Select(at => Math.Round(at, 9)));
+        Assert.All(result.FirstFightEvents.Where(e => e.Kind == DummyEventKind.ArmorRepaired), e => Assert.Equal(3, e.Damage, 9));
+        Assert.All(result.FirstFightEvents.Where(e => e.Kind == DummyEventKind.HealthRepaired), e => Assert.Equal(2, e.Damage, 9));
+        Assert.Equal((1d, 30d, 20d), (result.Incoming!.ArmorKitsUsed, Math.Round(result.Incoming.ArmorKitRepaired, 9), Math.Round(result.Incoming.HealthRepaired, 9)));
+        Assert.Contains(result.Limitations, note => note.Contains("With Slow Kit it repairs 100% of max armor and 2% of max health over the 5 s after its use, a part every 0.5 s", StringComparison.Ordinal));
+        // Without the node the kit is the normal one.
+        var normal = Run(KitOverTime(SlowKit, active: false), Kits(12));
+        Assert.Equal(30, Assert.Single(normal.FirstFightEvents, e => e.Kind == DummyEventKind.ArmorKitUsed).Damage);
+        Assert.Equal(Run(KitFixture(), Kits(12)).FirstFightEvents, normal.FirstFightEvents);
+    }
+
+    [Fact]
+    public void NoOtherKitIsUsedWhileOneStillRepairs()
+    {
+        // Armor is below half at every shot from 5.4 s, but the second kit waits for the first one's last part, at the 10.4 s shot.
+        var result = Run(KitOverTime(SlowKit), Kits(12, kits: 2));
+        Assert.Equal(new[] { 2, 10.4 }, Times(result, DummyEventKind.ArmorKitStarted).Select(at => Math.Round(at, 9)));
+    }
+
+    [Fact]
+    public void AKitsRepairOverTimeTakesItsBonusAndEndsWithADown()
+    {
+        // The bonus stat of 1 doubles each part.
+        var doubled = Run(KitOverTime(SlowKit with { Bonus = "kit_bonus" }, changes: [("kit_bonus", "1")]), Kits(6.5));
+        Assert.Equal(new[] { 6d, 6 }, doubled.FirstFightEvents.Where(e => e.Kind == DummyEventKind.ArmorRepaired).Select(e => Math.Round(e.Damage, 9)));
+        // Hits of 10 against 3 armor every half second, and too little health to last the 5 s.
+        var down = Run(KitOverTime(SlowKit with { Health = 0 }, changes: [("character_health", "25")]), Kits(12));
+        Assert.Equal(1, down.Incoming!.DownedFraction);
+        var at = Assert.Single(Times(down, DummyEventKind.Downed));
+        Assert.True(at > 5.4 && Times(down, DummyEventKind.ArmorRepaired) is { Length: > 0 } parts && parts.All(part => part < at));
+    }
+
     [Fact]
     public void HitsLengthenAKitUpToItsLongestUse()
     {
@@ -2097,6 +2154,60 @@ public sealed partial class IncomingFightTests
         };
         var pack = Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(rules).Compiled);
         return (pack, BuildSnapshot.Create(rules).WithEquipment("primary_weapon", "gun").WithTalentSelection("primary_weapon", "talent", "test"));
+    }
+
+    private static (CompiledPackExpressions Pack, BuildSnapshot Build) WithInstantKit((CompiledPackExpressions Pack, BuildSnapshot Build) fixture)
+    {
+        var pack = fixture.Pack.Pack;
+        var rules = pack with { Simulation = pack.Simulation with { ArmorKit = pack.Simulation.ArmorKit! with { Instant = new() { Repair = 0.25, Cooldown = 5 } } } };
+        return (Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(rules).Compiled), fixture.Build);
+    }
+
+    [Fact]
+    public void AnInstantKitRepairsAtOnceAndDoesntStopTheWeapon()
+    {
+        // A hit each second takes 10 of 30 armor. The hit at 2 s leaves a third: a quarter of 30 comes back at the 2 s shot, which still goes. The
+        // next is ready at 7 s, and by 12 s no kit is left.
+        var fixture = WithInstantKit(KitFixture());
+        var result = Run(fixture, Kits(14, kits: 2) with { InstantKits = true });
+        Assert.Equal(new[] { 2d, 7 }, Times(result, DummyEventKind.ArmorKitUsed));
+        Assert.All(result.FirstFightEvents.Where(e => e.Kind == DummyEventKind.ArmorKitUsed), e => Assert.Equal(7.5, e.Damage));
+        Assert.Empty(Times(result, DummyEventKind.ArmorKitStarted));
+        // Ten shots and a 2 s reload, as without kits.
+        Assert.Equal(new[] { 0d, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13 }, Times(result, DummyEventKind.Shot).Select(at => Math.Round(at, 9)));
+        Assert.Equal((2d, 0d, 15d), (result.Incoming!.ArmorKitsUsed, result.Incoming.ArmorKitsCancelled, result.Incoming.ArmorKitRepaired));
+        Assert.Null(result.Incoming.ArmorKitAbilityUses);
+        Assert.Equal("Assumed instant armor kits: 2 carried, each used at once if armor is below 50% at the weapon's next decision, at most one every 5 s. One repairs 25% of max armor, doesn't stop the weapon or wait for cover, and isn't refilled",
+            Assert.Single(result.Limitations, note => note.Contains("armor kits:", StringComparison.Ordinal)));
+        // Not chosen, the pack's instant kit changes nothing.
+        Assert.Equal(Run(KitFixture(), Kits(14, kits: 2)).FirstFightEvents, Run(fixture, Kits(14, kits: 2)).FirstFightEvents);
+        // A normal kit in this cycle waits for cover at 6 s; an instant one goes at the 2 s shot.
+        var peeking = Kits(8) with { PeekSeconds = 6, CoverSeconds = 6, PeekHitShare = 1 };
+        Assert.Equal(new[] { 6d }, Times(Run(fixture, peeking), DummyEventKind.ArmorKitStarted));
+        Assert.Equal(new[] { 2d }, Times(Run(fixture, peeking with { InstantKits = true }), DummyEventKind.ArmorKitUsed));
+        // Efficient's shape gives the kit back, so one carried is used at each cooldown's end.
+        var kept = WithInstantKit(KitRule(Buff("armor_kit") with { Grant = "armor_kit_refund", GrantAmount = 1 }));
+        Assert.Equal(new[] { 2d, 7, 12 }, Times(Run(kept, Kits(14) with { InstantKits = true }), DummyEventKind.ArmorKitUsed));
+    }
+
+    [Fact]
+    public void AnInstantKitNeedsItsRowAndKits()
+    {
+        Assert.Equal("armor-kits-unsupported", Assert.Throws<SimulationException>(() => Run(KitFixture(), Kits(5) with { InstantKits = true })).Code);
+        Assert.Throws<ArgumentException>(() => Run(WithInstantKit(KitFixture()), Options with { DriveSimpleBuffs = true, InstantKits = true }));
+        // With a kit ability instant kits are used while it cools either way.
+        Assert.Equal(Run(AbilityKitFixture(), Kits(8)).FirstFightEvents, Run(AbilityKitFixture(), Kits(8) with { InstantKits = true }).FirstFightEvents);
+    }
+
+    [Theory]
+    [InlineData("", true, true)]
+    [InlineData("normal", true, false)]
+    [InlineData("instant", false, true)]
+    public void ARuleHearsOnlyItsKindOfKit(string kind, bool normal, bool instant)
+    {
+        var fixture = WithInstantKit(KitRule(Buff("armor_kit") with { KitKind = kind }));
+        bool On(DummyFightOptions options) => Run(fixture, options).TimedTriggerUptime["buff"].Seconds > 0;
+        Assert.Equal((normal, instant), (On(Kits(9)), On(Kits(9) with { InstantKits = true })));
     }
 
     [Fact]

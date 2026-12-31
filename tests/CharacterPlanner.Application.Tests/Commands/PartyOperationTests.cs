@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using CharacterPlanner.Application.Commands;
 using CharacterPlanner.Core.Builds;
+using CharacterPlanner.Core.Packs;
 using CharacterPlanner.Legacy.Documents;
 using static CharacterPlanner.Application.Tests.Commands.Division;
 using Codes = CharacterPlanner.Application.Commands.OperationErrorCodes;
@@ -158,6 +159,38 @@ public sealed class PartyOperationTests
 
         var three = Applied(Empty(), new PartyMemberOperation("Healer", Text: Code(3)));
         Assert.Equal(Codes.PartyEffectNotOffered, Rejected(three, new PartyBuffOperation("Healer", "ground_control", true)).Code);
+    }
+
+    /// <summary>A specialization node's effect (a tactical link) is offered by a build with the node, and can be ticked by hand too.</summary>
+    [Fact]
+    public void ANodesEffectCanBeTicked()
+    {
+        const string node = "firewall_firewall_tactical_link_tier_1";
+        var link = new AllyEffect { ID = "firewall_link", Stack = "firewall_link", Name = "Firewall Tactical Link", Modifiers = [new() { Stat = "total_weapon_damage", Op = "flat", Value = new(0.1) }] };
+        var validated = PackValidator.Validate(Rules with
+        {
+            Specializations = [.. Rules.Specializations.Select(specialization => specialization with
+            { Nodes = [.. specialization.Nodes.Select(entry => entry.ID == node ? entry with { AllyEffects = [link] } : entry)] })]
+        });
+        Assert.Empty(validated.Diagnostics);
+        var applier = new OperationApplier(validated.Compiled!);
+        BuildSnapshot Done(BuildSnapshot build, params BuildOperation[] operations)
+        {
+            var outcome = applier.Apply(PlannerState.Of(build), [.. operations]);
+            Assert.True(outcome.Succeeded, string.Join(Environment.NewLine, outcome.Errors));
+            return outcome.State.Build;
+        }
+
+        var without = Done(Empty(), new SpecializationOperation("firewall"));
+        var with = Done(without, new SpecializationNodeOperation(node, true));
+        Assert.Empty(Done(Empty(), new PartyMemberOperation("Tank", Text: ShareCode.Encode(without))).Party.Single().Effects);
+        var party = Done(Empty(), new PartyMemberOperation("Tank", Text: ShareCode.Encode(with)));
+        Assert.Equal([("firewall_link", false)], party.Party.Single().Effects.Select(effect => (effect.Id, effect.Active)));
+        var ticked = Done(party, new PartyBuffOperation("Tank", "firewall_link", true)).Party.Single().Effects.Single();
+        Assert.Equal((true, 0.1), (ticked.Active, ticked.Values["total_weapon_damage"]));
+
+        var byHand = Done(Empty(), new PartyMemberOperation("Tank", Armor: 5), new PartyBuffOperation("Tank", "firewall_link", true)).Party.Single();
+        Assert.Equal(0.1, byHand.Effects.Single().Values["total_weapon_damage"]);
     }
 
     [Fact]

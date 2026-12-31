@@ -444,14 +444,14 @@ public sealed class WeaponStatTests
         }
     }
 
-    /// <summary>G316: magazine readings for Froth and the Vector SBR, Froth's damage pending, and controls unchanged.</summary>
+    /// <summary>G316: magazine readings for Froth and the Vector SBR, and controls unchanged. Froth's damage was pending until weapon-bases.candidate.1 (2026-12-29); its card shows 40.5k.</summary>
     [Fact]
-    public void G316MagazineReadingsKeepFrothDamagePendingAndControlsUnchanged()
+    public void G316MagazineReadingsAndControlsUnchanged()
     {
         foreach (var slot in new[] { "primary_weapon", "secondary_weapon" })
         {
             var froth = Stats(G316WeaponBuild(slot, "Froth"), Weapon(slot));
-            CloseTo(froth.Of("weapon_base_damage"), 39306.5, 1e-12);
+            CloseTo(froth.Of("weapon_base_damage"), 40505.5, 1e-12);
             CloseTo(froth.Of("weapon_magazine_size"), 19, 1e-12);
 
             var vector = Stats(G316WeaponBuild(slot, "Vector SBR 9mm"), Weapon(slot));

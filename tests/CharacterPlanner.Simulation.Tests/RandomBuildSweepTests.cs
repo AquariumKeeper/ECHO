@@ -8,12 +8,6 @@ using CharacterPlanner.Core.Packs;
 
 namespace CharacterPlanner.Simulation.Tests;
 
-public abstract partial class FightTests
-{
-    // Most fights with these refuse, so a build picking them freely would seldom fight.
-    private protected static readonly ImmutableHashSet<string> Refused = ["augment_echo", "augment_paradox"];
-}
-
 /// <summary>
 /// Random whole builds in random fights, on the committed pack: whatever the build and options, a fight gives a sane result or refuses,
 /// and never ends with any other error. Each case is its seed's alone, so a failure names the seed to run again. RANDOM_SWEEP_FROM and
@@ -21,110 +15,7 @@ public abstract partial class FightTests
 /// </summary>
 public sealed class RandomBuildSweepTests : FightTests
 {
-    private sealed class Draw(int seed)
-    {
-        private readonly Random random = new(seed);
-        public bool Chance(double chance) => random.NextDouble() < chance;
-        public T Of<T>(params ReadOnlySpan<T> choices) => choices[random.Next(choices.Length)];
-        public T From<T>(IReadOnlyList<T> choices) => choices[random.Next(choices.Count)];
-        public int Whole(int from, int below) => random.Next(from, below);
-        public double Fraction() => random.NextDouble();
-    }
-
-    private static BuildSnapshot RandomBuild(GamePack game, Draw draw)
-    {
-        var build = BuildSnapshot.Create(game);
-        var set = draw.Chance(0.6) ? draw.From(game.Sets).ID : "";
-        var exotics = new HashSet<bool>();
-        foreach (var slot in game.Slots)
-        {
-            if (slot.ID != "primary_weapon" && draw.Chance(0.1)) { continue; }
-            var choices = game.Items.Where(item => item.Slot == slot.ID).ToArray();
-            // A set's own pieces, or a weapon with a name, come up often enough to meet their rules.
-            var liked = choices.Where(item => slot.Weapon ? item.Tags.Contains("named") || item.Tags.Contains("exotic") : item.Tags.Any(tag => set.Length > 0 && tag.EndsWith(set, StringComparison.Ordinal))).ToArray();
-            var item = draw.From(liked.Length > 0 && draw.Chance(slot.Weapon ? 0.4 : 0.75) ? liked : choices);
-            // One exotic weapon and one exotic piece of gear.
-            if (item.Tags.Contains("exotic") && !exotics.Add(slot.Weapon)) { item = draw.From(choices.Where(other => !other.Tags.Contains("exotic")).ToArray()); }
-            build = build.WithEquipment(slot.ID, item.ID);
-            var prototype = PrototypeRules.Eligible(game, item, slot.ID) && draw.Chance(0.2);
-            if (prototype)
-            {
-                var augment = draw.From(game.Prototype!.Augments.Where(entry => !Refused.Contains(entry.ID)).ToArray());
-                build = build.WithPrototype(slot.ID, new(item.ID, augment.ID, draw.Whole(1, (int)augment.Levels + 1)));
-            }
-            if (item.Upgrade is { } upgrade && draw.Chance(0.4)) { build = build.WithEquipmentUpgrade(slot.ID, item.ID, upgrade.MaxRank); }
-            foreach (var roll in item.AttributeSlots.Where(entry => !entry.Choices.IsEmpty && draw.Chance(0.9)))
-            {
-                var choice = draw.From(roll.Choices);
-                var bounds = PrototypeRules.RollBounds(game.Attributes.Single(entry => entry.ID == choice.AttributeID), choice, prototype);
-                build = build.WithAttributeRoll(slot.ID, roll.ID, new(choice.AttributeID, bounds.Highest()));
-            }
-            foreach (var talent in item.TalentSlots.Where(entry => !entry.Choices.IsEmpty)) { build = build.WithTalentSelection(slot.ID, talent.ID, draw.From(talent.Choices)); }
-            foreach (var mod in item.ModSlots.Where(entry => entry.Choices.Any(choice => !Refused.Contains(choice)) && draw.Chance(0.6)))
-            {
-                var id = draw.From(mod.Choices.Where(entry => !Refused.Contains(entry)).ToArray());
-                build = build.WithModSelection(slot.ID, mod.ID, id);
-                if (game.Mods.Single(entry => entry.ID == id).RollAttributeID is { Length: > 0 } rolled) { build = build.WithModRoll(slot.ID, mod.ID, game.Attributes.Single(entry => entry.ID == rolled).Max); }
-            }
-        }
-        var family = "";
-        foreach (var slot in game.ActiveSkillSlots.Where(_ => draw.Chance(0.9)))
-        {
-            var skill = draw.From(game.ActiveSkills.Where(entry => slot.Choices.Contains(entry.ID) && entry.Family != family).ToArray());
-            family = skill.Family;
-            build = build.WithActiveSkillSelection(slot.ID, skill.ID);
-            if (skill.Upgrade is { } upgrade && draw.Chance(0.4)) { build = build.WithSkillUpgrade(slot.ID, skill.ID, upgrade.MaxRank); }
-            foreach (var mod in skill.ModSlots.Where(entry => !entry.Choices.IsEmpty && draw.Chance(0.5)))
-            {
-                var choice = draw.From(mod.Choices);
-                build = build.WithSkillMod(slot.ID, skill.ID, mod.ID, new(choice.ID, choice.Max));
-            }
-        }
-        if (draw.Chance(0.4)) { foreach (var upgrade in game.AccountUpgrades) { build = build.WithAccountUpgrade(upgrade.ID, Math.Min(upgrade.MaxRank, 50)); } }
-        if (draw.Chance(0.2))
-        {
-            var allies = game.Talents.SelectMany(talent => talent.AllyEffects).ToArray();
-            PartyEffect Ally(AllyEffect effect) => new(effect.ID, effect.Modifiers.ToImmutableDictionary(modifier => modifier.Stat, _ => 0.1), true);
-            build = build.WithParty([new("Ally", "", 1_000_000, [Ally(draw.From(allies))])]);
-        }
-        if (!draw.Chance(0.8)) { return build; }
-        var specialization = draw.From(game.Specializations);
-        build = build.WithSpecialization(specialization.ID);
-        // As many nodes as the points buy, in no order but that each comes after those it needs.
-        var spent = new Dictionary<string, long>();
-        if (draw.Chance(0.6))
-        {
-            foreach (var node in specialization.Nodes.Where(_ => draw.Chance(0.7)))
-            {
-                var budgets = new List<SpecializationBudgetDefinition>();
-                for (var id = node.BudgetID; id.Length > 0; id = budgets[^1].ParentID) { budgets.Add(specialization.Budgets.Single(budget => budget.ID == id)); }
-                if (!node.Prerequisites.All(build.SpecializationNodeSelections.Contains) || budgets.Any(budget => spent.GetValueOrDefault(budget.ID) + node.Cost > budget.Points)) { continue; }
-                foreach (var budget in budgets) { spent[budget.ID] = spent.GetValueOrDefault(budget.ID) + node.Cost; }
-                build = build.WithSpecializationNode(node.ID, true);
-            }
-        }
-        return build;
-    }
-
-    private static ImmutableDictionary<string, string> RandomAssumptions(GamePack game, Draw draw)
-    {
-        string Text(double value) => value.ToString(CultureInfo.InvariantCulture);
-        var context = Context.SetItem(GamePack.WeaponSlotSelector, "primary_weapon").SetItem("enemy_target", Text(draw.Whole(1, 9))).SetItem("enemy_difficulty", Text(draw.Whole(1, 5)))
-            .SetItem("practical_hit_rate", draw.Of("50", "90", "100")).SetItem("practical_headshot_share", draw.Of("0", "30", "100"));
-        // Half the cases keep the defaults otherwise; the rest set some of the settings, or most of them.
-        var share = draw.Of(0, 0, 0.2, 0.8);
-        foreach (var selector in game.Selectors.Where(entry => entry.ID != "fight_context" && !entry.Values.IsEmpty && !context.ContainsKey(entry.ID)))
-        { if (draw.Chance(share)) { context = context.SetItem(selector.ID, draw.From(selector.Values)); } }
-        foreach (var input in game.NumericContextInputs.Where(entry => entry.ID != DummyFightOptions.AttackersInput && !context.ContainsKey(entry.ID)))
-        {
-            if (!draw.Chance(share)) { continue; }
-            var value = input.Snap(input.Min + Math.Floor(draw.Fraction() * Math.Floor((input.Max - input.Min) / input.Step)) * input.Step);
-            if (input.Accepts(value)) { context = context.SetItem(input.ID, Text(value)); }
-        }
-        return context;
-    }
-
-    private static DummyFightOptions RandomOptions(GamePack game, BuildSnapshot build, Draw draw, int seed)
+    private static DummyFightOptions RandomOptions(GamePack game, BuildSnapshot build, RandomBuilds.Draw draw, int seed)
     {
         var driven = draw.Chance(0.85);
         var skills = draw.Chance(0.75);
@@ -157,7 +48,7 @@ public sealed class RandomBuildSweepTests : FightTests
             FocusSeconds = several && draw.Chance(0.4) ? 2 : null,
             EnemySpacing = several && draw.Chance(0.7) ? draw.Of(1.0, 4, 10) : null
         };
-        if (fire && driven && draw.Chance(0.2)) { options = options with { ArmorKits = 3, ArmorKitAtPercent = 30 }; }
+        if (fire && driven && draw.Chance(0.2)) { options = options with { ArmorKits = 3, ArmorKitAtPercent = 30, InstantKits = draw.Chance(0.4) }; }
         // In the same order in every run.
         foreach (var slot in skills && draw.Chance(0.3) ? build.ActiveSkillSelections.Keys.Order(StringComparer.Ordinal) : Enumerable.Empty<string>())
         {
@@ -173,7 +64,7 @@ public sealed class RandomBuildSweepTests : FightTests
     }
 
     // The committed pack with more grenades beside its own (ADR 0078): one of each status, one with no damage and two statuses, and a cluster
-    // that carries 3; and Septic Shock's cycle (ADR 0079).
+    // that carries 3; Septic Shock's cycle (ADR 0079); and the two kits that repair over time (ADR 0010 stage 4).
     private static CompiledPackExpressions SweepGrenadePack()
     {
         var pack = SepticPack(resistance: true).Pack;
@@ -198,6 +89,56 @@ public sealed class RandomBuildSweepTests : FightTests
         };
         Assert.DoesNotContain(PackValidator.Validate(pack).Diagnostics, d => d.Severity == "error");
         return Assert.IsType<CompiledPackExpressions>(PackExpressionCompiler.Compile(pack).Compiled);
+    }
+
+    // A seed's build and fight.
+    private static (CompiledPackExpressions Pack, BuildSnapshot Build, ImmutableDictionary<string, string> Context, DummyFightOptions Options, double Retarget) Case(int seed,
+        CompiledPackExpressions committed, CompiledPackExpressions throwing)
+    {
+        var draw = new RandomBuilds.Draw(seed);
+        var build = RandomBuilds.Build(committed.Pack, draw);
+        var context = RandomBuilds.Assumptions(committed.Pack, draw);
+        var options = RandomOptions(committed.Pack, build, draw, seed);
+        var retarget = draw.Of(0, 1, 3.3);
+        // Drawn last, so a seed's fight is otherwise the same with a grenade as without. None is thrown with a shield out.
+        var pack = committed;
+        if (options is { DriveSimpleBuffs: true, IncludeShield: false } && draw.Chance(0.5))
+        {
+            pack = throwing;
+            options = options with
+            {
+                Grenade = draw.From(pack.Pack.Simulation.Grenades).Id,
+                GrenadeUse = draw.Of(null, new SkillUseCondition { When = SkillUseCondition.AfterSeconds, Seconds = 5 },
+                    options.EnemiesAtOnce is null ? null : new SkillUseCondition { When = SkillUseCondition.EnemiesAtLeast, Count = 2 })
+            };
+            // Now and then with the Scorpio in hand, for its cycle (ADR 0079); a build that can't have it is refused.
+            if (draw.Chance(0.15))
+            {
+                build = build.WithEquipment("primary_weapon", "primary_weapon_scorpio").WithTalentSelection("primary_weapon", "talent", SepticTalent);
+                context = context.SetItem(GamePack.WeaponSlotSelector, "primary_weapon");
+            }
+            // Or the Eagle Bearer under enemy fire, for its delayed damage.
+            else if (draw.Chance(0.4))
+            {
+                options = options with { IncludeIncoming = true };
+                build = build.WithEquipment("primary_weapon", "primary_weapon_eagle_bearer").WithTalentSelection("primary_weapon", "talent", TenacityTalent);
+                context = context.SetItem(GamePack.WeaponSlotSelector, "primary_weapon");
+            }
+            // Or the Backfire, for the bleed its reloads put on the player.
+            else if (draw.Chance(0.5))
+            {
+                options = options with { IncludeIncoming = true };
+                build = build.WithEquipment("primary_weapon", "primary_weapon_backfire").WithTalentSelection("primary_weapon", "talent", PaymentTalent);
+                context = context.SetItem(GamePack.WeaponSlotSelector, "primary_weapon");
+            }
+            // Or a kit that repairs over time (ADR 0010 stage 4).
+            else if (draw.Chance(0.6))
+            {
+                options = options with { IncludeIncoming = true, ArmorKits = 3, ArmorKitAtPercent = 80 };
+                build = WithNode(pack.Pack, build with { SpecializationId = "", SpecializationNodeSelections = [] }, draw.Of(MeshNode, DistributedNode));
+            }
+        }
+        return (pack, build, context, options, retarget);
     }
 
     // What's wrong with a fight's result, or null.
@@ -226,54 +167,19 @@ public sealed class RandomBuildSweepTests : FightTests
         return null;
     }
 
+    private static int Setting(string name, int otherwise) => int.TryParse(Environment.GetEnvironmentVariable(name), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : otherwise;
+
     [Fact]
     public void RandomBuildsFightOrRefuse()
     {
-        int Setting(string name, int otherwise) => int.TryParse(Environment.GetEnvironmentVariable(name), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : otherwise;
         var (from, count) = (Setting("RANDOM_SWEEP_FROM", 0), Setting("RANDOM_SWEEP_COUNT", 500));
         var (committed, throwing) = (CommittedPack(), SweepGrenadePack());
         var wrong = new ConcurrentBag<string>();
         var refused = new ConcurrentBag<string>();
-        var (ran, threw, cycled, delayed, bled) = (0, 0, 0, 0, 0);
+        var (ran, threw, cycled, delayed, bled, mended) = (0, 0, 0, 0, 0, 0);
         Parallel.For(from, from + count, new ParallelOptions { CancellationToken = TestContext.Current.CancellationToken }, seed =>
         {
-            var draw = new Draw(seed);
-            var build = RandomBuild(committed.Pack, draw);
-            var context = RandomAssumptions(committed.Pack, draw);
-            var options = RandomOptions(committed.Pack, build, draw, seed);
-            var retarget = draw.Of(0, 1, 3.3);
-            // Drawn last, so a seed's fight is otherwise the same with a grenade as without. None is thrown with a shield out.
-            var pack = committed;
-            if (options is { DriveSimpleBuffs: true, IncludeShield: false } && draw.Chance(0.5))
-            {
-                pack = throwing;
-                options = options with
-                {
-                    Grenade = draw.From(pack.Pack.Simulation.Grenades).Id,
-                    GrenadeUse = draw.Of(null, new SkillUseCondition { When = SkillUseCondition.AfterSeconds, Seconds = 5 },
-                        options.EnemiesAtOnce is null ? null : new SkillUseCondition { When = SkillUseCondition.EnemiesAtLeast, Count = 2 })
-                };
-                // Now and then with the Scorpio in hand, for its cycle (ADR 0079); a build that can't have it is refused.
-                if (draw.Chance(0.15))
-                {
-                    build = build.WithEquipment("primary_weapon", "primary_weapon_scorpio").WithTalentSelection("primary_weapon", "talent", SepticTalent);
-                    context = context.SetItem(GamePack.WeaponSlotSelector, "primary_weapon");
-                }
-                // Or the Eagle Bearer under enemy fire, for its delayed damage.
-                else if (draw.Chance(0.4))
-                {
-                    options = options with { IncludeIncoming = true };
-                    build = build.WithEquipment("primary_weapon", "primary_weapon_eagle_bearer").WithTalentSelection("primary_weapon", "talent", TenacityTalent);
-                    context = context.SetItem(GamePack.WeaponSlotSelector, "primary_weapon");
-                }
-                // Or the Backfire, for the bleed its reloads put on the player.
-                else if (draw.Chance(0.5))
-                {
-                    options = options with { IncludeIncoming = true };
-                    build = build.WithEquipment("primary_weapon", "primary_weapon_backfire").WithTalentSelection("primary_weapon", "talent", PaymentTalent);
-                    context = context.SetItem(GamePack.WeaponSlotSelector, "primary_weapon");
-                }
-            }
+            var (pack, build, context, options, retarget) = Case(seed, committed, throwing);
             try
             {
                 var result = DummyWeaponSimulator.RunAgainstTargets(pack, build, context, options, retarget);
@@ -282,6 +188,7 @@ public sealed class RandomBuildSweepTests : FightTests
                 if (result.TimedTriggerUptime.ContainsKey(SepticKey) && pack == throwing) { Interlocked.Increment(ref cycled); }
                 if (result.Incoming?.Delayed is { Held: > 0 }) { Interlocked.Increment(ref delayed); }
                 if (result.Incoming?.StatusDamageTaken > 0 && result.Limitations.Any(note => note.StartsWith("Payment in Kind puts", StringComparison.Ordinal))) { Interlocked.Increment(ref bled); }
+                if (result.Incoming?.ArmorKitRepaired > 0 && result.Limitations.Any(note => note.Contains("No other kit is used until that has ended", StringComparison.Ordinal))) { Interlocked.Increment(ref mended); }
                 if (Insane(result, options.Duration) is { } problem) { wrong.Add($"seed {seed}: {problem}"); }
                 // Any number that isn't finite fails to write, and the same seed gives the same fight.
                 var written = JsonSerializer.Serialize(result);
@@ -297,17 +204,103 @@ public sealed class RandomBuildSweepTests : FightTests
         Assert.True(cycled > count / 100, $"{cycled} of {count} ran Septic Shock's cycle");
         Assert.True(delayed > count / 200, $"{delayed} of {count} held damage back");
         Assert.True(bled > count / 200, $"{bled} of {count} bled from Payment in Kind");
-        TestContext.Current.SendDiagnosticMessage($"{ran} of {count} ran, {threw} threw a grenade, {cycled} ran a status cycle, {delayed} held damage back, {bled} bled from their own reloads; refused: {string.Join("; ", refused.CountBy(reason => reason).OrderByDescending(pair => pair.Value).Take(20))}");
+        Assert.True(mended > count / 200, $"{mended} of {count} repaired over time from a kit");
+        TestContext.Current.SendDiagnosticMessage($"{ran} of {count} ran, {threw} threw a grenade, {cycled} ran a status cycle, {delayed} held damage back, {bled} bled from their own reloads, {mended} repaired over time from a kit; refused: {string.Join("; ", refused.CountBy(reason => reason).OrderByDescending(pair => pair.Value).Take(20))}");
     }
+
+    /// <summary>
+    /// Nothing in a fight depends on how long it runs, so a longer one starts event for event as the shorter one does. And the shorter one's events
+    /// add up to its totals: damage of each kind, shots, reloads, kills and what the player took and repaired.
+    /// </summary>
+    [Fact]
+    public void ALongerFightStartsTheSameAndEventsAddUp()
+    {
+        var (from, count) = (Setting("RANDOM_SWEEP_FROM", 0), Setting("RANDOM_SWEEP_COUNT", 500));
+        var (committed, throwing) = (CommittedPack(), SweepGrenadePack());
+        var wrong = new ConcurrentBag<string>();
+        var ran = 0;
+        Parallel.For(from, from + count, new ParallelOptions { CancellationToken = TestContext.Current.CancellationToken }, seed =>
+        {
+            var (pack, build, context, options, retarget) = Case(seed, committed, throwing);
+            // The Artillery Turret's bleed runs on between its shells, which is right only while they come faster than it ends.
+            context = context.Remove("artillery_shell_interval_seconds");
+            DummyFightResult Fight(double duration) =>
+                DummyWeaponSimulator.RunAgainstTargets(pack, build, context, options with { Duration = duration, Iterations = 1, CaptureFirstFightEvents = true }, retarget);
+            DummyFightResult brief, longer;
+            try { (brief, longer) = (Fight(options.Duration), Fight(options.Duration * 1.37)); }
+            catch (SimulationException) { return; }
+            Interlocked.Increment(ref ran);
+            if ((StartsOff(brief, longer, build.ActiveSkillSelections.ContainsValue("skill_artillery_turret")) ?? DoesNotAddUp(brief)) is { } problem) { wrong.Add($"seed {seed}: {problem}"); }
+        });
+        Assert.True(wrong.IsEmpty, string.Join(Environment.NewLine, wrong.Take(10)));
+        Assert.True(ran > count / 2, $"{ran} of {count} ran");
+    }
+
+    private static bool Off(double one, double other) => Math.Abs(one - other) > 1e-6 * Math.Max(1, Math.Abs(other));
+
+    // Where the longer fight's events part from the shorter one's, or null.
+    private static string? StartsOff(DummyFightResult brief, DummyFightResult longer, bool shells)
+    {
+        // A tick is cut at the fight's end, so what comes at that moment can differ.
+        var end = brief.Duration - 1e-6;
+        var (mine, its) = (brief.FirstFightEvents.TakeWhile(entry => entry.Time < end).ToArray(), longer.FirstFightEvents.TakeWhile(entry => entry.Time < end).ToArray());
+        for (var index = 0; index < Math.Max(mine.Length, its.Length); index++)
+        {
+            if (brief.TraceTruncated && index == mine.Length) { return null; }
+            var (one, other) = (mine.ElementAtOrDefault(index), its.ElementAtOrDefault(index));
+            if (one is not null && other is not null && one with { Damage = 0 } == other with { Damage = 0 } && !Off(one.Damage, other.Damage)) { continue; }
+            // No grenade is thrown that wouldn't leave the hand in time; and an enemy arriving after the fight's last shell doesn't bleed, where one
+            // arriving with a shell to come does (2 s apart).
+            var at = Math.Min(one?.Time ?? end, other?.Time ?? end);
+            if (other?.Kind == DummyEventKind.GrenadeThrown && at > end - 0.76 || shells && at > end - 2) { return null; }
+            return $"event {index} of {brief.Duration} s: {one} against {other} in the longer fight";
+        }
+        return null;
+    }
+
+    // Which of a fight's totals its events don't add up to, or null.
+    private static string? DoesNotAddUp(DummyFightResult fight)
+    {
+        if (fight.TraceTruncated) { return null; }
+        double Sum(params DummyEventKind[] kinds) => fight.FirstFightEvents.Where(entry => kinds.Contains(entry.Kind)).Sum(entry => entry.Damage);
+        double Count(params DummyEventKind[] kinds) => fight.FirstFightEvents.Count(entry => kinds.Contains(entry.Kind));
+        double Total(FightSummary? dps) => (dps?.Mean ?? 0) * fight.Duration;
+        var downed = Count(DummyEventKind.Downed) > 0;
+        (string What, double Events, double? Result)[] totals =
+        [
+            ("weapon damage", Sum(DummyEventKind.Shot, DummyEventKind.DamageRedirected), Total(fight.WeaponDps)),
+            ("status damage", Sum(DummyEventKind.BurnTick, DummyEventKind.BleedTick, DummyEventKind.PoisonTick), Total(fight.StatusDps)),
+            ("skill damage", Sum(DummyEventKind.SkillImpact, DummyEventKind.SkillTick, DummyEventKind.SkillAreaHit, DummyEventKind.OutrightKill), Total(fight.SkillDps?.Total)),
+            ("grenade damage", Sum(DummyEventKind.GrenadeHit), Total(fight.GrenadeDps)),
+            ("all damage", Total(fight.WeaponDps) + Total(fight.StatusDps) + Total(fight.SkillDps?.Total) + Total(fight.GrenadeDps) + Total(fight.TalentDps), Total(fight.TotalDps ?? fight.WeaponDps)),
+            ("the timeline", fight.Timeline.Sum(), Total(fight.TotalDps ?? fight.WeaponDps)),
+            ("shots", Count(DummyEventKind.Shot), fight.ShotsFired),
+            ("reloads", Count(DummyEventKind.ReloadStarted), fight.Reloads),
+            ("swaps", Count(DummyEventKind.SwapStarted), fight.Swaps),
+            ("kills", Count(DummyEventKind.Kill), fight.Kills),
+            // A throw the player goes down in the middle of isn't counted.
+            ("throws", Count(DummyEventKind.GrenadeThrown), downed ? null : fight.GrenadeThrows),
+            ("enemy shots", Count(DummyEventKind.EnemyShot), fight.Incoming?.Attempts),
+            ("hits on the player", Count(DummyEventKind.EnemyHit, DummyEventKind.ShieldHit), fight.Incoming?.Hits),
+            ("damage taken", Sum(DummyEventKind.EnemyHit, DummyEventKind.PlayerStatusTick, DummyEventKind.DelayedDamage), fight.Incoming?.DamageTaken),
+            ("damage on the shield", Sum(DummyEventKind.ShieldHit), fight.Incoming?.ShieldAbsorbed),
+            ("armor breaks", Count(DummyEventKind.ArmorBreak), fight.Incoming?.ArmorBreaks),
+            ("armor repaired", Sum(DummyEventKind.ArmorRepaired, DummyEventKind.SkillRepair), fight.Incoming?.ArmorRepaired),
+            ("health repaired", Sum(DummyEventKind.HealthRepaired), fight.Incoming?.HealthRepaired)
+        ];
+        foreach (var (what, events, result) in totals) { if (result is { } value && Off(events, value)) { return $"{what}: {events} from the events, {value} in the result"; } }
+        return null;
+    }
+
     [Fact]
     public void RandomBuildsSurviveSavingAndSharing()
     {
         var pack = CommittedPack();
         Parallel.For(0, 500, new ParallelOptions { CancellationToken = TestContext.Current.CancellationToken }, seed =>
         {
-            var draw = new Draw(seed);
-            var build = RandomBuild(pack.Pack, draw);
-            var context = RandomAssumptions(pack.Pack, draw);
+            var draw = new RandomBuilds.Draw(seed);
+            var build = RandomBuilds.Build(pack.Pack, draw);
+            var context = RandomBuilds.Assumptions(pack.Pack, draw);
             var stats = BuildResolver.Resolve(pack, build, context).Calculation.Stats;
             // A share code leaves the party out.
             foreach (var (name, back) in new[] { ("saved", BuildDocument.Decode(BuildDocument.Encode(build))), ("shared", ShareCode.Decode(ShareCode.Encode(build)) with { Party = build.Party }) })
@@ -326,9 +319,9 @@ public sealed class RandomBuildSweepTests : FightTests
         var ran = 0;
         Parallel.For(0, 200, new ParallelOptions { CancellationToken = TestContext.Current.CancellationToken }, seed =>
         {
-            var draw = new Draw(seed);
-            var build = RandomBuild(pack.Pack, draw);
-            var context = RandomAssumptions(pack.Pack, draw);
+            var draw = new RandomBuilds.Draw(seed);
+            var build = RandomBuilds.Build(pack.Pack, draw);
+            var context = RandomBuilds.Assumptions(pack.Pack, draw);
             DummyFightResult Fight(SimulationMode mode, int fights) => DummyWeaponSimulator.Run(pack, build, context, new() { Duration = 60, Iterations = fights, Mode = mode });
             DummyFightResult average;
             try { average = Fight(SimulationMode.Average, 1); }

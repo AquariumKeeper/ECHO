@@ -70,8 +70,8 @@ public sealed partial class OverchargeTests
     [Fact]
     public void G201OverchargeHealingChannelsAndIsolation()
     {
-        var checkedChannels = CheckChannels("overcharge_healing_preview", HealingSource, (channel, _, _, outputs) =>
-            CloseTo(Comparison(outputs, channel.Id).Value, channel.Base * (1 + channel.Bonus), 1e-6));
+        var checkedChannels = CheckChannels("overcharge_healing_preview", HealingSource, (channel, skill, rank, outputs) =>
+            CloseTo(Comparison(outputs, channel.Id).Value, channel.Base * (1 + channel.Bonus + GradeBonus(skill.ID, channel.Id, rank)), 1e-6));
         Assert.True(checkedChannels == 24, $"incomplete coverage {checkedChannels}");
         CheckIsolation("overcharge_healing_preview", "skill_restorer_hive", "skill_assault_turret", "damage slot changed");
     }
@@ -83,12 +83,13 @@ public sealed partial class OverchargeTests
     [Fact]
     public void G203OverchargeGeometryChannelsAndIsolation()
     {
-        var checkedChannels = CheckChannels("overcharge_geometry_preview", GeometrySource, (channel, skill, _, outputs) =>
+        var checkedChannels = CheckChannels("overcharge_geometry_preview", GeometrySource, (channel, skill, rank, outputs) =>
         {
             var o = Comparison(outputs, channel.Id);
             var @base = ReviewedSkillBase(skill.ID, "overcharge_" + channel.Id, channel.Base);
-            var want = @base * (1 + ReviewedSkillBonus(skill.ID, channel.Id, channel.Bonus));
-            if (channel.Mode == "add_meters") { want = @base + channel.Bonus; }
+            var grade = GradeBonus(skill.ID, channel.Id, rank);
+            var want = @base * (1 + ReviewedSkillBonus(skill.ID, channel.Id, channel.Bonus) + grade);
+            if (channel.Mode == "add_meters") { want = (@base * (1 + grade)) + channel.Bonus; }
             CloseTo(o.Value, want, 1e-6);
         });
         Assert.True(checkedChannels == 120, $"incomplete coverage {checkedChannels}");
@@ -110,8 +111,8 @@ public sealed partial class OverchargeTests
     [Fact]
     public void G207OverchargeLifetimeChannelsAndIsolation()
     {
-        var checkedChannels = CheckChannels("overcharge_lifetime_preview", LifetimeSource, (channel, skill, _, outputs) =>
-            CloseTo(Comparison(outputs, channel.Id).Value, ReviewedSkillBase(skill.ID, "overcharge_" + channel.Id, channel.Base) * (1 + channel.Bonus), 1e-6));
+        var checkedChannels = CheckChannels("overcharge_lifetime_preview", LifetimeSource, (channel, skill, rank, outputs) =>
+            CloseTo(Comparison(outputs, channel.Id).Value, ReviewedSkillBase(skill.ID, "overcharge_" + channel.Id, channel.Base) * (1 + channel.Bonus + GradeBonus(skill.ID, channel.Id, rank)), 1e-6));
         Assert.True(checkedChannels == 116, $"incomplete coverage {checkedChannels}");
         CheckIsolation("overcharge_lifetime_preview", "skill_scanner_pulse", "skill_blinder_firefly", "unsupported lifetime enabled");
     }
@@ -120,8 +121,8 @@ public sealed partial class OverchargeTests
     [Fact]
     public void G209OverchargeStatusChannelsAndIsolation()
     {
-        var checkedChannels = CheckChannels("overcharge_status_preview", StatusSource, (channel, skill, _, outputs) =>
-            CloseTo(Comparison(outputs, channel.Id).Value, ReviewedSkillBase(skill.ID, "overcharge_" + channel.Id, channel.Base) * (1 + channel.Bonus), 1e-6));
+        var checkedChannels = CheckChannels("overcharge_status_preview", StatusSource, (channel, skill, rank, outputs) =>
+            CloseTo(Comparison(outputs, channel.Id).Value, ReviewedSkillBase(skill.ID, "overcharge_" + channel.Id, channel.Base) * (1 + channel.Bonus + GradeBonus(skill.ID, channel.Id, rank)), 1e-6));
         Assert.True(checkedChannels == 44, $"incomplete coverage {checkedChannels}");
         CheckIsolation("overcharge_status_preview", "skill_shock_trap", "skill_fixer_drone", "unsupported status enabled");
     }
@@ -130,8 +131,8 @@ public sealed partial class OverchargeTests
     [Fact]
     public void G211OverchargeHealthChannelsAndIsolation()
     {
-        var checkedChannels = CheckChannels("overcharge_health_preview", HealthSource, (channel, skill, _, outputs) =>
-            CloseTo(Comparison(outputs, channel.Id).Value, channel.Base * (1 + ReviewedSkillBonus(skill.ID, channel.Id, channel.Bonus)), 1e-6));
+        var checkedChannels = CheckChannels("overcharge_health_preview", HealthSource, (channel, skill, rank, outputs) =>
+            CloseTo(Comparison(outputs, channel.Id).Value, channel.Base * (1 + ReviewedSkillBonus(skill.ID, channel.Id, channel.Bonus) + GradeBonus(skill.ID, channel.Id, rank)), 1e-6));
         Assert.True(checkedChannels == 120, $"incomplete coverage {checkedChannels}");
         CheckIsolation("overcharge_health_preview", "skill_assault_turret", "skill_shock_trap", "unsupported health enabled");
     }
@@ -140,9 +141,9 @@ public sealed partial class OverchargeTests
     [Fact]
     public void G213OverchargeUtilityChannelsAndIsolation()
     {
-        var checkedChannels = CheckChannels("overcharge_utility_preview", UtilitySource, (channel, _, _, outputs) =>
+        var checkedChannels = CheckChannels("overcharge_utility_preview", UtilitySource, (channel, skill, rank, outputs) =>
         {
-            var want = channel.Base * (1 + channel.Bonus);
+            var want = channel.Base * (1 + channel.Bonus + GradeBonus(skill.ID, channel.Id, rank));
             if (channel.Mode == "add_seconds") { want = channel.Base + channel.Bonus; }
             CloseTo(Comparison(outputs, channel.Id).Value, want, 1e-6);
         });

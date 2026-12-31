@@ -9,13 +9,14 @@ namespace CharacterPlanner.Core.Engine;
 /// </summary>
 public sealed record ModifierBatch
 {
-    private ModifierBatch(ModifierSource source, string ownerPath, ImmutableArray<StatModifier> modifiers, long? effectiveRank = null, bool? whileHolstered = null)
+    private ModifierBatch(ModifierSource source, string ownerPath, ImmutableArray<StatModifier> modifiers, long? effectiveRank = null, bool? whileHolstered = null, ImmutableDictionary<string, double>? inputs = null)
     {
         Source = source;
         OwnerPath = ownerPath;
         Modifiers = modifiers;
         EffectiveRank = effectiveRank;
         WhileHolstered = whileHolstered;
+        Inputs = inputs ?? ImmutableDictionary<string, double>.Empty;
     }
 
     public ModifierSource Source { get; }
@@ -24,6 +25,8 @@ public sealed record ModifierBatch
     /// <summary>Ranked upgrades scale each numeric value by this rank; null for unranked sources.</summary>
     public long? EffectiveRank { get; }
     public bool? WhileHolstered { get; }
+    /// <summary>What only this batch's values may read beside the stats: an active skill's own mod rolls and grade. No stat may have such a name.</summary>
+    public ImmutableDictionary<string, double> Inputs { get; }
 
     public static ModifierBatch Party(PartyBuff buff) => new(new("party", buff.Effect.Id, $"Party: {buff.Member}, {buff.Effect.Name}"), "",
         buff.Effect.Modifiers.Select(modifier => new StatModifier { Stat = modifier.Stat, Op = "flat", Value = new(modifier.Value) }).ToImmutableArray());
@@ -66,8 +69,8 @@ public sealed record ModifierBatch
 
     public static ModifierBatch Mod(ModDefinition mod) => new(new("mod", mod.ID, mod.Name), $"mods.{mod.ID}", mod.Modifiers);
 
-    public static ModifierBatch ActiveSkill(ActiveSkillDefinition skill) =>
-        new(new("active-skill", skill.ID, skill.Name), $"activeSkills.{skill.ID}", skill.Modifiers);
+    public static ModifierBatch ActiveSkill(ActiveSkillDefinition skill, ImmutableDictionary<string, double> inputs) =>
+        new(new("active-skill", skill.ID, skill.Name), $"activeSkills.{skill.ID}", skill.Modifiers, inputs: inputs);
 
     public static ModifierBatch Specialization(SpecializationDefinition specialization) =>
         new(new("specialization", specialization.ID, specialization.Name), $"specializations.{specialization.ID}", specialization.Modifiers);

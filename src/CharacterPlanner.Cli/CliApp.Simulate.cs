@@ -223,6 +223,7 @@ internal static partial class CliApp
                     case "enemySpacing": options = options with { EnemySpacing = Number(value, name, DummyFightOptions.MinimumEnemySpacing, DummyFightOptions.MaximumEnemySpacing) }; break;
                     case "armorKits": options = options with { ArmorKits = (int)Whole(value, name, DummyFightOptions.MinimumArmorKits, DummyFightOptions.MaximumArmorKits) }; break;
                     case "armorKitAtPercent": options = options with { ArmorKitAtPercent = Number(value, name, DummyFightOptions.MinimumArmorKitPercent, DummyFightOptions.MaximumArmorKitPercent) }; break;
+                    case "instantKits": options = options with { InstantKits = Flag(value, name) }; break;
                     default: throw Invalid($"Unknown option '{name}'");
                 }
             }
@@ -233,6 +234,8 @@ internal static partial class CliApp
             if (!targets && !options.TargetDistances.IsDefaultOrEmpty) { throw Invalid("'targetDistances' applies only with targets"); }
             if ((options.ArmorKits is null) != (options.ArmorKitAtPercent is null))
             { throw Invalid("Armor kits need 'armorKits' and 'armorKitAtPercent' together"); }
+            if (options.InstantKits && options.ArmorKits is null)
+            { throw Invalid("'instantKits' needs 'armorKits'"); }
             if (options.PeekSeconds is not null && options.OpenSeconds is not null)
             { throw Invalid("A cover cycle takes 'peekSeconds' or 'openSeconds', not both"); }
             if (options.HasCoverCycle != (options.CoverSeconds is not null))

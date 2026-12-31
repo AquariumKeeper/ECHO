@@ -62,7 +62,8 @@ public static class PackCapabilities
         Weapons => pack.Slots.Any(slot => slot.Weapon) || pack.Items.Any(item => !item.Weapon.IsDefaultOrEmpty),
         Prototype => pack.Prototype is not null,
         SkillMods => pack.ActiveSkills.Any(skill => !skill.ModSlots.IsDefaultOrEmpty),
-        Party => pack.Talents.Any(talent => !talent.AllyEffects.IsDefaultOrEmpty),
+        Party => pack.Talents.Any(talent => !talent.AllyEffects.IsDefaultOrEmpty) ||
+            pack.Specializations.Any(specialization => specialization.Nodes.Any(node => !node.AllyEffects.IsDefaultOrEmpty)),
         TalentCopy => pack.Talents.Any(talent => talent.CopiesTalent is not null),
         EquipmentLimits => !pack.EquipmentLimits.IsDefaultOrEmpty,
         TalentCoverage => pack.Talents.Any(talent => talent.Coverage is not null),

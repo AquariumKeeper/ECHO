@@ -7,6 +7,8 @@
     <PackageReference Include="Avalonia.Headless.XUnit" />
     <ProjectReference Include="../../src/CharacterPlanner.Desktop/CharacterPlanner.Desktop.csproj" />
     <Using Include="Xunit" />
+    <Compile Include="../CharacterPlanner.Application.Tests/Commands/RandomEdits.cs" Link="RandomEdits.cs" />
+    <Compile Include="../CharacterPlanner.Simulation.Tests/RandomBuilds.cs" Link="RandomBuilds.cs" />
     <None Include="../../baseline/fixtures/library/library.json" Link="go-library/builds.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

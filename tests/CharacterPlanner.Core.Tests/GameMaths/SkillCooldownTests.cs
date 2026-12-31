@@ -132,6 +132,40 @@ public sealed class SkillCooldownTests
         }
     }
 
+    /// <summary>The Cooldown rolls of the Mender Seeker and the Sniper Turret (skill-rolls.candidate.1) add up and divide the cooldown beside combined haste.</summary>
+    [Theory]
+    [InlineData("skill_mender_seeker_mine", 25, .06, "payload:payload_cooldown")]
+    [InlineData("skill_mender_seeker_mine", 25, .06, "drive:drive_cooldown")]
+    [InlineData("skill_mender_seeker_mine", 25, .06, "payload:payload_cooldown", "drive:drive_cooldown")]
+    [InlineData("skill_sniper_turret", 20, .075, "targeting:targeting_cooldown")]
+    public void CooldownModRolls(string skill, double cooldown, double highest, params string[] mods)
+    {
+        BuildSnapshot Build(CompiledPackExpressions compiled, double roll) => mods.Select(mod => mod.Split(':')).Aggregate(
+            BuildSnapshot.Create(compiled.Pack, "Cooldown mods").WithActiveSkillSelection("skill_slot_1", skill),
+            (next, mod) => next.WithSkillMod("skill_slot_1", skill, mod[0], new(mod[1], roll)));
+        foreach (var haste in new[] { 0, .5 })
+        {
+            var compiled = WithFormulas(("skill_haste", haste), ("skill_efficiency", 0));
+            foreach (var roll in new[] { .025, highest })
+            {
+                var resolved = BuildResolver.Resolve(compiled, Build(compiled, roll));
+                NoErrors(resolved);
+                var outputs = Outputs(resolved, "skill_slot_1").ToDictionary(output => output.Id, output => output.Value);
+                var speed = (1 + (mods.Length * roll)) * (1 + haste);
+                CloseTo(outputs["cooldown_seconds"], cooldown / speed, 1e-12);
+                if (skill == "skill_sniper_turret")
+                {
+                    CloseTo(outputs["cooldown_factor"], 1 / speed, 1e-12);
+                    // Three shots 3 s apart, and 2 s more before the cooldown starts.
+                    CloseTo(outputs["use_cycle_seconds"], 8 + (20 / speed), 1e-12);
+                    CloseTo(outputs["assumed_cycle_dps"], 3 * 729985 / (8 + (20 / speed)), 1e-6);
+                }
+            }
+            foreach (var roll in new[] { .024, highest + .001 })
+            { Assert.Contains(BuildResolver.Resolve(compiled, Build(compiled, roll)).Diagnostics, diagnostic => diagnostic.Code == "invalid-skill-mod"); }
+        }
+    }
+
     /// <summary>G160: the ordinary cooldowns divide each skill's base by one plus combined haste, 0 when that isn't positive.</summary>
     [Fact]
     public void G160OrdinaryCooldowns()

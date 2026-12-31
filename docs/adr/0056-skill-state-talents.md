@@ -30,8 +30,9 @@ What fights have:
     out, and is ready only while held or waiting.
   - A skill is **out** (`SkillEventStream.Out`) from its use until its cooldown starts: at its end for `cooldownFromEnd` skills (a turret,
     a hive), after a fixed time for `cooldownAfter` ones. A skill whose cooldown starts at its use (a seeker in flight, a sticky bomb, the
-    Shock Trap, the Blinder, the Banshee, the Gas Bomber, the Jammer, the Sniper Turret) is never out: it is cooling while its effect
-    runs.
+    Shock Trap, the Blinder, the Banshee, the Jammer) is never out: it is cooling while its effect runs. Since
+    `skill-ends.candidate.1` (2026-12-30) the Sniper Turret is out until 2 s after its last shot and the Gas Bomber until its drone
+    dies; both were listed here before.
   - It is **cooling** from then until ready; a stocked skill (a chem launcher) while a charge comes back. A cooldown start moves earlier
     when repairs are spent or a Decoy is destroyed, and later when a use is lengthened.
   - **A shield the fight runs** is raised from 0 s until it breaks, cools from the break, and is raised again when ready. It is always
@@ -148,7 +149,8 @@ Accepted, on R213's readings and the owner's calls (2026-12-06). In driven fight
    - **The agent runs** while the use is out, and, for a skill that cools from its use, for as long as its agent lasts. Fights don't
      know every agent's life: a skill with no window (the Sniper Turret, the seekers, the Burster) or one whose window is a status's
      length (the Shock Trap, the Blinder) needs the pack to say how long its agent counts. The rows name the skills with agents and
-     those lengths.
+     those lengths. Since `skill-ends.candidate.1` the Sniper and Artillery Turrets and the Leech Hive need none: their agents run to
+     the end of their use.
    - **The reload speed** (the pack's stat) is on while an agent runs and for 5 s after it ends. The player is taken as within range,
      as for repair skills (ADR 0030).
    - **The owner:** the cut is the text's, 0.2 s (0.6 s) off each cooldown that's running, each second while an agent runs. It doesn't

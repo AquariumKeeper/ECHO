@@ -1152,7 +1152,7 @@ public sealed class PackValidatorTests
     public void SkillAgentsValidateAndRoundTrip()
     {
         // ADR 0056: a known talent's agents, one row a talent, its key a selector with only the value true that nothing else drives; talents
-        // may share a key (Overclock and its Perfect); a linger from 0 up to 60, a cut above 0 up to 60, and distinct known skills, each with
+        // may share a key (Overclock and its Perfect); a linger from 0 up to 60, a cut above 0 up to 60 or none, and distinct known skills, each with
         // a life above 0 up to 600 seconds or none.
         SelectorDefinition Selector(string id, params string[] values) => new() { ID = id, Name = id, Values = [.. values], Section = "Talents", Description = id };
         var skill = Pack.ActiveSkills[0].ID;
@@ -1162,7 +1162,7 @@ public sealed class PackValidatorTests
             Simulation = Pack.Simulation with { SkillAgents = [.. rows] }
         };
         var row = new SimSkillAgents { Talent = "talent_killer", Key = "agent", Linger = 5, Cut = 0.2, Agents = [new() { Skill = skill }] };
-        foreach (var good in new[] { new[] { row }, [row, row with { Talent = "talent_holster", Cut = 0.6 }],
+        foreach (var good in new[] { new[] { row }, [row, row with { Talent = "talent_holster", Cut = 0.6 }], [row with { Cut = null }],
             [row with { Linger = 0, Cut = 60, Agents = [new() { Skill = skill, Seconds = 600 }] }, row with { Talent = "talent_holster", Key = "agent_too", Linger = 60, Agents = [new() { Skill = skill, Seconds = 0.5 }] }] })
         {
             var result = PackValidator.Load(PackWriter.Write(With(good)));
@@ -1172,13 +1172,14 @@ public sealed class PackValidatorTests
                 read.Select(entry => (entry.Talent, entry.Key, entry.Linger, entry.Cut, string.Join(",", entry.Agents.Select(agent => $"{agent.Skill}:{agent.Seconds}")))));
         }
         Assert.DoesNotContain("skillAgents", System.Text.Encoding.UTF8.GetString(PackWriter.Write(Pack)[PackFiles.Simulation].Span), StringComparison.Ordinal);
-        // No life written for an agent without one.
+        // No cut written for a row without one, and no life for an agent without one.
+        Assert.DoesNotContain("\"cut\"", System.Text.Encoding.UTF8.GetString(PackWriter.Write(With(row with { Cut = null }))[PackFiles.Simulation].Span), StringComparison.Ordinal);
         Assert.DoesNotContain("\"seconds\"", System.Text.Encoding.UTF8.GetString(PackWriter.Write(With(row))[PackFiles.Simulation].Span), StringComparison.Ordinal);
         foreach (var (bad, field) in new (SimSkillAgents, string)[]
         {
             (row with { Talent = "nope" }, "talent"), (row with { Key = "nope" }, "key"), (row with { Key = "either" }, "key"), (row with { Key = "" }, "key"),
             (row with { Linger = -1 }, "linger"), (row with { Linger = 61 }, "linger"), (row with { Linger = double.NaN }, "linger"),
-            (row with { Cut = 0 }, "cut"), (row with { Cut = 61 }, "cut"), (row with { Cut = double.PositiveInfinity }, "cut"),
+            (row with { Cut = 0 }, "cut"), (row with { Cut = 61 }, "cut"), (row with { Cut = -1 }, "cut"), (row with { Cut = double.PositiveInfinity }, "cut"),
             (row with { Agents = [] }, "agents"), (row with { Agents = default }, "agents"),
             (row with { Agents = [new() { Skill = "nope" }] }, "agents[0].skill"), (row with { Agents = [new() { Skill = skill }, new() { Skill = skill }] }, "agents[1].skill"),
             (row with { Agents = [new() { Skill = skill, Seconds = 0 }] }, "agents[0].seconds"), (row with { Agents = [new() { Skill = skill, Seconds = 601 }] }, "agents[0].seconds"),
@@ -3072,9 +3073,8 @@ public sealed class PackValidatorTests
         Assert.Equal(1, Errors(Kit with { Abilities = [new() { Talent = talent, Cooldown = Pack.Stats[0].ID }] }));
         Assert.Equal(1, Errors(Kit with { ReplacedByTalents = [talent], Abilities = [new() { Talent = talent, Cooldown = Pack.Stats[0].ID }, new() { Talent = talent, Cooldown = Pack.Stats[0].ID }] }));
         Assert.Equal(1, Errors(Kit with { ReplacedByTalents = [talent], Abilities = [new() { Talent = talent, Cooldown = "nothing" }] }));
-        // An instant kit without an ability is never used, which the validator warns of.
-        Assert.Contains(PackValidator.Validate(Pack with { Simulation = Pack.Simulation with { ArmorKit = Kit with { Instant = new() { Repair = 0.25, Cooldown = 5 } } } }).Diagnostics,
-            diagnostic => diagnostic.Code == "sim-instant-kit-unused" && diagnostic.Severity == "warning");
+        // An instant kit needs no ability: a fight can choose it.
+        Assert.Empty(PackValidator.Validate(Pack with { Simulation = Pack.Simulation with { ArmorKit = Kit with { Instant = new() { Repair = 0.25, Cooldown = 5 } } } }).Diagnostics);
         // An instant kit's repair is a share above 0 up to 1, and its cooldown 0 to 600 s.
         Assert.Equal(1, Errors(Kit with { Instant = new() { Repair = 0, Cooldown = 5 } }));
         Assert.Equal(1, Errors(Kit with { Instant = new() { Repair = 0.25, Cooldown = 601 } }));
@@ -3090,6 +3090,41 @@ public sealed class PackValidatorTests
     {
         var kit = new SimArmorKit { Repair = repair, UseSeconds = use, ExtendSeconds = extend, MaxUseSeconds = longest };
         Assert.Contains(PackValidator.Validate(Pack with { Simulation = Pack.Simulation with { ArmorKit = kit } }).Diagnostics, diagnostic => diagnostic.Code == "bad-sim-armor-kit");
+    }
+
+    [Fact]
+    public void AKitsRepairOverTimeIsCheckedAndRoundTrips()
+    {
+        // ADR 0010 stage 4: Extracellular Matrix Mesh's and Distributed Repair's shape.
+        var tree = new SpecializationDefinition
+        {
+            ID = "medic",
+            Name = "Medic",
+            Budgets = [new() { ID = "total", Name = "Total", Points = 2 }],
+            Nodes = [new() { ID = "slow_kit", Name = "Slow Kit", BudgetID = "total", Cost = 1, Tier = 1 }, new() { ID = "other", Name = "Other", BudgetID = "total", Cost = 1, Tier = 1 }]
+        };
+        var row = new SimKitRepair { Node = "slow_kit", Armor = 2, Health = 2, Seconds = 10, Period = 0.5, Bonus = Pack.Stats[0].ID };
+        GamePack With(params SimKitRepair[] rows) => Pack with { Specializations = [.. Pack.Specializations, tree], Simulation = Pack.Simulation with { ArmorKit = Kit with { OverTime = [.. rows] } } };
+        foreach (var good in new[] { row, row with { Health = 0, Seconds = 5, Bonus = "" }, row with { Armor = 0, Seconds = 0.3, Period = 0.1 } })
+        {
+            var result = PackValidator.Load(PackWriter.Write(With(good)));
+            Assert.Empty(result.Diagnostics);
+            Assert.Equal(good, Assert.Single(result.Compiled!.Pack.Simulation.ArmorKit!.OverTime));
+        }
+        Assert.Equal((20, 3), (row.Parts, (row with { Seconds = 0.3, Period = 0.1 }).Parts));
+        Assert.DoesNotContain("overTime", System.Text.Encoding.UTF8.GetString(PackWriter.Write(With())[PackFiles.Simulation].Span), StringComparison.Ordinal);
+
+        void Refused(GamePack pack, string code, string field) =>
+            Assert.Equal((code, "simulation.armorKit.overTime" + field), Assert.Single(PackValidator.Validate(pack).Diagnostics.Select(diagnostic => (diagnostic.Code, diagnostic.Path))));
+        Refused(With(row with { Node = "nothing" }), "bad-sim-armor-kit", "[0].node");
+        // One a specialization, whose kits fights must then make.
+        Refused(With(row, row with { Node = "other" }), "bad-sim-armor-kit", "[1].node");
+        var listed = With(row);
+        Refused(listed with { Simulation = listed.Simulation with { ArmorKit = listed.Simulation.ArmorKit! with { ReplacedBySpecializations = ["medic"] } } }, "bad-sim-armor-kit", "[0].node");
+        foreach (var amounts in new[] { row with { Armor = 0, Health = 0 }, row with { Armor = -1 }, row with { Health = 11 }, row with { Armor = double.NaN } }) { Refused(With(amounts), "bad-sim-armor-kit", "[0]"); }
+        foreach (var times in new[] { row with { Seconds = 0 }, row with { Seconds = 61 }, row with { Period = 0 }, row with { Period = 0.3 }, row with { Period = 20 }, row with { Seconds = double.NaN } })
+        { Refused(With(times), "bad-sim-armor-kit", "[0].period"); }
+        Refused(With(row with { Bonus = "nothing" }), "unknown-stat", "[0].bonus");
     }
 
     [Fact]

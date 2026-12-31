@@ -74,8 +74,10 @@ tab, and its combat simulator plays them through timed fights. Known limits:
   been read in game, and some
   look odd, such as hives counting Skill Health twice. In fights Overcharge comes only from the talents
   that give it (Energize, Future Perfect, Combat Medic, One in the Hand), and a
-  shield stays fixed during one. Some Expertise aggregation, Hive charge recovery
-  and support-buff aggregation are unresolved.
+  shield stays fixed during one. For Companion and Bond, your turrets, hives, Smart Covers
+  and the drones that stay with you count as near you wherever they'd stand. How a grade of
+  Expertise adds up comes from the game files; Hive charge recovery and support-buff
+  aggregation are unresolved.
 - **Grenades:** a fight throws one kind, only when you choose it. Its fuse and falloff come
   from the game files. How long a throw stops your gun (0.75 s) is an assumption, its flight
   time is left out, and nothing staggers or suppresses.

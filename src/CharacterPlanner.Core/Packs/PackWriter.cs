@@ -185,8 +185,7 @@ public static class PackWriter
                     ExcludeTags = Optional(copy.ExcludeTags),
                     ExcludeTalents = Optional(copy.ExcludeTalents)
                 } : null,
-                AllyEffects = NullIfEmpty(talent.AllyEffects.Select(effect => new AllyEffectWire
-                { Id = effect.ID, Stack = effect.Stack, Name = effect.Name, Description = Optional(effect.Description), Modifiers = Modifiers(effect.Modifiers) })),
+                AllyEffects = AllyEffects(talent.AllyEffects),
                 Coverage = talent.Coverage is { } coverage ? new TalentCoverageWire
                 { Status = coverage.Status, Omits = Optional(coverage.Omits), Evidence = coverage.Evidence, SettleBy = Optional(coverage.SettleBy) } : null
             })),
@@ -285,9 +284,13 @@ public static class PackWriter
             Cost = Optional(node.Cost),
             Tier = Optional(node.Tier),
             Prerequisites = Optional(node.Prerequisites),
-            Modifiers = OptionalModifiers(node.Modifiers)
+            Modifiers = OptionalModifiers(node.Modifiers),
+            AllyEffects = AllyEffects(node.AllyEffects)
         }))
     };
+
+    private static List<AllyEffectWire>? AllyEffects(ImmutableArray<AllyEffect> effects) => NullIfEmpty(effects.Select(effect => new AllyEffectWire
+    { Id = effect.ID, Stack = effect.Stack, Name = effect.Name, Description = Optional(effect.Description), Modifiers = Modifiers(effect.Modifiers) }));
 
     private static SimulationWire Simulation(SimulationRules simulation) => new()
     {
@@ -412,6 +415,7 @@ public static class PackWriter
             NotSkills = Optional(trigger.NotSkills),
             NotTicksOf = Optional(trigger.NotTicksOf),
             OnlySkills = Optional(trigger.OnlySkills),
+            KitKind = Optional(trigger.KitKind),
             ForSkillUsed = Optional(trigger.ForSkillUsed)
         })),
         Skills = NullIfEmpty(simulation.Skills.Select(skill => new SimSkillWire
@@ -803,7 +807,9 @@ public static class PackWriter
             ReplacedBySpecializations = Optional(kit.ReplacedBySpecializations),
             ReplacedByTalents = Optional(kit.ReplacedByTalents),
             Abilities = kit.Abilities.IsDefaultOrEmpty ? null : [.. kit.Abilities.Select(ability => new KitAbilityWire { Talent = ability.Talent, Cooldown = ability.Cooldown })],
-            Instant = kit.Instant is { } instant ? new InstantKitWire { Repair = instant.Repair, Cooldown = instant.Cooldown } : null
+            Instant = kit.Instant is { } instant ? new InstantKitWire { Repair = instant.Repair, Cooldown = instant.Cooldown } : null,
+            OverTime = NullIfEmpty(kit.OverTime.Select(row => new KitRepairWire
+            { Node = row.Node, Armor = Optional(row.Armor), Health = Optional(row.Health), Seconds = row.Seconds, Period = row.Period, Bonus = Optional(row.Bonus) }))
         } : null,
         BodyParts = simulation.BodyParts is { } parts
             ? new BodyPartsWire { ArmShare = parts.ArmShare, LegShare = parts.LegShare, ArmDamage = parts.ArmDamage, LegDamage = parts.LegDamage }

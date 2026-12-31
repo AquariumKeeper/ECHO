@@ -33,7 +33,7 @@ public sealed class OperationApplier : IOperationApplier
     private readonly ImmutableDictionary<string, AccountUpgradeDefinition> accountUpgrades;
     private readonly ImmutableDictionary<string, NumericContextInputDefinition> numericInputs;
     private readonly ImmutableDictionary<string, SelectorDefinition> selectors;
-    private readonly ImmutableDictionary<string, (TalentDefinition Talent, AllyEffect Effect)> allyEffects;
+    private readonly IReadOnlyDictionary<string, AllyEffectSource> allyEffects;
     private readonly ImmutableDictionary<string, double> zeroStats;
     private readonly Func<string, BuildSnapshot> readShareCode;
 
@@ -58,8 +58,7 @@ public sealed class OperationApplier : IOperationApplier
         accountUpgrades = ById(pack.AccountUpgrades, upgrade => upgrade.ID);
         numericInputs = ById(pack.NumericContextInputs, input => input.ID);
         selectors = ById(pack.Selectors, selector => selector.ID);
-        allyEffects = pack.Talents.SelectMany(talent => talent.AllyEffects.Select(effect => (Talent: talent, Effect: effect)))
-            .GroupBy(pair => pair.Effect.ID, StringComparer.Ordinal).ToImmutableDictionary(group => group.Key, group => group.Last(), StringComparer.Ordinal);
+        allyEffects = PartyEffectSelection.Definitions(pack);
         zeroStats = pack.Stats.Select(stat => stat.ID).Distinct(StringComparer.Ordinal).ToImmutableDictionary(id => id, _ => 0d, StringComparer.Ordinal);
     }
 
@@ -431,7 +430,7 @@ public sealed class OperationApplier : IOperationApplier
 
     /// <summary>
     /// A member from a share code: the giver's build is resolved on its own, and the member offers the ally effects
-    /// its talents give, valued from the giver's stats. Effects start off unless the member already had them on.
+    /// its talents and specialization nodes give, valued from the giver's stats. Effects start off unless the member already had them on.
     /// The member keeps the giver's build as an app code, so a Go-era code is converted, never stored (ADR 0002).
     /// </summary>
     private PartyMember FromShareCode(string name, string text, ImmutableArray<PartyEffect> previous)
@@ -474,9 +473,8 @@ public sealed class OperationApplier : IOperationApplier
     /// <summary>An ally effect's values for a hand-entered giver: its armor stands in for the giver's, other stats are 0.</summary>
     private ImmutableDictionary<string, double> EffectValues(string effectId, double armor)
     {
-        var (talent, effect) = allyEffects[effectId];
         var scope = new EvaluationScope { Stats = zeroStats.SetItem(GiverArmorStat, armor), Curves = pack.Curves };
-        try { return Values(effectId, PartyEffectSelection.Evaluate(compiled, talent, effect, scope)); }
+        try { return Values(effectId, PartyEffectSelection.Evaluate(compiled, allyEffects[effectId], scope)); }
         catch (ExpressionException error) { throw new Rejection(Codes.PartyEffectInvalid, $"{Q(effectId)} can't be evaluated for a hand-entered member: {error.Message}"); }
     }
 

@@ -40,6 +40,47 @@ public static class DummyWeaponSimulator
         return selected;
     }
 
+    /// <summary>
+    /// The keys a skill can wait for in a fight with these options (ADR 0014), in the pack's order: those the rules of
+    /// <see cref="RuleTalents"/> drive in it. Left out are a rule that sits the fight out (one gaining only from kits, swaps, a distance or
+    /// several enemies the fight doesn't have, or needing a setting it doesn't hold), a cycle's key, which is never off, and a key held on
+    /// each enemy rather than on the player.
+    /// </summary>
+    public static ImmutableArray<(string Talent, string Key)> WaitableKeys(CompiledPackExpressions pack, BuildSnapshot build, ImmutableDictionary<string, string> context, DummyFightOptions options)
+    {
+        var talents = RuleTalents(pack, build, context, options);
+        if (!options.DriveSimpleBuffs) { return []; }
+        var settings = ResolveAssumptions.WithSelectorDefaults(pack.Pack, context);
+        // A cover cycle holds cover on; one leaving cover to shoot decides it as it goes, so nothing needing cover is gated on at its start.
+        if (options.HasCoverCycle && pack.Pack.Selectors.Any(selector => selector.ID == DummyFightOptions.CoverInput))
+        { settings = options.OpenSeconds is not null ? settings.Remove(DummyFightOptions.CoverInput) : settings.SetItem(DummyFightOptions.CoverInput, "true"); }
+        var placed = options.Distance is not null || !options.TargetDistances.IsDefaultOrEmpty;
+        var onEnemies = pack.Pack.Simulation.TakenFactors.Select(row => row.Key).Concat(pack.Pack.Simulation.StatusDamage.Select(row => row.TakenFactor?.Key ?? ""))
+            .ToHashSet(StringComparer.Ordinal);
+        bool Runs(SimTriggerDefinition rule) => ResolveAssumptions.Matches(rule.RequiresContext, settings) &&
+            (placed || !rule.AssumeWithoutDistance && !NeverGains(rule, SimAlternation.IsEvent, swapless: false)) &&
+            (options.ArmorKits is not null || !NeverGains(rule, OnKit, swapless: false)) &&
+            (options.Rotation is not null || !NeverGains(rule, OnSwap, swapless: true)) &&
+            (options.EnemiesAtOnce is not null || rule.Kind != EnemyCountState.Kind);
+        return [.. pack.Pack.Simulation.Triggers.Where(rule => talents.Contains(rule.Talent) && rule.Key.Length > 0 && rule.Kind != "cycle" && !rule.ForSkillUsed &&
+            !onEnemies.Contains(rule.Key) && Runs(rule)).Select(rule => (rule.Talent, rule.Key)).DistinctBy(entry => entry.Key)];
+    }
+
+    private static bool OnKit(string name) => name is "armor_kit" or "kit_ability";
+    private static bool OnSwap(string name) => name is "swap" or "swapped" or "swap_after_kill";
+
+    // Whether a rule gains only from events a fight never has. Without a rotation a primed rule never primes, and a gate on differing weapon types
+    // has no second weapon to read.
+    private static bool NeverGains(SimTriggerDefinition rule, Func<string, bool> never, bool swapless)
+    {
+        if (swapless && (rule.PrimeHolstered > 0 || rule.DifferentTypes)) { return true; }
+        var gains = (rule.On.Length > 0 ? [rule.On] : Array.Empty<string>()).Concat(rule.Also.Select(gain => gain.On)).ToArray();
+        return gains.Length > 0 && gains.All(never);
+    }
+
+    private static string DistanceNeeded(GamePack pack, IEnumerable<string> talents) =>
+        $"This build needs a target distance, which {string.Join(" and ", talents.Distinct(StringComparer.Ordinal).Select(id => RuleOwnerName(pack, id)).Order(StringComparer.Ordinal))} depends on";
+
     private static void CollectRuleTalents(CompiledPackExpressions pack, BuildSnapshot build, ImmutableDictionary<string, string> context, DummyFightOptions options,
         HashSet<string> selected, HashSet<string> setTalents, HashSet<string> gearTalents, Dictionary<string, HashSet<string>> weaponTalents)
     {
@@ -319,6 +360,7 @@ public static class DummyWeaponSimulator
         var skilllessTalents = ImmutableArray<string>.Empty;
         var shieldlessTalents = ImmutableArray<string>.Empty;
         var repairlessTalents = ImmutableArray<string>.Empty;
+        var unhurtTalents = ImmutableArray<string>.Empty;
         // ADR 0058: the repair and revive events a selected rule names; one no rule names isn't sent, so nothing else (a held skill's release) moves.
         var heardRepairEvents = ImmutableHashSet<string>.Empty;
         // ADR 0073: a ready rule gains on depletion_repair, so it holds the depletion repair's cooldown, and that repair may land at 0 armor.
@@ -477,7 +519,7 @@ public static class DummyWeaponSimulator
         var idleRows = pack.Pack.Simulation.SkillsIdle.Where(row => selected.Contains(row.Talent)).ToImmutableArray();
         var idleKeys = options.DriveSimpleBuffs && options.IncludeSkills ? idleRows.Select(row => row.Key).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToImmutableArray() : [];
         foreach (var key in idleKeys) { context = context.SetItem(key, ""); }
-        // ADR 0056: keys on while a skill's agent runs and a linger after (Overclock), with a cut to running cooldowns each second one runs,
+        // ADR 0056: keys on while a skill's agent runs and a linger after (Overclock), with a cut to running cooldowns each second one runs if the row has one,
         // in driven fights with skills, in place of the user's settings; off is an empty value. Driven fights without skills, other fights,
         // static and preview results keep the settings.
         var agentTalentRows = pack.Pack.Simulation.SkillAgents.Where(row => selected.Contains(row.Talent)).ToImmutableArray();
@@ -589,13 +631,7 @@ public static class DummyWeaponSimulator
             // gear is no reason to refuse the fight. Talent damage on such an event never fires, and its talent is named too.
             ImmutableArray<string> StepAside(Func<string, bool> never, bool swapless)
             {
-                bool Aside(SimTriggerDefinition rule)
-                {
-                    // Without a rotation a primed rule never primes, and a gate on differing weapon types has no second weapon to read.
-                    if (swapless && (rule.PrimeHolstered > 0 || rule.DifferentTypes)) { return true; }
-                    var gains = (rule.On.Length > 0 ? [rule.On] : Array.Empty<string>()).Concat(rule.Also.Select(gain => gain.On)).ToArray();
-                    return gains.Length > 0 && gains.All(never);
-                }
+                bool Aside(SimTriggerDefinition rule) => NeverGains(rule, never, swapless);
                 var aside = buffRules.Concat(statusRules).Where(Aside).ToArray();
                 buffRules = [.. buffRules.Where(rule => !Aside(rule))];
                 statusRules = [.. statusRules.Where(rule => !Aside(rule))];
@@ -608,10 +644,9 @@ public static class DummyWeaponSimulator
                     .Distinct(StringComparer.Ordinal).Select(id => RuleOwnerName(pack.Pack, id)).Order(StringComparer.Ordinal)];
             }
             // With no kits, a rule that gains only on one steps aside.
-            if (options.ArmorKits is null) { kitlessTalents = StepAside(name => name is "armor_kit" or "kit_ability", swapless: false); }
+            if (options.ArmorKits is null) { kitlessTalents = StepAside(OnKit, swapless: false); }
             // Without a rotation nothing swaps (ADR 0019): a rule that gains only on swaps, is primed by its weapon's time away, or gates on
             // differing weapon types steps aside. A swap among a rule's other gains simply never fires.
-            static bool OnSwap(string name) => name is "swap" or "swapped" or "swap_after_kill";
             if (options.Rotation is null) { swaplessTalents = StepAside(OnSwap, swapless: true); }
             // Without a distance no kill is near or far, so rules on an alternation's events step aside for the user's settings (ADR 0039).
             if (firstDistance is null)
@@ -651,6 +686,13 @@ public static class DummyWeaponSimulator
             if (!options.IncludeIncoming)
             {
                 static bool OnRepair(string name) => name is "skill_repair" or "talent_repair";
+                // Nor is the player ever hit (Vigilance), nor their armor broken: those keys hold as they start, too.
+                static bool OnHurt(string name) => name is "damaged" or "armor_break" or "depletion_repair";
+                unhurtTalents = [.. buffRules.Concat(statusRules).Concat(countRules)
+                    .Where(rule => OnHurt(rule.On) || rule.Also.Any(gain => OnHurt(gain.On)) || rule.OtherEvents.Any(OnHurt))
+                    .Select(rule => rule.Talent)
+                    .Concat(pack.Pack.Simulation.TalentDamage.Where(rule => OnHurt(rule.On)).Select(rule => rule.Talent).Concat(pack.Pack.Simulation.Blasts.Where(rule => OnHurt(rule.On)).Select(rule => rule.Talent)).Where(selected.Contains))
+                    .Distinct(StringComparer.Ordinal).Select(id => RuleOwnerName(pack.Pack, id)).Order(StringComparer.Ordinal)];
                 repairlessTalents = [.. buffRules.Concat(statusRules).Concat(countRules)
                     .Where(rule => OnRepair(rule.On) || rule.Also.Any(gain => OnRepair(gain.On)) || rule.OtherEvents.Any(OnRepair))
                     .Select(rule => rule.Talent).Distinct(StringComparer.Ordinal).Select(id => RuleOwnerName(pack.Pack, id)).Order(StringComparer.Ordinal)];
@@ -682,20 +724,21 @@ public static class DummyWeaponSimulator
             phases.ValidatePack(pack);
             context = phases.Context(context, 0, 1, 1);
             combat = new CombatTriggerState(pack, combatRules, distanceKnown: firstDistance is not null);
-            if (combat.NeedsDistance && firstDistance is null) { throw new SimulationException("distance-required", "Selected distance rules require an explicit fight distance"); }
+            if (combat.NeedsDistance && firstDistance is null) { throw new SimulationException("distance-required", DistanceNeeded(pack.Pack, combatRules.Where(rule => rule.Kind == "distance").Select(rule => rule.Talent))); }
             context = combat.Context(context, firstDistance ?? 0, 0, 100);
             if (countRules.Length > 0)
             {
                 enemyCounts = new EnemyCountState(pack, countRules);
-                if (enemyCounts.NeedsDistance && firstDistance is null) { throw new SimulationException("distance-required", "Selected enemy counts require an explicit fight distance"); }
+                if (enemyCounts.NeedsDistance && firstDistance is null) { throw new SimulationException("distance-required", DistanceNeeded(pack.Pack, countRules.Where(rule => rule.Within > 0).Select(rule => rule.Talent))); }
                 context = enemyCounts.Context(context, (rule, _) => CountPresent(Enumerable.Range(0, options.EnemiesAtOnce ?? 1), rule.Within));
             }
             var supportedEvents = new[] { "shot", "hit", "hit_pellet", "pair_hit", "crit", "crit_pellet", "headshot", "body_hit", "torso_hit", "arm_hit", "leg_hit", "unarmored_hit", "kill", "crit_kill", "headshot_kill", "reload", "reload_empty", "reload_end", "reload_empty_end", "status_applied", "armor_kit", "kit_ability", "pickup", "second" };
             if (options.FocusSeconds is not null) { supportedEvents = [.. supportedEvents, "target_changed"]; }
             // Without skills they're never emitted, so their rules simply never fire (named above).
             supportedEvents = [.. supportedEvents, "skill_hit", "skill_kill", "skill_charge", "skill_out", SimAlternation.NearKill, SimAlternation.FarKill, SimAlternation.Full];
-            // ADR 0073: depletion_repair, each repair at depletion (Unbreakable), comes with enemy fire too.
-            if (options.IncludeIncoming) { supportedEvents = [.. supportedEvents, "damaged", "armor_break", "depletion_repair"]; }
+            // ADR 0073: depletion_repair, each repair at depletion (Unbreakable), comes with enemy fire too. Without enemy fire none of them ever
+            // comes, so their rules simply never fire; the result names their talents.
+            supportedEvents = [.. supportedEvents, "damaged", "armor_break", "depletion_repair"];
             // A fight without a shield, from the build or by the fight's choice, has none to break, so a rule on its breaking (Restrained)
             // simply never fires, as skill events don't in a fight without skills; the result names their talents.
             supportedEvents = [.. supportedEvents, "shield_break", "shield_hit"];
@@ -781,6 +824,20 @@ public static class DummyWeaponSimulator
                 {
                     foreach (var other in buffRules.Where(rule => rule.Kind == "stacks" && rule.Key == one.Key && there.Contains(rule.Talent) && !here.Contains(rule.Talent) && Splits(rule.Talent)))
                     { splitTalents.UnionWith([one.Talent, other.Talent]); }
+                }
+            }
+            // Two weapons' talents counting in one key that can't be read a weapon at a time (Future Perfect and Future Perfection) are named here,
+            // ahead of the pack checks, which speak of rules.
+            if (weaponTalents.Count == 2)
+            {
+                var (mine, its) = (weaponTalents.Values.First(), weaponTalents.Values.Last());
+                foreach (var one in buffRules.Where(rule => rule.Kind == "stacks" && mine.Contains(rule.Talent) && !its.Contains(rule.Talent) && !splitTalents.Contains(rule.Talent)))
+                {
+                    if (buffRules.FirstOrDefault(rule => rule.Kind == "stacks" && rule.Key == one.Key && rule.Talent != one.Talent && its.Contains(rule.Talent) && !mine.Contains(rule.Talent)) is { } other)
+                    {
+                        throw new SimulationException("trigger-key-conflict",
+                            $"{RuleOwnerName(pack.Pack, one.Talent)} and {RuleOwnerName(pack.Pack, other.Talent)} share one count, so a fight can't swap between weapons that have one each");
+                    }
                 }
             }
             var setupRules = splitTalents.Count == 0 ? [buffRules]
@@ -1333,11 +1390,19 @@ public static class DummyWeaponSimulator
                 armorKit.ReplacedByTalents.Any(id => (selected.Contains(id) || fullSetTalents.Contains(id)) && id != kitAbility?.Talent))
             { throw new SimulationException("armor-kits-unsupported", "This build replaces the armor kit, which fights don't model yet; run it without kits"); }
         }
+        // Stage 4: an active node whose repair over time takes the place of the kit's own. A kit ability replaces the kit itself.
+        // An instant kit repairs the same with it or without (R45).
+        var kitRepairRow = armorKit is null || kitAbility is not null || options.InstantKits ? null : armorKit.OverTime.FirstOrDefault(row => selected.Contains(row.Node));
+        var kitRepairFactor = kitRepairRow is not { Bonus.Length: > 0 } ? 1 : 1 + resolved.Calculation.Stats.GetValueOrDefault(kitRepairRow.Bonus);
+        if (!double.IsFinite(kitRepairFactor) || kitRepairFactor <= 0)
+        { throw new SimulationException("armor-kits-unsupported", $"{RuleOwnerName(pack.Pack, kitRepairRow!.Node)}'s bonus ({kitRepairRow.Bonus}) must be a number above -100%"); }
         // The ability's cooldown, read as the fight starts.
         var abilityCooldown = kitAbility is null ? 0 : resolved.Calculation.Stats.GetValueOrDefault(kitAbility.Cooldown);
         if (kitAbility is not null && (!double.IsFinite(abilityCooldown) || abilityCooldown <= 0 || abilityCooldown > 600))
         { throw new SimulationException("armor-kits-unsupported", $"{RuleOwnerName(pack.Pack, kitAbility.Talent)}'s cooldown ({kitAbility.Cooldown}) must be above 0 and up to 600 seconds"); }
-        var instantKit = kitAbility is null ? null : armorKit!.Instant;
+        var instantKit = kitAbility is null && !options.InstantKits ? null : armorKit!.Instant;
+        if (options.InstantKits && instantKit is null)
+        { throw new SimulationException("armor-kits-unsupported", "This pack doesn't say what an instant armor kit does"); }
         if (options.FocusSeconds is not null && DummyFightOptions.FocusProblem(options.EnemiesAtOnce) is { } focusProblem)
         { throw new SimulationException("focus-unsupported", focusProblem); }
         if (options.EnemySpacing is not null && DummyFightOptions.EnemySpacingProblem(options.EnemiesAtOnce) is { } spacingProblem)
@@ -1586,7 +1651,12 @@ public static class DummyWeaponSimulator
                     if (!incoming!.SamePlayer(fire))
                     { throw new SimulationException("incoming-state-unsupported", "Player armor, health or attackers that change with the target profile require dynamic scheduling"); }
                     if (sequenceFire.Count > 0 && (sequenceFire.Values.First().Interval is null) != (fire.Interval is null))
-                    { throw new SimulationException("incoming-state-unsupported", "A target sequence needs every target to fire, or none"); }
+                    {
+                        var silent = fire.Interval is null ? profile : sequenceFire.Keys.First();
+                        var name = pack.Pack.NumericContextInputs.FirstOrDefault(input => input.ID == DummyFightOptions.TargetProfileInput)?.Options is { IsDefault: false } named
+                            ? named.FirstOrDefault(option => option.Value == silent)?.Label : null;
+                        throw new SimulationException("incoming-state-unsupported", $"Mixed targets must all fire back, or none of them, and {name ?? $"target profile {silent}"} never fires");
+                    }
                     if (sequenceFire.TryGetValue(profile, out var otherFire) && !otherFire.SameClockAndPools(fire))
                     { throw new SimulationException("incoming-state-unsupported", $"Enemy fire from target profile {profile} differs by weapon"); }
                     // As without a sequence, a target's cadence too fast for a fight, or recovery that can't run, is refused here, so
@@ -1861,8 +1931,9 @@ public static class DummyWeaponSimulator
             var coveredCycle = -1d;
             // When a rotation's action decided at a shot starts later, at a cover boundary in the open cycle: its timing is read then.
             double? actionAt = null;
-            var kits = armorKit is null || kitAbility is not null ? null : new ArmorKitState(armorKit, options.ArmorKits!.Value, options.ArmorKitAtPercent!.Value);
-            // With a kit ability (ADR 0021): when it's next ready, and the instant kits left and when the next is ready.
+            var kits = armorKit is null || kitAbility is not null || instantKit is not null ? null : new ArmorKitState(armorKit, options.ArmorKits!.Value, options.ArmorKitAtPercent!.Value);
+            var kitRepair = kits is null || kitRepairRow is null ? null : new KitRepairState(kitRepairRow, kitRepairFactor);
+            // With a kit ability (ADR 0021) or instant kits chosen: when the ability is next ready, and the instant kits left and when the next is ready.
             double abilityReady = 0, instantReady = 0;
             var alternating = alternation is null ? null : new AlternationState(alternation, stats.GetValueOrDefault(alternation.Threshold, double.NaN));
             var headshots = cycleRow is null ? null : new HeadshotCycleState(cycleRow, cycleAllowance);
@@ -2037,7 +2108,7 @@ public static class DummyWeaponSimulator
             ImmutableDictionary<string, string> Covered(ImmutableDictionary<string, string> state, double at) =>
                 !coverSelector || !cycle!.Open ? state : cycle.Behind(at) ? state.SetItem(DummyFightOptions.CoverInput, "true") : state.Remove(DummyFightOptions.CoverInput);
             var nextHit = bonusCaps is null ? null : new NextHitBonusState(bonusRow!.Share, bonusRow.Window);
-            var instantLeft = kitAbility is null ? 0 : options.ArmorKits!.Value;
+            var instantLeft = instantKit is null ? 0 : options.ArmorKits!.Value;
             var random = new SimulationRandom(options.Seed, (ulong)fight);
             // A redirect's receiver is drawn from its own stream, so a fight's shots draw as they would without one.
             var redirectRandom = new SimulationRandom(options.Seed, (1UL << 60) | (uint)fight);
@@ -2128,7 +2199,7 @@ public static class DummyWeaponSimulator
             // (ADR 0053: In Plain Sight's Decoy reset) waits for that skill's cooldown only, and keeps the talent whose rule made it.
             var holds = new List<(double Share, double Seconds, double Delay, double Since, double Start, string Skill, string Talent)>();
             // The next whole second of the fight, when a selected rule counts seconds (Stand Your Ground, Chemical Agent).
-            var nextSecond = (secondsUsed || drainUsed || agentPlans.Any(plans => plans.Length > 0)) && 1 < options.Duration ? 1d : double.PositiveInfinity;
+            var nextSecond = (secondsUsed || drainUsed || agentPlans.Where((plans, row) => agentRows[row].Cut is not null && plans.Length > 0).Any()) && 1 < options.Duration ? 1d : double.PositiveInfinity;
             // Targets cycle through the sequence and the distances; each carries its own full pools and distance.
             var targetCount = 0;
             // A dead target stays until the next arrives, so this tells a kill still being dealt with from the wait after it.
@@ -2257,8 +2328,8 @@ public static class DummyWeaponSimulator
                 if (damage != 0 && !kind.CarriesAmount()) { throw new InvalidOperationException($"Event {kind} does not declare an amount"); }
                 if (!options.CaptureFirstFightEvents || fight != 0) { return; }
                 if (events.Count == TraceLimit) { truncated = true; return; }
-                // Continuous recovery includes the final interval ending at the horizon.
-                if ((at ?? time) < options.Duration || kind is DummyEventKind.ArmorRepaired or DummyEventKind.ShieldRepaired && at == options.Duration)
+                // Continuous recovery and skill damage include the final interval ending at the horizon, and so a kill that interval makes.
+                if ((at ?? time) < options.Duration || kind is DummyEventKind.ArmorRepaired or DummyEventKind.ShieldRepaired or DummyEventKind.SkillTick or DummyEventKind.Kill && at == options.Duration)
                 { events.Add(new(at ?? time, kind, damage, slot ?? (rotation?.ActiveSlot ?? ""))); }
             }
             // Vanguard: until when the raised shield takes nothing, and from when a raise can give that again.
@@ -2451,9 +2522,9 @@ public static class DummyWeaponSimulator
                         }
                         CutCooldowns(at, share, seconds);
                     }
-                    else if (grant.Kind == "armor_kit_refund" && kitAbility is not null)
+                    else if (grant.Kind == "armor_kit_refund" && instantKit is not null)
                     {
-                        // With a kit ability the kit spent is an instant kit, and it comes back the same way, never above those carried.
+                        // An instant kit spent comes back the same way, never above those carried.
                         if (instantLeft < options.ArmorKits!.Value) { instantLeft++; }
                     }
                     else if (grant.Kind == "armor_kit_refund" && kits is not null)
@@ -2564,6 +2635,13 @@ public static class DummyWeaponSimulator
             {
                 FireStatuses(name, at, buffWeapon.StatusDurationFactor);
                 if (FireBuffs(name, at, statuses!.Active(at), owners: everyTalent, armorBefore: armorBefore)) { Refill(at); }
+            }
+            // A used armor kit, naming its kind for the rules that hear only one (kitKind).
+            void FireKit(string kind, double at, double? armorBefore)
+            {
+                if (buffs is not null) { buffs.UsedKit = kind; }
+                FirePlayerEvent("armor_kit", at, armorBefore);
+                if (buffs is not null) { buffs.UsedKit = null; }
             }
             // Set once the fight's events are done: the closing recovery walk may still repair, but sends nothing that would need settling.
             var eventsDone = false;
@@ -4273,7 +4351,14 @@ public static class DummyWeaponSimulator
                         // A state's fire must match its target's (the chosen one's without a sequence): triggers may not change it, nor
                         // the player's armor or health. Bonus armor may change; the pools follow it as the state applies (ADR 0020).
                         if (!(stateProfile < 0 ? incoming! : sequenceFire[stateProfile]).SameClockAndPools(dynamicEnemy, hitRateFollows, anyBonusArmor: true))
-                        { throw new SimulationException("incoming-state-unsupported", "Triggered enemy cadence, hit probability, attackers, player armor or health changes require dynamic scheduling"); }
+                        {
+                            var expected = stateProfile < 0 ? incoming! : sequenceFire[stateProfile];
+                            throw new SimulationException("incoming-state-unsupported", expected.SamePlayer(dynamicEnemy, anyBonusArmor: true)
+                                ? "Something in this build changes the enemy's fire rate or hit chance during the fight, which fights can't follow yet"
+                                : options.Rotation is not null && slot != context.GetValueOrDefault(GamePack.WeaponSlotSelector, "")
+                                ? $"{pack.Pack.Items.FirstOrDefault(item => item.ID == build.Equipment.GetValueOrDefault(slot, ""))?.Name ?? slot} changes your maximum armor or health when you swap to it, which fights can't follow yet; swap to another weapon, or turn swaps off"
+                                : "Something in this build changes your maximum armor or health during the fight, which fights can't follow yet");
+                        }
                     }
                     if (shieldProfile is not null && ShieldProfile.Read(pack.Pack, dynamic, active, requireAllowed: rotation is null) != shieldProfile)
                     { throw new SimulationException("shield-state-unsupported", "Triggered shield health, regeneration or cooldown changes require dynamic scheduling"); }
@@ -4477,9 +4562,14 @@ public static class DummyWeaponSimulator
                 };
                 rotation.DrivenMagazine = (slot, at) => HeldProfile(slot, at).Magazine;
             }
-            // Arrival traces may have been scheduled before the fight ended early.
-            void TrimTrace(double at)
+            // Arrivals, and a swap or reload queued for later, may have been scheduled before the fight ended early: they leave the trace and the counts.
+            void EndEarly(double at)
             {
+                if (lastAction is { } queued)
+                {
+                    if (queued.Kind == WeaponActionKind.Swap && queued.StartedAt > at && queued.StartedAt < options.Duration) { swaps--; }
+                    if (queued.ReloadStartsAt is { } begins && begins > at && begins < options.Duration) { reloads--; }
+                }
                 for (var index = events.Count - 1; fight == 0 && index >= 0; index--)
                 { if (events[index].Time > at) { events.RemoveAt(index); } }
             }
@@ -4557,7 +4647,7 @@ public static class DummyWeaponSimulator
                 player!.Perish(at);
                 down = null;
                 Record(DummyEventKind.Died, at: at, slot: "");
-                TrimTrace(at);
+                EndEarly(at);
             }
             // Damage on the player from an enemy's hit or a status's tick (ADR 0018): through bonus armor, armor then health, with the same
             // repairs and talent events. Only a hit extends an armor kit's use. Nothing lowers the player's own status
@@ -4634,6 +4724,7 @@ public static class DummyWeaponSimulator
                     // ADR 0079: and the damage held back is gone.
                     delays?.Stop(at);
                     selfStatus?.Stop();
+                    kitRepair?.Stop();
                     if (GoDown(at))
                     {
                         // ADR 0058: rules hear a down with a revive on its way (Combat Medic's resistance); enemy fire reads the state
@@ -4641,9 +4732,21 @@ public static class DummyWeaponSimulator
                         if (buffs is not null && heardRepairEvents.Contains("downed")) { FirePlayerEvent("downed", at); }
                         return (hit.DamageTaken, false);
                     }
-                    TrimTrace(at);
+                    EndEarly(at);
                 }
                 return (hit.DamageTaken, hit.Downed);
+            }
+            // ADR 0010 stage 4: a part of a used kit's repair over time lands. The kit's own event came as its use ended; each part is a repair
+            // of the player's own (ADR 0058), the node's, so rules on those hear it as a talent's.
+            void RepairFromKit(double at)
+            {
+                var (armor, health) = kitRepair!.Part;
+                kitRepair.Land();
+                var before = ArmorShare();
+                var repair = player!.Repair(Math.Min(double.MaxValue, player.MaxArmor * armor), Math.Min(double.MaxValue, player.MaxHealth * health), at);
+                kitRepaired += repair.Armor;
+                RecordRepair(repair.Armor, repair.Health, at);
+                if (repair.Armor + repair.Health > 0) { FireRepairEvent("talent_repair", at, before, refresh: false); }
             }
             // ADR 0079: the time damage was held back for ends, and what kills left of it lands. Returns whether it ended the fight.
             bool LandDelayed(double at)
@@ -4671,7 +4774,8 @@ public static class DummyWeaponSimulator
                 pickups.Count > 0 && pickups.Peek() < options.Duration || actionEvents.Count > 0 && actionEvents.Peek().At < options.Duration || nextSecond < options.Duration ||
                 HeldDue() < options.Duration || blastKills.Count > 0 || heardEvents.Count > 0 || playerStatuses?.NextTick < options.Duration || NextDeath() < options.Duration || down?.Due < options.Duration ||
                 coverClock?.Due < options.Duration || slotClock?.Due < options.Duration || armorClock?.Due < options.Duration || repairClock?.Due < options.Duration || swapCounts?.Due < options.Duration || swapCycle?.Due < options.Duration ||
-                skillRepairs?.Due < options.Duration || skillHeals?.Due < options.Duration || explosions?.Due < options.Duration || grenades?.Due < options.Duration || delays?.Due < options.Duration || selfStatus?.Due < options.Duration)
+                skillRepairs?.Due < options.Duration || skillHeals?.Due < options.Duration || explosions?.Due < options.Duration || grenades?.Due < options.Duration || delays?.Due < options.Duration || selfStatus?.Due < options.Duration ||
+                kitRepair?.Due < options.Duration)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (blastKills.Count > 0 || heardEvents.Count > 0)
@@ -4717,8 +4821,8 @@ public static class DummyWeaponSimulator
                 // ADR 0054: a slot count's clear or tick, after everything else due by then, the cover clock's included, and before the weapon's
                 // decision then. A bonus armor count's or a repairing count's tick, or a swap count's bonus end (ADR 0059), takes the same place,
                 // as does a swap cycle's step running out (ADR 0060). A repair from skill damage (ADR 0066) comes a hair after its tick. Delayed
-                // damage lands there too (ADR 0079), and a talent's status goes on the player (ADR 0080).
-                var slotDue = new[] { slotClock?.Due, armorClock?.Due, repairClock?.Due, swapCounts?.Due, swapCycle?.Due, skillRepairs?.Due, skillHeals?.Due, explosions?.Due, grenades?.Due, delays?.Due, selfStatus?.Due }.Min(due => due ?? double.PositiveInfinity);
+                // damage lands there too (ADR 0079), a talent's status goes on the player (ADR 0080), and a used kit's repair over time lands.
+                var slotDue = new[] { slotClock?.Due, armorClock?.Due, repairClock?.Due, swapCounts?.Due, swapCycle?.Due, skillRepairs?.Due, skillHeals?.Due, explosions?.Due, grenades?.Due, delays?.Due, selfStatus?.Due, kitRepair?.Due }.Min(due => due ?? double.PositiveInfinity);
                 // ADR 0037: a downed player is revived, or bleeds out, ahead of anything else then.
                 if (down is not null && down.Due is var downDue && downDue < options.Duration && downDue <= time && downDue <= nextEnemy && downDue <= nextSkillTime && downDue <= nextStatusTick &&
                     downDue <= nextPickup && downDue <= nextAction && downDue <= nextSecond && downDue <= heldDue && downDue <= nextPlayerTick && downDue <= nextDeath && downDue <= buffEnd && downDue <= coverDue && downDue <= slotDue)
@@ -4841,6 +4945,7 @@ public static class DummyWeaponSimulator
                     // With no stacks left it would be for nothing, so none goes on.
                     if (selfStatus?.Due <= slotDue && selfStatus.Land(key => buffs!.StacksOn(key, slotDue)) is > 0 and var share)
                     { playerStatuses!.PutOwn(selfStatus.Row.Status, slotDue, selfStatus.Row.Seconds, share * player!.MaxArmor, selfStatus.Row.Period); }
+                    if (kitRepair?.Due <= slotDue) { RepairFromKit(slotDue); }
                     if (delays?.Due <= slotDue && LandDelayed(slotDue)) { break; }
                     RefreshWeapon(slotDue);
                     continue;
@@ -5121,7 +5226,7 @@ public static class DummyWeaponSimulator
                     // text's, each second; never one that hasn't started, nor the shield's).
                     for (var row = 0; row < agentRows.Length; row++)
                     {
-                        if (AgentRunning(row, at)) { skills!.Shorten(at, 0, agentRows[row].Cut); }
+                        if (agentRows[row].Cut is { } cut && AgentRunning(row, at)) { skills!.Shorten(at, 0, cut); }
                     }
                     if (!secondsUsed) { continue; }
                     // A status applied on the second lands only on a living target; between targets there is none.
@@ -5527,8 +5632,8 @@ public static class DummyWeaponSimulator
                     timeline[(int)binTime] += dealt / fights;
                     if (!double.IsFinite(total) || !double.IsFinite(timeline[(int)binTime]))
                     { throw new SimulationException("damage-overflow", "Skill fight damage overflowed"); }
-                    // A status waiting on a talent's, or that found nothing to land on, isn't a tick.
-                    if (entry.Time < options.Duration && (rawSkillDamage > 0 || entry.Kind != SkillDamageKind.StatusDot)) { Record(entry.Kind == SkillDamageKind.Impact ? DummyEventKind.SkillImpact : DummyEventKind.SkillTick, dealt, entry.Time, entry.Slot); }
+                    // A status waiting on a talent's, or that found nothing to land on, isn't a tick; nor is a sliver of rounding at the fight's end.
+                    if ((rawSkillDamage > 0 || entry.Kind != SkillDamageKind.StatusDot) && (entry.Time < options.Duration || entry.Time - entry.Start > 1e-9)) { Record(entry.Kind == SkillDamageKind.Impact ? DummyEventKind.SkillImpact : DummyEventKind.SkillTick, dealt, entry.Time, entry.Slot); }
                     if (entry.Kind == SkillDamageKind.Impact && targeted)
                     {
                         AreaImpact(skillPlan, entry.Slot, entry.Time, point: linePoint);
@@ -5611,7 +5716,9 @@ public static class DummyWeaponSimulator
                 if (kits?.Ends is not null)
                 {
                     var kitBefore = ArmorShare();
-                    var repair = player!.Repair(player.MaxArmor * kits.Finish(), 0, time);
+                    var share = kits.Finish();
+                    var repair = player!.Repair(kitRepair is null ? player.MaxArmor * share : 0, 0, time);
+                    kitRepair?.Start(time);
                     kitsUsed++;
                     kitRepaired += repair.Armor;
                     RecordRepair(repair.Armor, 0, time);
@@ -5622,7 +5729,7 @@ public static class DummyWeaponSimulator
                         arrival = available;
                     }
                     // A use cancelled by going down never gets here, so no talent reacts to it.
-                    FirePlayerEvent("armor_kit", time, kitBefore);
+                    FireKit(SimTriggerDefinition.NormalKit, time, kitBefore);
                     RefreshWeapon(time);
                     continue;
                 }
@@ -5669,9 +5776,10 @@ public static class DummyWeaponSimulator
                 // A kit starts at the weapon's next decision, if armor is still low then, so a reload or swap under way finishes
                 // first. With a cover cycle it waits for cover: the weapon's clock stops at each boundary, so a decision comes there.
                 // A kit ability is instant, so it doesn't wait for cover: used when ready, and while it cools an instant kit from those carried.
-                if (kitAbility is not null && !player!.Downed && player.ArmorFraction * 100 < options.ArmorKitAtPercent!.Value)
+                // A fight that chose instant kits uses them the same way, with no ability before them.
+                if ((kitAbility is not null || instantKit is not null) && !player!.Downed && player.ArmorFraction * 100 < options.ArmorKitAtPercent!.Value)
                 {
-                    if (time >= abilityReady)
+                    if (kitAbility is not null && time >= abilityReady)
                     {
                         abilityReady = time + abilityCooldown;
                         abilityUses++;
@@ -5690,12 +5798,13 @@ public static class DummyWeaponSimulator
                         kitRepaired += repair.Armor;
                         RecordRepair(repair.Armor, 0, time);
                         Record(DummyEventKind.ArmorKitUsed, repair.Armor, time, "");
-                        FirePlayerEvent("armor_kit", time, kitBefore);
+                        FireKit(SimTriggerDefinition.InstantKit, time, kitBefore);
                         RefreshWeapon(time);
                         continue;
                     }
                 }
-                if (kits?.Wanted(player!.ArmorFraction) == true && (cycle is null || cycle.Behind(time)))
+                // While the last one still repairs over time, no other is used.
+                if (kits?.Wanted(player!.ArmorFraction) == true && kitRepair?.Due is null && (cycle is null || cycle.Behind(time)))
                 {
                     Record(DummyEventKind.ArmorKitStarted, slot: "");
                     time = kits.Start(time);
@@ -6570,10 +6679,13 @@ public static class DummyWeaponSimulator
                  $"{RuleOwnerName(pack.Pack, kitAbility.Talent)} is the build's armor kit: used at once, with no use time, if armor is below {options.ArmorKitAtPercent:0.##}% at the weapon's next decision, whenever its {abilityCooldown:0.##} s cooldown is ready") +
                  (instantKit is null ? ". Carried kits aren't used" : options.ArmorKits == 0 ? ". No kits are carried, so no instant kit is used" : string.Create(CultureInfo.InvariantCulture,
                  $". While it cools, an instant kit from the {options.ArmorKits} carried repairs {instantKit.Repair:0.##%} of max armor at once, each on a {instantKit.Cooldown:0.##} s cooldown, and isn't refilled. Neither waits for cover"))]),
-             .. (armorKit is null || kitAbility is not null ? Array.Empty<string>() : [string.Create(CultureInfo.InvariantCulture,
+             .. (instantKit is null || kitAbility is not null ? Array.Empty<string>() : [string.Create(CultureInfo.InvariantCulture,
+                 $"Assumed instant armor kits: {options.ArmorKits} carried, each used at once if armor is below {options.ArmorKitAtPercent:0.##}% at the weapon's next decision, at most one every {instantKit.Cooldown:0.##} s. One repairs {instantKit.Repair:0.##%} of max armor, doesn't stop the weapon or wait for cover, and isn't refilled")]),
+             .. (armorKit is null || kitAbility is not null || instantKit is not null ? Array.Empty<string>() : [string.Create(CultureInfo.InvariantCulture,
                  $"Assumed armor kits: {options.ArmorKits} carried, each used if armor is below {options.ArmorKitAtPercent:0.##}% at the weapon's next decision") +
                  (cycle is null ? "" : ", waiting for cover, ahead of that cover phase's reload") + string.Create(CultureInfo.InvariantCulture,
-                 $". A kit stops the weapon for {armorKit.UseSeconds:0.##} s, longer as hits land on armor (not on a shield), repairs {armorKit.Repair:0.##%} of max armor as it ends, and isn't refilled")]),
+                 $". A kit stops the weapon for {armorKit.UseSeconds:0.##} s, longer as hits land on armor (not on a shield), ") + (kitRepairRow is null ?
+                 string.Create(CultureInfo.InvariantCulture, $"repairs {armorKit.Repair:0.##%} of max armor as it ends, and isn't refilled") : KitRepairNote(pack.Pack, kitRepairRow, kitRepairFactor))]),
              .. (grenade is null ? Array.Empty<string>() : [GrenadeNote(pack.Pack, grenade, grenadeUse, grenadeWithin, (int)grenadeCapacity, reachActive, grenadeRefillRows, grenadeExtraRows, grenadeFireworkRows)]),
              .. (cycle is null ? Array.Empty<string>() : [(cycle.Open ? string.Create(CultureInfo.InvariantCulture,
                  $"Assumed cover cycle, leaving cover to shoot: {cycle.Cover:0.##} s behind cover, then {cycle.Peek:0.##} s in the open ({cycle.BehindShare(options.Duration):0.#%} of this fight behind cover), starting behind cover, so no shot lands in the first {cycle.Cover:0.##} s and time to kill and DPS count it. Behind cover the weapon doesn't fire") :
@@ -6610,6 +6722,7 @@ public static class DummyWeaponSimulator
              .. (shieldlessTalents.IsEmpty ? Array.Empty<string>() : [$"This fight has no shield, so these never react to one being raised, hit or breaking: {string.Join(", ", shieldlessTalents)}"]),
              .. (revivelessTalents.IsEmpty ? Array.Empty<string>() : [$"No skill in this fight revives the player, so these never react to a down or a revive: {string.Join(", ", revivelessTalents)}"]),
              .. (grenadelessTalents.IsEmpty ? Array.Empty<string>() : [$"This fight throws no grenade, so these never react to a grenade's throw, hit or kill: {string.Join(", ", grenadelessTalents)}"]),
+             .. (unhurtTalents.IsEmpty ? Array.Empty<string>() : [$"This fight has no enemy fire, so you're never hit and your armor never breaks; these never react to either, and a bonus lost to a hit is never lost: {string.Join(", ", unhurtTalents)}"]),
              .. (repairlessTalents.IsEmpty ? Array.Empty<string>() : [$"This fight has no enemy fire, so no repair of the player's lands and these never react to one: {string.Join(", ", repairlessTalents)}"]),
              .. (!shieldTalent ? Array.Empty<string>() : shieldProfile is null ? ["This fight has no shield, so a talent's shield drain and repair from damage (Symbiosis) have nothing to act on"] :
                  ["A talent's shield drain and repair from damage (ADR 0026: Symbiosis) apply with its weapon in hand: the raised shield loses its share of maximum health on each whole second of the fight, which can break it, and gains its share of the damage each shot deals its target, redirects excluded"]),
@@ -6714,11 +6827,13 @@ public static class DummyWeaponSimulator
                      ". Each skill takes its slot's count at its reads: as it deploys, or at each batch of a live rate, pulse or live repair"
                  : $"Without skills in the fight, {RuleOwnerName(pack.Pack, row.Talent)} keeps its setting")),
              .. (agentTalentRows.IsEmpty || !options.DriveSimpleBuffs ? Array.Empty<string>() : agentTalentRows.Select(row => options.IncludeSkills
-                 ? string.Create(CultureInfo.InvariantCulture, $"{RuleOwnerName(pack.Pack, row.Talent)} is on while one of the build's skill agents runs and {row.Linger:0.##} s after, and takes {row.Cut:0.##} s off each running skill cooldown each second one runs, ") +
+                 ? string.Create(CultureInfo.InvariantCulture, $"{RuleOwnerName(pack.Pack, row.Talent)} is on while one of the build's skill agents runs") +
+                     (row.Linger > 0 || row.Cut is not null ? string.Create(CultureInfo.InvariantCulture, $" and {row.Linger:0.##} s after") : "") +
+                     (row.Cut is { } cut ? string.Create(CultureInfo.InvariantCulture, $", and takes {cut:0.##} s off each running skill cooldown each second one runs") : "") +
                      (agentInFight
-                         ? "not one that hasn't started, nor the shield's; the player is taken as within range" +
+                         ? (row.Cut is null ? "" : ", not one that hasn't started, nor the shield's") + "; the player is taken as within range" +
                              (agentWithoutLife.Count == 0 ? "" : $". {string.Join(", ", agentWithoutLife.Select(skill => SkillName(pack.Pack, skill)))} has no window and no agent life in the pack, so its agent ends as it starts")
-                         : "but none of the build's skills in the fight sets an agent, so never")
+                         : ", but none of the build's skills in the fight sets an agent, so never")
                  : $"Without skills in the fight, {RuleOwnerName(pack.Pack, row.Talent)} keeps its setting")),
              .. (idleRows.IsEmpty || !options.DriveSimpleBuffs ? Array.Empty<string>() : [options.IncludeSkills
                  ? $"{string.Join(", ", idleRows.Select(row => RuleOwnerName(pack.Pack, row.Talent)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))} is on only while no skill is out or cooling and no shield is up, turned on and off at once, where the game checks every 0.5 s"
@@ -6902,6 +7017,15 @@ public static class DummyWeaponSimulator
 
     // A skill slot's name (Skill 1), for notes.
     private static string SlotName(GamePack pack, string slot) => pack.ActiveSkillSlots.FirstOrDefault(entry => entry.ID == slot)?.Name ?? slot;
+
+    // How a node's repair over time takes the place of the kit's own (ADR 0010 stage 4), ending the kits' note.
+    private static string KitRepairNote(GamePack pack, SimKitRepair row, double factor)
+    {
+        var amounts = new[] { (Share: row.Armor * factor, Pool: "max armor"), (Share: row.Health * factor, Pool: "max health") }.Where(amount => amount.Share > 0)
+            .Select(amount => string.Create(CultureInfo.InvariantCulture, $"{amount.Share:0.##%} of {amount.Pool}"));
+        return string.Create(CultureInfo.InvariantCulture,
+            $"and isn't refilled. With {RuleOwnerName(pack, row.Node)} it repairs {string.Join(" and ", amounts)} over the {row.Seconds:0.##} s after its use, a part every {row.Period:0.##} s, never above the maximum. No other kit is used until that has ended, and going down ends it");
+    }
 
     /// <summary>The name of a rule's talent, specialization node or, for a skill's area (ADR 0016), skill.</summary>
     private static string RuleOwnerName(GamePack pack, string id) => pack.Talents.FirstOrDefault(talent => talent.ID == id)?.Name ??

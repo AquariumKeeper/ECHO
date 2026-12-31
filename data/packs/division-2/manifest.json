@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "id": "division_2",
   "name": "The Division 2",
-  "version": "y8s4-pve.2026-12-29.specialization-nodes.candidate.1",
+  "version": "y8s4-pve.2026-12-30.skill-ends.candidate.1",
   "gameVersion": "Year 8 Season 4 · Spearfall (PvE)",
   "description": "Plan a level-40 PvE build for The Division 2. Configure gear, weapons, skills, specialization, SHD Watch and item Expertise to preview armor, health, weapon damage, DPS, skill damage and recovery estimates. Modeled permanent bonuses apply automatically; use Assumptions for conditional effects. Assumptions are view settings and are not saved or shared. Estimates use community references and need live-game verification. Some talents and skill outputs remain unmodeled; combat events, ammunition and PvP normalization are not simulated. Fights reach Overcharge only through talents that grant it, Energize and Future Perfect; other Overcharge is a preview.",
   "capabilities": [
@@ -21,20 +21,20 @@
       "bytes": 20220
     },
     "provenance.md": {
-      "sha256": "11aef4fb40e9c85cab5b57b279f4db4499477ed70d7dca72fbcf4f9387909792",
-      "bytes": 374149
+      "sha256": "c069d18af96ddd9bf0f54dde74b3f017f0d55eaf4aeea50034116bbefa1c76b7",
+      "bytes": 385342
     },
     "share-codes.json": {
       "sha256": "7ad28718e2f57edbee9512fcbe778df324b3a931ccccf976efaeeb7fa02c4087",
       "bytes": 209
     },
     "simulation.json": {
-      "sha256": "d85b0a18e43437fcb987652d6d93d3d49125be3765bed54d3decef53f4ba544e",
-      "bytes": 133689
+      "sha256": "e6cb3f8f4294322bf014a98e25d4d3028757af5a909758d11a8f3288d7c2037c",
+      "bytes": 138601
     },
     "rules.json": {
-      "sha256": "f40a5d74566e2f1083f5a892ba68d70a7ff93735cfccd48546719a1ba1552bda",
-      "bytes": 2996116
+      "sha256": "521b870c076538f52d73d20a564a5135a29176f5e0c56780bf94de3cf7ac35b2",
+      "bytes": 3024389
     }
   },
   "assetsSha256": "5d935a3700a533d6cd8549b93fd9045ecb34ee0937fb50f9b73353459203ef3d"

@@ -192,6 +192,8 @@ public static partial class PackValidator
                 if (!rule.OnlySkillsFits || !rule.OnlySkills.IsDefaultOrEmpty && (rule.OnlySkills.Distinct(StringComparer.Ordinal).Count() != rule.OnlySkills.Length ||
                     rule.OnlySkills.Any(skill => !pack.Simulation.Skills.Any(entry => entry.Skill == skill && entry.Shield.Length == 0))))
                 { Error("bad-sim-trigger", path + ".onlySkills", "onlySkills needs a buff, stacks or ready rule hearing skill_use, and distinct skills a simulation skill rule makes, none a shield"); }
+                if (!rule.KitKindFits)
+                { Error("bad-sim-trigger", path + ".kitKind", "kitKind is \"normal\" or \"instant\", on a buff, stacks or ready rule hearing armor_kit"); }
                 if (rule.LimitBlocks && rule.LimitStat.Length == 0)
                 { Error("bad-sim-trigger", path + ".limitBlocks", "limitBlocks shapes a limitStat, so it needs one"); }
                 // ADR 0061: a limited mark's key on the player while any enemy holds it (Ostracize's 30%), which only that rule turns on.
@@ -1160,7 +1162,7 @@ public static partial class PackValidator
 
         // Skill agents (ADR 0056: Overclock): a known talent's, one row a talent; its key a selector with only the value true that no trigger,
         // bank, cycle, pool, count, zone mark, armor key, Decoy draw, idle key or cover timer drives, and that isn't the cover. Talents may
-        // share a key (Overclock and its Perfect read one setting). A linger from 0 up to 60 seconds, a cut above 0 up to 60 seconds, and
+        // share a key (Overclock and its Perfect read one setting). A linger from 0 up to 60 seconds, a cut above 0 up to 60 seconds or none, and
         // distinct known active skills, each with an agent's life above 0 up to 600 seconds or none (the use's window).
         private void SkillAgents()
         {
@@ -1185,8 +1187,8 @@ public static partial class PackValidator
                 { Error("bad-sim-skill-agents", path + ".key", "An agent key needs a selector with only the value true that nothing else drives"); }
                 if (!double.IsFinite(row.Linger) || row.Linger < 0 || row.Linger > 60)
                 { Error("bad-sim-skill-agents", path + ".linger", "An agent key's linger is from 0 up to 60 seconds"); }
-                if (!double.IsFinite(row.Cut) || row.Cut <= 0 || row.Cut > 60)
-                { Error("bad-sim-skill-agents", path + ".cut", "An agent's cut to running cooldowns is above 0 and up to 60 seconds a second"); }
+                if (row.Cut is { } cut && (!double.IsFinite(cut) || cut <= 0 || cut > 60))
+                { Error("bad-sim-skill-agents", path + ".cut", "An agent's cut to running cooldowns is above 0 and up to 60 seconds a second, or none"); }
                 Agents(row.Agents, "bad-sim-skill-agents", path);
             }
         }
@@ -2234,11 +2236,28 @@ public static partial class PackValidator
                 { Error("bad-sim-armor-kit", $"{path}.abilities[{i}].talent", "A kit ability needs a talent listed in replacedByTalents, once"); }
                 if (!stats.Contains(ability.Cooldown)) { Error("unknown-stat", $"{path}.abilities[{i}].cooldown", $"Unknown stat {Q(ability.Cooldown)}"); }
             }
-            if (kit.Instant is not null && kit.Abilities.IsDefaultOrEmpty)
-            { Warning("sim-instant-kit-unused", path + ".instant", "Fights use the instant kit only with a kit ability, and this kit has none"); }
             if (kit.Instant is { } instant && (!double.IsFinite(instant.Repair) || instant.Repair <= 0 || instant.Repair > 1 ||
                 !double.IsFinite(instant.Cooldown) || instant.Cooldown < 0 || instant.Cooldown > 600))
             { Error("bad-sim-armor-kit", path + ".instant", "An instant kit's repair must be a share of max armor above 0 and up to 1, and its cooldown from 0 to 600 seconds"); }
+            // A specialization's repair over time (stage 4): one a specialization, whose kits fights then make.
+            var repairing = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < kit.OverTime.Length; i++)
+            {
+                var row = kit.OverTime[i];
+                var at = $"{path}.overTime[{i}]";
+                var owners = pack.Specializations.Where(entry => entry.Nodes.Any(node => node.ID == row.Node)).ToArray();
+                if (owners.Length != 1) { Error("bad-sim-armor-kit", at + ".node", $"A kit's repair over time needs a node of one specialization, not {Q(row.Node)}"); }
+                else if (!repairing.Add(owners[0].ID)) { Error("bad-sim-armor-kit", at + ".node", $"A specialization has one kit repair over time: {Q(owners[0].ID)} has two"); }
+                else if (kit.ReplacedBySpecializations.Contains(owners[0].ID))
+                { Error("bad-sim-armor-kit", at + ".node", $"Fights with kits are refused for {Q(owners[0].ID)} while replacedBySpecializations lists it, so its repair over time would never run"); }
+                static bool Share(double value) => value is >= 0 and <= SimKitRepair.MaximumShare;
+                if (!Share(row.Armor) || !Share(row.Health) || row.Armor + row.Health <= 0)
+                { Error("bad-sim-armor-kit", at, $"A kit's repair over time needs a share of max armor, max health or both, each from 0 to {SimKitRepair.MaximumShare}"); }
+                if (row.Seconds is not (> 0 and <= SimKitRepair.MaximumSeconds) || row.Period is not (>= SimKitRepair.MinimumPeriod and <= SimKitRepair.MaximumSeconds) ||
+                    row.Parts < 1 || Math.Abs(row.Parts * row.Period - row.Seconds) > 1e-9)
+                { Error("bad-sim-armor-kit", at + ".period", $"A kit's repair over time lasts up to {SimKitRepair.MaximumSeconds} seconds, in whole periods of at least {SimKitRepair.MinimumPeriod} seconds"); }
+                if (row.Bonus.Length > 0 && !stats.Contains(row.Bonus)) { Error("unknown-stat", at + ".bonus", $"Unknown stat {Q(row.Bonus)}"); }
+            }
         }
 
         // Assumptions whose default follows the fight distance (P12: the enemy hit rate by distance).

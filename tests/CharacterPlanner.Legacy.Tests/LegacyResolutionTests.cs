@@ -133,7 +133,11 @@ public sealed class LegacyResolutionTests
         // The equipped Guardian skills and Subjugate's own stacks (sentinel-blizzard.candidate.1, 2026-12-29), read only with Sentinel.
         "guardian_skills_equipped", "subjugate_stacks",
         // The highest Coupler tier taken (specialization-nodes.candidate.1, 2026-12-29), 0 without the Gunner's Coupler.
-        "coupler_tier"];
+        "coupler_tier",
+        // Whether Companion's and Bond's settings for an ally are on (R291, 2026-12-30); the bonus for your own skill gives way to them.
+        "companion_setting_on", "bond_setting_on",
+        // A party member's Survivalist and Firewall links (R292, 2026-12-30), which the two damage multipliers start from.
+        "party_survivalist_link", "party_firewall_link"];
     // Build 6644249 (Y8S4, adopted 2026-11-26 as update-6644249.candidate.2) changes these frozen values on purpose (FEATURE_LEDGER.md): Foundry Bulwark's Makeshift
     // Repairs with both its talents (35% to 50% with Process Refinery, 5 s to 3 s with Improved Materials), and the Scorpio's Starlight Receptors. Each is the frozen value,
     // checked, and the new one; a weapon's stat is named by its slot.
@@ -494,7 +498,7 @@ public sealed class LegacyResolutionTests
                 for (var index = 0; index < outputs.Length; index++)
                 {
                     var output = outputs[index];
-                    var value = division ? ShieldModDelta.Revert(preview.SkillId, compared[index]) : compared[index];
+                    var value = division ? ShieldModDelta.Revert(preview.SkillId, ExpertiseDelta.Revert(preview.SkillId, compared[index])) : compared[index];
                     Assert.Equal(output.GetProperty("id").GetString(), value.Id);
                     Assert.Equal(output.GetProperty("name").GetString(), value.Name);
                     var reviewed = division && SkillModDelta.Covers(preview.SkillId);

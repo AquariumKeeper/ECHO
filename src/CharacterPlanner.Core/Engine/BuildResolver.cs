@@ -82,7 +82,7 @@ public static class BuildResolver
         };
         var calculation = StatResolver.Resolve(compiled, batches.ToImmutable(), scope, assumptions.Effective);
         diagnostics.AddRange(calculation.Diagnostics);
-        var previews = SkillPreviewResolver.Resolve(compiled, build, activeSkillsSelection, scope with { Stats = calculation.Stats });
+        var previews = SkillPreviewResolver.Resolve(compiled, activeSkillsSelection, scope with { Stats = calculation.Stats });
         diagnostics.AddRange(previews.Diagnostics);
         var outputs = BuildOutputResolver.Resolve(compiled, calculation.Stats, previews.Previews, activeSkillsSelection, scope);
         diagnostics.AddRange(outputs.Diagnostics);

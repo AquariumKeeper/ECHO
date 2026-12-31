@@ -360,16 +360,18 @@ public static partial class PackValidator
                     foreach (var id in copy.ExcludeTalents) { Reference(id, talents, "unknown-talent", path + ".copiesTalent.excludeTalents", "talent"); }
                 }
                 if (talent.Coverage is { } coverage) { Coverage(coverage, path + ".coverage"); }
-                foreach (var effect in talent.AllyEffects)
-                {
-                    var owner = $"{path}.allyEffects.{effect.ID}";
-                    Id(effect.ID, owner, "Ally effect");
-                    Name(effect.Name, owner);
-                    if (!PackIds.IsSlug(effect.Stack)) { Error("invalid-id", owner + ".stack", $"Ally effect stack {Q(effect.Stack)} must be lower_snake_case starting with a letter"); }
-                    if (effect.Modifiers.Length == 0) { Error("bad-ally-effect", owner + ".modifiers", "An ally effect needs at least one modifier"); }
-                    Modifiers(effect.Modifiers, owner, ModifierRole.Ally);
-                }
+                foreach (var source in AllyEffectSource.Of(talent)) { AllyEffect(source); }
             }
+        }
+
+        private void AllyEffect(AllyEffectSource source)
+        {
+            var (effect, _, owner) = source;
+            Id(effect.ID, owner, "Ally effect");
+            Name(effect.Name, owner);
+            if (!PackIds.IsSlug(effect.Stack)) { Error("invalid-id", owner + ".stack", $"Ally effect stack {Q(effect.Stack)} must be lower_snake_case starting with a letter"); }
+            if (effect.Modifiers.Length == 0) { Error("bad-ally-effect", owner + ".modifiers", "An ally effect needs at least one modifier"); }
+            Modifiers(effect.Modifiers, owner, ModifierRole.Ally);
         }
 
         // R35's shape: omits only where something is left out, and settleBy only for an unknown.
@@ -510,6 +512,8 @@ public static partial class PackValidator
         private void Specializations()
         {
             Collection(pack.Specializations, specialization => specialization.ID, specialization => specialization.Name, "specialization", "specializations");
+            // One party list holds every ally effect by id, so a node's may not repeat a talent's or another node's.
+            var allyEffects = pack.Talents.SelectMany(talent => talent.AllyEffects).Select(effect => effect.ID).ToHashSet(StringComparer.Ordinal);
             foreach (var specialization in pack.Specializations)
             {
                 var owner = "specializations." + specialization.ID;
@@ -537,6 +541,11 @@ public static partial class PackValidator
                     foreach (var id in node.Prerequisites) { Reference(id, nodeIds, "unknown-node", path + ".prerequisites", "node"); }
                     nodes[node.ID] = node.Prerequisites.ToImmutableHashSet(StringComparer.Ordinal);
                     Modifiers(node.Modifiers, path, ModifierRole.Plain);
+                    foreach (var source in AllyEffectSource.Of(specialization, node))
+                    {
+                        AllyEffect(source);
+                        if (!allyEffects.Add(source.Effect.ID)) { Error("duplicate-id", source.Path, $"Duplicate ally effect id {Q(source.Effect.ID)}"); }
+                    }
                 }
                 Cycle(nodes, "node-cycle", owner + ".nodes", "Nodes form a prerequisite cycle: ");
             }

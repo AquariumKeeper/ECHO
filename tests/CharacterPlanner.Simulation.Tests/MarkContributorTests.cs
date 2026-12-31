@@ -136,7 +136,7 @@ public sealed class MarkContributorTests : FightTests
     [InlineData("skill_artillery_turret", "1", "1", 419_374, 22.8)]
     [InlineData("skill_stinger_hive", "1", "1", 327_425, 24.5)]
     [InlineData("skill_leech_hive", "1", "1", 327_850, 24.5)]
-    [InlineData("skill_gas_bomber_drone", "1", "1", 324_015, 24.2)]
+    [InlineData("skill_gas_bomber_drone", "1", "1", 324_258, 24.2)]
     [InlineData("skill_burster_firefly", "1", "1", 322_683, 23.2)]
     [InlineData("skill_demolisher_firefly", "1", "1", 316_206, 23.6)]
     // R287_HANDOFF.md, a Hunter, which takes half of the explosions too (R286).

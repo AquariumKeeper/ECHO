@@ -690,8 +690,6 @@ public sealed class TimedBuffStateTests
         state.Fire("damaged", 2);
         Assert.Equal(locked, state.Resolve(pack, build, Empty, 4).Calculation.Stats["total_weapon_damage"]);
         Assert.Equal(ready, state.Resolve(pack, build, Empty, 6).Calculation.Stats["total_weapon_damage"]);
-        Assert.Equal("trigger-event-unsupported", Assert.Throws<SimulationException>(() => DummyWeaponSimulator.Run(pack, build, Empty,
-            new() { Mode = SimulationMode.Random, DriveSimpleBuffs = true }, TestContext.Current.CancellationToken)).Code);
     }
 
     [Fact]
@@ -710,8 +708,6 @@ public sealed class TimedBuffStateTests
         Assert.Equal(60, state.NextExpiry);
         Assert.Equal(0, state.Resolve(pack, build, Empty, 30).Calculation.Stats["armor_repair_on_depletion_percent"]);
         Assert.Equal(0.95, state.Resolve(pack, build, Empty, 60).Calculation.Stats["armor_repair_on_depletion_percent"], 8);
-        Assert.Equal("trigger-event-unsupported", Assert.Throws<SimulationException>(() => DummyWeaponSimulator.Run(pack, build, Empty,
-            new() { Mode = SimulationMode.Random, DriveSimpleBuffs = true }, TestContext.Current.CancellationToken)).Code);
     }
 
     [Fact]
@@ -836,8 +832,6 @@ public sealed class TimedBuffStateTests
             Assert.Equal(("79", "1"), (state.Context(Empty, 1)["rebalance_red_banked"], state.Context(Empty, 1)["rebalance_blue_banked"]));
             Assert.Equal(0.395, after["damage_resistance"] - state.Resolve(pack, build.WithTalentSelection(slot, "talent", ""), Empty, 1).Calculation.Stats["damage_resistance"], 8);
         }
-        Assert.Equal("trigger-event-unsupported", Assert.Throws<SimulationException>(() => DummyWeaponSimulator.Run(pack, build, Empty,
-            new() { Mode = SimulationMode.Random, DriveSimpleBuffs = true }, TestContext.Current.CancellationToken)).Code);
     }
 
     [Fact]

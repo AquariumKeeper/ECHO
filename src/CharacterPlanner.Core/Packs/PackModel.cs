@@ -231,6 +231,33 @@ public sealed record AllyEffect
     public ImmutableArray<StatModifier> Modifiers { get; init; } = [];
 }
 
+/// <summary>
+/// An ally effect with the name of what gives it, a talent or a node's specialization, and its path in the pack, under which
+/// its formulas are compiled.
+/// </summary>
+public sealed record AllyEffectSource(AllyEffect Effect, string Source, string Path)
+{
+    public static IEnumerable<AllyEffectSource> Of(TalentDefinition talent)
+    {
+        ArgumentNullException.ThrowIfNull(talent);
+        return talent.AllyEffects.Select(effect => new AllyEffectSource(effect, talent.Name, $"talents.{talent.ID}.allyEffects.{effect.ID}"));
+    }
+
+    public static IEnumerable<AllyEffectSource> Of(SpecializationDefinition specialization, SpecializationNodeDefinition node)
+    {
+        ArgumentNullException.ThrowIfNull(specialization);
+        ArgumentNullException.ThrowIfNull(node);
+        return node.AllyEffects.Select(effect => new AllyEffectSource(effect, specialization.Name, $"specializations.{specialization.ID}.nodes.{node.ID}.allyEffects.{effect.ID}"));
+    }
+
+    /// <summary>Every ally effect of a pack: the talents' first, then the nodes'.</summary>
+    public static IEnumerable<AllyEffectSource> In(GamePack pack)
+    {
+        ArgumentNullException.ThrowIfNull(pack);
+        return pack.Talents.SelectMany(Of).Concat(pack.Specializations.SelectMany(specialization => specialization.Nodes.SelectMany(node => Of(specialization, node))));
+    }
+}
+
 public sealed record TalentDefinition
 {
     public string ID { get; init; } = "";
@@ -381,6 +408,8 @@ public sealed record SpecializationNodeDefinition
     public long Tier { get; init; }
     public ImmutableArray<string> Prerequisites { get; init; } = [];
     public ImmutableArray<StatModifier> Modifiers { get; init; } = [];
+    /// <summary>What the node gives the other members of a party (the tactical links), as a talent's.</summary>
+    public ImmutableArray<AllyEffect> AllyEffects { get; init; } = [];
 }
 
 public sealed record SpecializationDefinition
@@ -1131,6 +1160,14 @@ public sealed record SimTriggerDefinition
     /// skill's use whole, as with <see cref="NotSkills"/>; its other events are unchanged.
     /// </summary>
     public ImmutableArray<string> OnlySkills { get; init; } = [];
+    /// <summary>
+    /// The kind of armor kit a buff, stacks or ready rule hearing <c>armor_kit</c> reacts to: "normal", "instant", or empty, the default, for either.
+    /// For talents the game fires only for a kit used in full (R45: Hardened Armor Kits). The rule passes over the other kind's use whole.
+    /// </summary>
+    public string KitKind { get; init; } = "";
+    /// <summary>Whether <see cref="KitKind"/> fits: unset, or a known kind on a buff, stacks or ready rule hearing <c>armor_kit</c>.</summary>
+    public bool KitKindFits => KitKind.Length == 0 || KitKind is NormalKit or InstantKit && Kind != "status" && HearsFromSkills("armor_kit");
+    public const string NormalKit = "normal", InstantKit = "instant";
     private bool HearsFromSkills(string name) => Kind is "buff" or "stacks" or "ready" or "status" &&
         (On == name || !Also.IsDefaultOrEmpty && Also.Any(gain => gain.On == name));
     /// <summary>Whether <see cref="NotSkills"/> fits: unset, or on a rule of those kinds hearing <c>skill_kill</c> or <c>skill_hit</c>.</summary>
@@ -1756,7 +1793,7 @@ public sealed record SimArmorKit
     /// <see cref="Instant"/> kit from the carried count is used instead.
     /// </summary>
     public ImmutableArray<SimKitAbility> Abilities { get; init; } = [];
-    /// <summary>The instant kit (a double press): used only in fights with a kit ability, while the ability cools.</summary>
+    /// <summary>The instant kit (a double press): used in fights that choose it, and in those with a kit ability while the ability cools.</summary>
     public SimInstantKit? Instant { get; init; }
     public double Repair { get; init; }
     public double UseSeconds { get; init; }
@@ -1764,6 +1801,28 @@ public sealed record SimArmorKit
     public double MaxUseSeconds { get; init; }
     public ImmutableArray<string> ReplacedBySpecializations { get; init; } = [];
     public ImmutableArray<string> ReplacedByTalents { get; init; } = [];
+    /// <summary>Specialization nodes whose repair over time takes the place of the kit's own (ADR 0010 stage 4), one a specialization.</summary>
+    public ImmutableArray<SimKitRepair> OverTime { get; init; } = [];
+}
+
+/// <summary>
+/// An armor kit's repair over time with <see cref="Node"/> active (ADR 0010 stage 4: Survivalist's Distributed Repair and Firewall's
+/// Extracellular Matrix Mesh). The kit is used as any other, but repairs nothing itself: from the end of its use,
+/// <see cref="Armor"/> of maximum armor and <see cref="Health"/> of maximum health are repaired over <see cref="Seconds"/>, in equal parts
+/// every <see cref="Period"/>, the first one period in. Each part is times 1 plus <see cref="Bonus"/>, a stat read as the fight starts.
+/// Going down ends it, and no other kit is used while it runs.
+/// </summary>
+public sealed record SimKitRepair
+{
+    public const double MaximumShare = 10, MaximumSeconds = 60, MinimumPeriod = 0.1;
+    public string Node { get; init; } = "";
+    public double Armor { get; init; }
+    public double Health { get; init; }
+    public double Seconds { get; init; }
+    public double Period { get; init; }
+    public string Bonus { get; init; } = "";
+    /// <summary>How many parts it lands in.</summary>
+    public int Parts => (int)Math.Round(Seconds / Period);
 }
 
 /// <summary>
@@ -2029,7 +2088,7 @@ public sealed record SimSkillsIdle
 /// A talent's skill agents (ADR 0056: Overclock): the skills whose uses set an agent, and what an agent running does. In driven fights with
 /// skills each read takes <see cref="Key"/> on (a selector whose only value is true) while any of the build's agents runs and for
 /// <see cref="Linger"/> seconds after the last ends, and off (an empty value) otherwise; and at each whole second an agent runs,
-/// <see cref="Cut"/> seconds come off each skill cooldown that's running, never one that hasn't started (an out turret's). Driven fights
+/// <see cref="Cut"/> seconds, if the row has any, come off each skill cooldown that's running, never one that hasn't started (an out turret's). Driven fights
 /// without skills, other fights, static and preview results leave the key to the user's setting.
 /// </summary>
 public sealed record SimSkillAgents
@@ -2037,7 +2096,7 @@ public sealed record SimSkillAgents
     public string Talent { get; init; } = "";
     public string Key { get; init; } = "";
     public double Linger { get; init; }
-    public double Cut { get; init; }
+    public double? Cut { get; init; }
     public ImmutableArray<SimSkillAgent> Agents { get; init; } = [];
 }
 
@@ -2851,6 +2910,8 @@ public sealed record EquipmentLimitDefinition
 public sealed record GamePack
 {
     public const string WeaponSlotSelector = "weapon_slot";
+    /// <summary>A skill's own Expertise grade, for its previews and its modifiers' values alone.</summary>
+    public const string SkillUpgradeRankInput = "skill_upgrade_rank";
     /// <summary>The statuses fights know, in order (poison from ADR 0024).</summary>
     // ADR 0035: disrupted (the Jammer Pulse's and EMP Sticky Bomb's) last, so the others keep their order.
     public static readonly ImmutableArray<string> FightStatuses = ["burning", "bleeding", "poisoned", "shocked", "ensnared", "blinded", "disoriented", "disrupted"];

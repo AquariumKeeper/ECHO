@@ -61,10 +61,11 @@ The planner builds the fields first, as for `distanceDefaults`. The normal kit's
 ## Stages
 
 1. Normal kits in the engine and CLI, with the pack fields, then the Desktop field.
-2. Instant kits, if wanted. A setting would choose which kit a fight uses.
+2. Instant kits, if wanted. A setting would choose which kit a fight uses. Built on 2026-12-30 (below).
 3. An `armor_kit` event, so Energize, Selfless and the specialization talents can react. Built on 2026-11-04. It fires when the
    repair lands, as R45 proposes, for normal kits, the only kind so far, and their rules come from ShadeTech (R56).
-4. Survivalist, Firewall and Hackstep Protocol.
+4. Survivalist, Firewall and Hackstep Protocol. Hackstep was built on 2026-11-17 (ADR 0021). The other two were built on
+   2026-12-30, with ShadeTech's rows (R294).
 5. Efficient, with a `chance` on a rule and a grant that returns a kit.
 
 ## Alternatives considered
@@ -83,6 +84,38 @@ The planner builds the fields first, as for `distanceDefaults`. The normal kit's
    message. Those builds still run without kits.
 
 The build comes in stages, each reviewed before merging.
+
+## Stage 2: instant kits (2026-12-30)
+
+`instantKits` (CLI) or "Use instant armor kits" (the Simulate tab) makes every kit in the fight an instant one, off by default, so no older
+result moves. The pack's `armorKit.instant` row, adopted for Hackstep Protocol, has the numbers: 25% of max armor on a 5 s cooldown.
+
+- **When:** below the same percentage, at the weapon's next decision, as ADR 0021 has it. It doesn't wait for cover or stop the weapon. In the game
+  it could also come during a reload or in the middle of a stay behind cover; fights don't use it there, which is slightly unkind to it.
+- **One kind per fight.** Normal kits behind cover and instant ones in the open would need the priority list (ledger P10).
+- **With Mesh or Distributed Repair** it's the same quarter: R45 reads their rules so.
+- **Talents:** R45 reads Energize, Efficient and Selfless as reacting to either kind, and Hardened Armor Kits, Stimulant Patch and Emergency Cleanse to
+  a normal kit only. A rule can say so with `kitKind`. The three do since ShadeTech's rows for them were adopted
+  (R295, 2026-12-30); before, they also reacted to instant kits, Hackstep Protocol's included.
+- **When it can be used:** R295 reads it as possible during a reload and behind cover, not during a weapon switch, and not while the trigger is
+  held (inferred), so the player lets go for at most 0.25 s. Fights leave both as they are.
+
+## Stage 4: Survivalist and Firewall (2026-12-30)
+
+R45 reads both. Each sets the kit's own repair to 0 and repairs over time instead, in parts every 0.5 s: Distributed Repair 100% of max
+armor over 5 s, Extracellular Matrix Mesh 200% of max armor and 200% of max health over 10 s. Both take the specialization kit bonus
+(Efficient's 100%), and both end if the player goes down. ShadeTech's rows for them are adopted (R294).
+
+- **With the node only:** the repair belongs to the node, so without it these specializations use the normal kit.
+- **From the end of the use:** the kit's event comes then, as for the normal kit, and the first part 0.5 s later. The source doesn't
+  say whether one comes at once (R294 looked again); one part of 10 or 20 is the most it can be wrong by.
+- **No second kit while one still repairs.** Armor is often still below the user's percentage as the use ends, so the plain rule would use
+  the next kit at once. A player waits for it, and R294 agrees: a second kit starts Mesh's 10 s again
+  without doubling its parts, and is wasted with Distributed Repair. Stretching Mesh's repair by using another kit early isn't played.
+- **Going down ends both.** Mesh's rule says so; Distributed Repair's has no such condition, and what its parts would do to a downed player
+  isn't in the source. It matters only in a fight with a revive, so ending it stays.
+- **Each part is a repair of the player's own** (ADR 0058), so one below full armor starts Empathic Resolve's 20 s again.
+- **Not modelled:** Distributed Repair's repair of allies. An instant kit repairs the same 25% with them (stage 2).
 
 ## Consequences
 

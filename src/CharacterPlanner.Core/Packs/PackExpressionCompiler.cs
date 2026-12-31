@@ -8,7 +8,7 @@ namespace CharacterPlanner.Core.Packs;
 // also runs the catalog, simulation and presentation checks (PackValidator).
 // Dictionary keys are the engine's owner paths (ModifierBatch, SkillPreviewResolver);
 // diagnostics use the rules.json names for the same places ("skills", not "activeSkills").
-// AllyEffectExpressions is keyed "talents.<id>.allyEffects.<effectId>.modifiers[<i>].value".
+// AllyEffectExpressions is keyed "<AllyEffectSource.Path>.modifiers[<i>].value".
 public sealed record CompiledPackExpressions(
     GamePack Pack,
     ImmutableDictionary<string, Expression> Formulas,
@@ -60,7 +60,7 @@ public static class PackExpressionCompiler
         public PackExpressionResult Compile()
         {
             Duplicates(pack.Stats.Select(stat => stat.ID), "stat", "stats");
-            if (stats.Contains("skill_upgrade_rank")) { Error("reserved-stat-id", "stats", "skill_upgrade_rank is reserved for skill-local preview inputs"); }
+            if (stats.Contains(GamePack.SkillUpgradeRankInput)) { Error("reserved-stat-id", "stats", "skill_upgrade_rank is reserved for skill-local inputs"); }
             foreach (var stat in pack.Stats.Where(stat => stat.ID.StartsWith("skill_mod_", StringComparison.Ordinal)))
             { Error("reserved-stat-id", "stats", "skill_mod_ names are reserved for skill-local inputs"); }
             CheckNumericInputs();
@@ -94,7 +94,7 @@ public static class PackExpressionCompiler
             foreach (var talent in pack.Talents)
             {
                 CheckModifiers(talent.Modifiers, $"talents.{talent.ID}");
-                foreach (var effect in talent.AllyEffects) { CheckAllyEffect(effect, $"talents.{talent.ID}.allyEffects.{effect.ID}"); }
+                foreach (var source in AllyEffectSource.Of(talent)) { CheckAllyEffect(source); }
             }
             foreach (var set in pack.Sets)
             {
@@ -104,14 +104,20 @@ public static class PackExpressionCompiler
             foreach (var specialization in pack.Specializations)
             {
                 CheckModifiers(specialization.Modifiers, $"specializations.{specialization.ID}");
-                foreach (var node in specialization.Nodes) { CheckModifiers(node.Modifiers, $"specializations.{specialization.ID}.nodes.{node.ID}"); }
+                foreach (var node in specialization.Nodes)
+                {
+                    CheckModifiers(node.Modifiers, $"specializations.{specialization.ID}.nodes.{node.ID}");
+                    foreach (var source in AllyEffectSource.Of(specialization, node)) { CheckAllyEffect(source); }
+                }
             }
             foreach (var skill in pack.ActiveSkills)
             {
                 var owner = $"activeSkills.{skill.ID}";
-                CheckModifiers(skill.Modifiers, owner);
-                var scope = stats.Add("level").Union(skill.ModSlots.SelectMany(slot => slot.Choices).Select(choice => choice.Input));
-                if (skill.Upgrade is not null) { scope = scope.Add("skill_upgrade_rank"); }
+                // The skill's own mod rolls and grade, which its previews and its modifiers' values may read.
+                var inputs = skill.ModSlots.SelectMany(slot => slot.Choices).Select(choice => choice.Input).ToImmutableHashSet(StringComparer.Ordinal);
+                if (skill.Upgrade is not null) { inputs = inputs.Add(GamePack.SkillUpgradeRankInput); }
+                CheckModifiers(skill.Modifiers, owner, inputs: inputs);
+                var scope = stats.Add("level").Union(inputs);
                 Duplicates(skill.PreviewOutputs.Select(output => output.ID), "active skill preview output", owner + ".previewOutputs");
                 foreach (var output in skill.PreviewOutputs)
                 {
@@ -164,14 +170,15 @@ public static class PackExpressionCompiler
         }
 
         // Ranked upgrades keep "modifiers" in their engine key but are "modifiersPerRank" in rules.json.
-        private void CheckModifiers(ImmutableArray<StatModifier> values, string owner, string list = "modifiers")
+        private void CheckModifiers(ImmutableArray<StatModifier> values, string owner, string list = "modifiers", ImmutableHashSet<string>? inputs = null)
         {
+            var scope = inputs is null ? stats : stats.Union(inputs);
             for (var i = 0; i < values.Length; i++)
             {
                 var modifier = values[i];
                 var path = $"{owner}.modifiers[{i}]";
                 if (!stats.Contains(modifier.Stat)) { Error("unknown-stat", $"{owner}.{list}[{i}].stat", $"Unknown stat {ExpressionParser.Quote(modifier.Stat)}"); }
-                if (modifier.Value.Formula is { } source && Parse(source, path + ".value", stats) is { } value)
+                if (modifier.Value.Formula is { } source && Parse(source, path + ".value", scope) is { } value)
                 {
                     modifiers[path + ".value"] = value;
                     foreach (var id in value.Identifiers.Intersect(derived).Order(StringComparer.Ordinal))
@@ -215,8 +222,9 @@ public static class PackExpressionCompiler
 
         // Ally effects are evaluated from the giver's resolved stats, with curves but no tags,
         // talents or assumptions, so only stats, curves and numeric functions are in scope.
-        private void CheckAllyEffect(AllyEffect effect, string owner)
+        private void CheckAllyEffect(AllyEffectSource ally)
         {
+            var (effect, _, owner) = ally;
             for (var i = 0; i < effect.Modifiers.Length; i++)
             {
                 var modifier = effect.Modifiers[i];

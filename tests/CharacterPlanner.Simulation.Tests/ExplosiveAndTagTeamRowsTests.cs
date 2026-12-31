@@ -72,15 +72,16 @@ public sealed class ExplosiveAndTagTeamRowsTests : FightTests
     }
 
     [Theory]
+    // The Artillery Turret since skill-ends.candidate.1 (2026-12-30); before it, 714,976 and 936,247: its last shell cut a cooldown that starts 2 s later.
     // With the mark on until a skill hit: 816,401, 468,914, 399,294, 390,672, 362,499 and 357,010.
-    [InlineData("tag_team", "skill_artillery_turret", 714_976)]
+    [InlineData("tag_team", "skill_artillery_turret", 628_652)]
     [InlineData("tag_team", "skill_explosive_seeker_mine", 401_425)]
     [InlineData("tag_team", "skill_stinger_hive", 361_039)]
     [InlineData("tag_team", "skill_leech_hive", 360_213)]
     [InlineData("tag_team", "skill_explosive_sticky_bomb", 342_358)]
     [InlineData("tag_team", "skill_oxidizer_chem_launcher", 333_016)]
     // On Rushdown: 959,848 and 589,911.
-    [InlineData("perfect_tag_team", "skill_artillery_turret", 936_247)]
+    [InlineData("perfect_tag_team", "skill_artillery_turret", 820_951)]
     [InlineData("perfect_tag_team", "skill_explosive_seeker_mine", 431_937)]
     public void TagTeamCutsAfterASkillsHitAsShadeTechFound(string talent, string skill, double total)
     {
@@ -95,8 +96,8 @@ public sealed class ExplosiveAndTagTeamRowsTests : FightTests
 
     [Theory]
     // A cut reaching a turret still out: 796,705 and 555,548. ShadeTech's trial gave 713,742 for the first, where a rounding let a cut at the moment
-    // of the last shell count the cooldown it starts as running.
-    [InlineData("skill_artillery_turret", 120, 713_188)]
+    // of the last shell count the cooldown it starts as running. It was 713,188 until skill-ends.candidate.1 kept the turret out 2 s after that shell.
+    [InlineData("skill_artillery_turret", 120, 679_444)]
     [InlineData("skill_assault_turret", 300, 544_831)]
     public void ATurretStillOutKeepsItsCooldownAsShadeTechFound(string turret, double seconds, double total)
     {

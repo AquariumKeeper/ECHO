@@ -35,16 +35,16 @@ public sealed class ProducerDeliveryTests
     [Fact]
     public void AdoptedDeliveryMatchesItsPinnedManifestAndEveryOutput()
     {
-        Assert.Equal("98fac51b7e060320998893314f5a45046a33b40e066bee229c5dfca6351cc2bc", Hash(Path.Combine(Pack, "manifest.json")));
-        Assert.Equal("3046807db54fd6e64ff51f804beba3ac4a64d66039694162c3d2841edbf975f8", Hash(Path.Combine(Delivery, "assembly.json")));
+        Assert.Equal("dc94f0dd228b778daad6f0e14012b9ea8a758fd3e34fccd0ac6f06a48a1b6751", Hash(Path.Combine(Pack, "manifest.json")));
+        Assert.Equal("fde918a9bf1d74c5171237aed34a38e008bfbf29cb2292efffe9cc6de4791a63", Hash(Path.Combine(Delivery, "assembly.json")));
         using var assembly = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Delivery, "assembly.json")));
         Assert.True(assembly.RootElement.GetProperty("complete_pack_assembled").GetBoolean());
         Assert.False(assembly.RootElement.GetProperty("complete_native_source_derivation").GetBoolean());
         var outputs = assembly.RootElement.GetProperty("outputs").EnumerateObject().ToArray();
-        Assert.Equal(52, outputs.Length);
+        Assert.Equal(41, outputs.Length);
         var evidence = outputs.Where(output => output.Name.StartsWith(Evidence, StringComparison.Ordinal)).ToArray();
-        Assert.Equal(27, evidence.Length);
-        Assert.Equal("e99a9b72f8d87e239ec999eb0d6bd878f9f90aedd38c327560a2562f392e2607",
+        Assert.Equal(16, evidence.Length);
+        Assert.Equal("2b5d16e296eb88663865ad1c4bbd10014c3269e926f6e6283ce8250465d4ddb9",
             evidence.Single(output => output.Name == Evidence + "packet.json").Value.GetProperty("sha256").GetString());
         var adopted = outputs.Except(evidence).ToArray();
         foreach (var output in adopted)
@@ -69,18 +69,18 @@ public sealed class ProducerDeliveryTests
         using var report = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Delivery, "reports", "talent-overlay.json")));
         var root = report.RootElement;
         Assert.True(root.GetProperty("ok").GetBoolean());
-        Assert.Equal("98fac51b7e060320998893314f5a45046a33b40e066bee229c5dfca6351cc2bc", root.GetProperty("pack_manifest_sha256").GetString());
-        // This sits on the adopted r290.candidate.1.
-        Assert.Equal("d0b12d8fccf29ba1c44bc3f512325e19787cc526bf8f51ceda1d85a9859965f9", root.GetProperty("base_manifest_sha256").GetString());
+        Assert.Equal("dc94f0dd228b778daad6f0e14012b9ea8a758fd3e34fccd0ac6f06a48a1b6751", root.GetProperty("pack_manifest_sha256").GetString());
+        // This sits on the adopted shield-skills.candidate.1.
+        Assert.Equal("ba9428ebb305ed0a323f09aac2bf0959872d89afac97ebe6500f67d4eeaea725", root.GetProperty("base_manifest_sha256").GetString());
         Assert.Equal(Hash(Path.Combine(Delivery, "overlay-plan.json")), root.GetProperty("overlay_plan_sha256").GetString());
-        // Fifteen specialization nodes' effects in four trees, a stat, three settings and one's text, and four rules.
-        Assert.Equal(13, root.GetProperty("changes").GetArrayLength());
+        // When four skills' uses end: three fight rules, seven agent rows, seven talents' notes and the Gas Bomber's cooldown tile.
+        Assert.Equal(18, root.GetProperty("changes").GetArrayLength());
         Assert.True(root.GetProperty("assets_sha256_unchanged").GetBoolean());
         Assert.True(root.GetProperty("presentation_and_share_bytes_unchanged").GetBoolean());
         // Every row of these collections that differs from the base or is new is one the plan names, and every one it names does; a row is gone exactly when the
         // plan removes it, and the base's others keep their order. That nothing else in either document moved is ADocumentChangesOnlyByItsOverlayRows's to say.
         var plan = JsonNode.Parse(File.ReadAllBytes(Path.Combine(Delivery, "overlay-plan.json")))!["changes"]!.AsArray();
-        // The report says stats, and talents, are unchanged exactly when the plan names no row of theirs (this one names both).
+        // The report says stats, and talents, are unchanged exactly when the plan names no row of theirs (this one names neither).
         bool Names(string collection) => plan.Any(change => change!["document"]!.GetValue<string>() == "rules.json" && change["collection"]!.GetValue<string>() == collection);
         Assert.Equal(!Names("stats"), root.GetProperty("stats_unchanged").GetBoolean());
         Assert.Equal(!Names("talents"), root.GetProperty("talent_modifiers_unchanged").GetBoolean());
@@ -175,7 +175,8 @@ public sealed class ProducerDeliveryTests
         // catharsis-apex.candidate.1 Vicious Cycle's cloud and its repair, and r279.candidate.1 Apex Engine's cooldown cut.
         // y8s4-gear.candidate.1 added Helping Hand's mark and Strike Order's three keys, and y8s4-weapons.candidate.1 Convergent's four and
         // Technophobia's target, and sentinel-blizzard.candidate.1 Subjugate's three.
-        Assert.Equal(187, selectors.Count);
+        // nearby-skills.candidate.1 added Companion's and Bond's own-skill settings (R291).
+        Assert.Equal(190, selectors.Count);
         using var presentation = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Pack, "presentation.json")));
         var sections = presentation.RootElement.GetProperty("layout").GetProperty("assumptionSections")
             .EnumerateArray().Select(section => section.GetProperty("name").GetString()).ToArray();

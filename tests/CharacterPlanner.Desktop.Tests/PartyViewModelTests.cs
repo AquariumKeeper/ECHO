@@ -2,6 +2,7 @@ using System.Globalization;
 using CharacterPlanner.Application.Commands;
 using CharacterPlanner.Application.Sessions;
 using CharacterPlanner.Core.Builds;
+using CharacterPlanner.Core.Packs;
 using CharacterPlanner.Desktop.ViewModels;
 using CharacterPlanner.Infrastructure.Storage;
 
@@ -109,6 +110,30 @@ public sealed class PartyViewModelTests : IDisposable
         Assert.True(Party.CanAdd);
         editor.UndoCommand.Execute(null);
         Assert.Equal(["Alex", "Sam", "Kim"], Party.Members.Select(member => member.Name));
+    }
+
+    /// <summary>A specialization node's buff is in the chooser, named with its specialization unless its own name starts with it.</summary>
+    [Fact]
+    public void ANodesBuffIsOfferedByHandWithItsSpecialization()
+    {
+        static AllyEffect Link(string id, string name) => new() { ID = id, Stack = id, Name = name, Modifiers = [new() { Stat = "total_weapon_damage", Op = "flat", Value = new(0.1) }] };
+        var division = TestPack.Division.Pack;
+        var validated = PackValidator.Validate(division with
+        {
+            Specializations = [.. division.Specializations.Select(tree => tree.ID != "firewall" ? tree : tree with
+            { Nodes = [tree.Nodes[0] with { AllyEffects = [Link("link_two", "Shared Link")] }, .. tree.Nodes.Skip(1)] })]
+        });
+        Assert.Empty(validated.Diagnostics);
+        using var linked = new EditorViewModel(new PlannerSession(validated.Compiled!, PlannerState.Of(BuildSnapshot.Create(validated.Compiled!.Pack)), new OperationApplier(validated.Compiled!)),
+            library, dispatcher);
+        Assert.Null(linked.Party.AddByHand("Sam", ""));
+        var sam = linked.Party.Members.Single();
+        Assert.Contains(sam.BuffChoices, choice => choice.Name == "Shared Link (Firewall)");
+        // The pack's own four (R292).
+        Assert.Equal(["Demolitionist Tactical Link", "Firewall Tactical Link", "Sharpshooter Tactical Link", "Survivalist Tactical Link"],
+            sam.BuffChoices.Select(choice => choice.Name).Where(name => name.Contains("Tactical Link", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+        sam.SelectedBuff = sam.BuffChoices.Single(choice => choice.Name == "Firewall Tactical Link");
+        Assert.Equal("Firewall Tactical Link: +10 pp Weapon and Skill Damage (Firewall link)", Assert.Single(sam.Effects).Label);
     }
 
     [Fact]

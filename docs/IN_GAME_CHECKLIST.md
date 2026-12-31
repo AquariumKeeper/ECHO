@@ -3,7 +3,7 @@
 The planner's numbers come from sources that sometimes disagree.
 One reading on the item card or stats screen usually
 settles it. Values below are for the bundled pack
-(`y8s4-pve.2026-12-29.specialization-nodes.candidate.1`).
+(`y8s4-pve.2026-12-30.skill-ends.candidate.1`).
 
 ## How to report a reading
 
@@ -21,15 +21,13 @@ For each check, send:
 
 This release follows Year 8 Season 4: on Legendary, does a normal enemy have more health and
 armor than on Master (the game files say 2.36 times)? The gear sets and talents below are new to fights
-in this release and the last four, as are Boomerang, First Blood, High Priority Target and Weakest Link
+in this release and the last five, as are Boomerang, First Blood, High Priority Target and Weakest Link
 under "Newly modeled talents". Still open from before, read on the skill screen, with the bonus you used:
 
 - **Transference Overclock and hives:** does each hive's cooldown shorten by 15% a Skill
   Tier (90% at tier 6, 105% overcharged), apart from Skill Haste?
 - **Prima Donna:** does its card show a reload of about 4.34 s with no reload bonus beyond
   its fixed mods, and is a reload with rounds left about 4.08 s?
-- **Police UMP-45:** does its card show an optimal range of 16 m (the game files) or 19 m
-  (the planner)?
 - **Striker's Battlegear:** do stacks fall by 1, 2 or 3 every second while you keep
   hitting, at the rates of 50, 100 and above as the count falls through them? Does a shotgun
   shot add one stack a pellet that lands, and does the hit that kills add one? Do stacks stay
@@ -413,11 +411,10 @@ few values still need a reading.
   | Health Damage (weapon minor) | 14.5% | 15% |
   | Armor Regeneration (gear minor) | 7,388 | 7,387.5 |
   | Health (gear minor) | 28,403 | 28,402.5 |
-  | Skill Haste (gear minor) | 15% | 18% |
   | Reload Speed on Sharpshooter's 93R | 14% | 13.95% |
   | Health Damage on Firestarter | 11.3% | 11.25% |
 
-  Research lists Skill Haste at 18%, so its reading matters most.
+  Skill Haste (gear minor) goes up to 18%, exactly 1.5 ×, from the game files. A 16.3% roll was read in game; the 18% itself wasn't.
 - **Skill Tier:** with two Prototype Skill Tier cores equipped, read the Skill
   Tier. The planner counts 1.5 per item and rounds the total down. One Prototype
   core (tier 1) and one Prototype plus one ordinary core (tier 2) already match;
@@ -643,6 +640,30 @@ Fights follow the source since `r285.candidate.1`.
 - **Coupler:** with tier 1 alone, reload 11 times. The planner makes the 6th and the 11th take two thirds of the time. If it's the 5th and the 10th, its bonus is one reload late.
 - **Dismantling:** shoot an enemy turret or a Warhound with all four tiers and with none, and let an Assault Turret shoot it too. Is each hit 12% higher? With Technophobia as well, a bullet should deal
   45.6% more.
+- **Crisis Response:** as a Demolitionist, empty part of both main magazines and the sidearm's, then let your armor break. Are both main magazines full, and is the sidearm's still part empty? Repair, and let it break
+  again within 20 s. The planner refills nothing the second time.
+- **Fiery Response:** with the Firewall, let your armor break with one enemy at 4 m and another at 8 m. Does only the near one burn, for 7 s? Does it stop shooting while it burns? Does a second break within 10 s burn nobody?
+- **Weapon base stats:** with no bonuses, read the reload time of Froth (1.69 s from empty), Sheriff (3.65 s), Regulus (2.54 s) and Baker's Dozen (2.86 s), the headshot damage of Achilles and Bittersweet (80%),
+  and the optimal range of the Police UMP-45 (16 m) and Sweet Dreams (10 m). These come from the game files; fixed mods change what a card shows.
+- **Skill Expertise:** at Skill Tier 6, read the Corrosive Trap's damage before and after 10 more grades. The planner raises it by 4.2% from grade 0, since a grade adds to the tier's bonus. If it's 10%, a grade is a factor of its own.
+- **Blackout Seeker:** does its card damage rise 15% with one China Light Industries piece?
+- **Leech Hive:** does its card healing rise 10% with a 10% Skill Damage roll, as its damage does? (With other Skill Damage on, a little less.)
+- **Sniper Turret, a cooldown cut while it's out:** with Tag Team, mark an enemy, hit it with the turret, then with your weapon while the turret still has shots. The planner starts the 20 s cooldown (at no Skill Haste) 2 s after the
+  last shot, and nothing cuts it before. Is the wait shorter?
+- **Defender Drone and Fortified Smart Cover, roll and Expertise:** at Skill Tier 0, take the same enemy's shots with the Defender out: without a Damage Reduction mod, with one, then at a higher grade. Then deploy the Fortified
+  in cover and read the bonus armor the same way. The planner has a 20% cut, 21.2% with a 6% roll and 26% at grade 30; and 50% of maximum armor, 55% with a 5% roll and 80% at grade 30.
+- **Overcharged Defender Drone:** at grade 25 or higher, overcharged, do bullets do nothing at all while the drone is out? The source reads so, and the planner follows it.
+- **Instant armor kits and talents:** double-press the armor kit key at low armor, and note whether each of these comes on: Energize's Skill Tier, Hardened Armor Kits' bonus armor (Gunner), Stimulant Patch's
+  handling (Demolitionist). The source reads as yes for Energize and no for the other two. Can you double-press in the middle of a reload, and with the trigger held? The source reads as yes, and no.
+- **Armor kits that repair over time:** as Firewall with Extracellular Matrix Mesh, then as Survivalist with Distributed Repair, get to low armor, leave the fire, use an armor kit and record the armor bar. Does the first tenth or twentieth
+  come as the kit's use ends, or half a second later (as the planner has it)? Then use a second kit about 2 s after the first one's use ends: Mesh should start its 10 s again, and with Distributed Repair the kit should do nothing.
+- **Booster Hive, roll and Expertise:** at Skill Tier 0, stand in the hive's range with a stim on and read Weapon Handling, or time a reload: without a Buff Amount mod, with a 10% one, then at a higher grade. The planner has 20%, 22% with
+  the roll, and 0.2 points more a grade (26% at grade 30 without the roll).
+- **Two Firewalls in one group:** a third member shoots an enemy within 10 m of both Firewall players, body shots, then within 10 m of only one. It should be 10% more with one. With both, is it the same (once, as the planner has it) or
+  21% more?
+- **Companion with your own skill:** alone, with Companion on, place a turret at your feet, then walk more than 5 m away. Then stand still with a Defender Drone out, then with a Fixer. Does the bonus come on with each, and go off
+  past 5 m? If a drone flies too far off to count, it leaves the list. Fights take all of them as near.
+- **Cooldown mods:** does the game offer Cooldown in the Mender Seeker's Payload and Drive slots, and in the Sniper Turret's Targeting slot? The planner offers up to 6% on the first two and 7.5% on the third, from the game files.
 - **Boiling Point's last rounds:** at the shooting range, count the critical hits in the last part of a magazine. The planner says every hit is one; if it's about six in ten, the 60% cap holds there too.
 - **Tech Support and Skilled:** with Tech Support, set an enemy alight with a Firestarter and let the burn finish it. Does the buff start? The planner says no. It says yes for an Incinerator
   Turret's burn.

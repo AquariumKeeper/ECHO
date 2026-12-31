@@ -432,6 +432,9 @@ rules above.
   `choices`.
 - `skills`: renamed from `activeSkills`. Entries have `id`, `name`, `description`,
   `family`, `modifiers`, `upgrade`, `modSlots` and `previewOutputs`.
+  - From 2026-12-30 a `modifiers` value may read the skill's own inputs beside the stats, as its `previewOutputs` do: `skill_upgrade_rank`
+    (the Expertise grade, when the skill has an `upgrade`) and the `input` of each of its mod choices. A roll or grade the build doesn't
+    set is 0. `when` can't read them, and nothing outside the skill can (`unknown-stat`).
   - `previewOutputs` entries have `id`, `name`, `description`, `format`,
     `formula`, `when`, `kind` and `headline`.
   - `kind` is one of `damage`, `rate`, `shield` or `regeneration`, or is omitted.
@@ -440,6 +443,11 @@ rules above.
     `step`, `format` and `statName`.
 - `specializations`: `id`, `name`, `description`, `modifiers`, `budgets`, `nodes`.
   `icon` and `image` move to presentation.
+  - `allyEffects` on a node is new on 2026-12-30 (the tactical links), optional: what the node gives the other members of a party. Its
+    fields and rules are a talent's, and an `id` may not repeat a talent's or another node's. A pack with one uses the `party` capability.
+  - A party member's build offers it when the node is active: allocated with every node it needs. As with every ally effect, the user
+    ticks it while its condition holds, so state the condition in `description`. It never reaches the giver's own stats; use the node's
+    `modifiers` or a rule for that.
 - The v1 passive skill tree (`skills` in v1, which was empty) and `scenarios`
   (also empty) are **removed**. The name `skills` now refers to active skills.
 
@@ -1179,8 +1187,9 @@ only to an id that exists in the same collection.
   `estimated_armor_repair_on_depletion` makes, to every owner, after the breaking hit's `armor_break` and ahead of its
   `talent_repair`. Without a `ready` rule gaining on it, that repair comes only after a hit that breaks armor. With one, which should
   hold the repair's cooldown (its key gating the stat), it also comes after any damage that leaves armor at 0 without downing the
-  player, and as the repair becomes ready again with armor still at 0 and the player up. Without enemy fire a rule on it is refused,
-  as one on `armor_break` is.
+  player, and as the repair becomes ready again with armor still at 0 and the player up. Without enemy fire neither it,
+  `armor_break` nor `damaged` ever comes: a rule on one never gains or loses by it, and the result names the talent (from 2026-12-30; such a fight
+  was refused).
 - `torso_hit`, `arm_hit` and `leg_hit` are simulator events from 2026-12-18 (ADR 0074: body parts): once a shot that lands a body
   pellet on that part, right after its `body_hit`. They're weapon events and hit events, so weapon tags filter them, `applyOnHit`
   takes them and blasts centre on them, as on `body_hit`. A headshot lands on no part. A pellet on a marked zone (ADR 0036) is a weak
@@ -1266,6 +1275,9 @@ only to an id that exists in the same collection.
   clears nothing. Its other events are unchanged, and without the list it hears every use. It works with `forSkillUsed`, where only a listed skill gains the bonus. The
   list is about the skill used, not what the rule does: a `skill_cooldown_seconds` grant still reaches every running cooldown. It's for a talent
   that counts only some skills (Subjugate's six Guardian skills).
+- `kitKind` is new on 2026-12-30 (ADR 0010 stage 2), optional: `"normal"` or `"instant"`, on a `buff`, `stacks` or `ready` rule with `armor_kit` as its `on` or one of
+  its `also`. The rule passes over the other kind of kit whole, as `onlySkills` does another skill. Its other events are unchanged, and without the field it hears both. It's
+  for a talent the game fires only for a kit used in full (Hardened Armor Kits).
 - `gainPerSkill` is new on 2026-12-04 (ADR 0052: Camaraderie), optional, a list of distinct skills simulation skill rules make, on a
   `stacks` rule on `target_death` whose `whileKey` is the key of a `buff` held on each enemy (the mark, the only rule on that key), with
   no `whileValue`, no `also`, and no other rule on its own key. At a
@@ -1391,6 +1403,15 @@ only to an id that exists in the same collection.
   `replacedByTalents`. Times are up to 60 s, and the lists name real rows. A fight with
   `armorKits` is refused without this field, and for a build with a listed specialization or
   talent (selected in a slot, or a set talent at its top bonus), unless the talent has an ability.
+  - `overTime` is new on 2026-12-30 (ADR 0010 stage 4), optional: a list of `{ "node", "armor", "health", "seconds", "period", "bonus" }`,
+    for a specialization node whose repair over time takes the place of the kit's own. While the node is active a kit is used as usual but
+    repairs nothing as its use ends. From then, `armor` of max armor and `health` of max health (each 0 to 10, at least one above 0; an
+    absent one is 0) are repaired over `seconds` (up to 60), in equal parts every `period` (at least 0.1, a whole number of them), the
+    first one period in. The optional `bonus` is a stat read as the fight starts: every part is times 1 plus it. Going down ends the
+    repair, and no other kit is used while it runs. `armor_kit` still fires once, as the use ends;
+    each part that repairs something fires `talent_repair`.
+  - A specialization has one such row, and can't also be in `replacedBySpecializations`, which refuses its fights with kits
+    (`bad-sim-armor-kit`). Without the node its kit is the normal one. With a kit ability the row does nothing.
 - `poisoned` is a fight status from 2026-11-19 (ADR 0024), a damage status beside `burning` and `bleeding`. It may have a
   `statusDamage` row (its tick, period and resistances), a skill rule may carry it with `statusRate` and `statusWindow`, and its
   ticks are `PoisonTick` events in the trace, counted in status DPS. Wherever a rule names a status, or `any`, it counts as one:
@@ -2001,7 +2022,8 @@ only to an id that exists in the same collection.
       count, zone mark, armor pass, target count, slot count, Decoy draw, idle key, clock or cover timer, nor the cover or `full_armor`.
       No trigger's or skill's `requires` reads it, and a skill use can't wait on it. Talents may share a key (Overclock and its Perfect).
     - `linger` is seconds the key stays on after the last agent ends, from 0 up to 60; `cut` is seconds off each running cooldown each
-      second an agent runs, above 0 and up to 60.
+      second an agent runs, above 0 and up to 60. It is optional from 2026-12-29 (for Companion and Bond): without it the row only
+      drives its key, and no second passes for it.
     - `agents` is a list of `{ "skill", "seconds" }`, at least one, each a known active skill named once. `seconds` is optional: an
       agent's life from its use's effects' start, above 0 and up to 600, for skills whose window isn't it; without it, the use's window
       (a turret's time out), or for a use with no window whose cooldown runs from its end, to that end (from 2026-12-14, ADR 0070:
@@ -2046,8 +2068,9 @@ only to an id that exists in the same collection.
     the start, with no count. It fires the new event `kit_ability`, not `armor_kit`; rules on it make the ability's repair and
     bonus armor. Its repair stats count as modelled.
   - `instant` is `{ "repair", "cooldown" }`: the instant kit, a share of max armor above 0 up to 1 at once, and its own
-    cooldown from 0 to 600 s. It's used only in fights with an ability: while the ability cools and armor is below the
-    threshold, a kit from those carried, which fires `armor_kit`. Without `instant` the carried kits go unused there.
+    cooldown from 0 to 600 s. With an ability it's used while the ability cools and armor is below the
+    threshold: a kit from those carried, which fires `armor_kit`. Without `instant` the carried kits go unused there. Since
+    2026-12-30 a fight can also choose instant kits (`instantKits`), which needs `instant` and no ability.
 - The event `hit_pellet` is new on 2026-11-03. It fires once for each pellet that lands on a
   living target, right after the shot's single `hit`, with the same reach as `crit_pellet`;
   a status may apply on it. A talent counting pellets, such as Afterburn on a shotgun, reads

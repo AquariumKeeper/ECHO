@@ -33,7 +33,8 @@ The owner's calls on the three points the source doesn't settle for fights:
 5. **When a fight uses Hackstep:** at the kit threshold, as kits are, when its cooldown is ready.
 6. **The instant kit:** modelled in fights with Hackstep, where the normal kit is gone. While Hackstep cools, a fight below the
    threshold uses an instant kit from the carried count, on the instant kit's own cooldown; it starts Hackstep's cooldown when
-   Hackstep isn't already cooling. Fights without Hackstep keep normal kits only (ADR 0010).
+   Hackstep isn't already cooling. Fights without Hackstep keep normal kits only (ADR 0010; since
+   2026-12-30 they can choose instant ones).
 7. **Hackstep's damage bonus:** driven live from the player's bonus armor in any fight under enemy fire, from any source, as the
    source reads it.
 
@@ -71,7 +72,7 @@ What fights model today:
 - **One player, no allies.**
 - **Cover** (ADR 0009) is a peek cycle in which the player never leaves cover. A fight without the cycle never enters it.
 - **Armor kits** (ADR 0010) are used only when the fight's kit options are set. A build that replaces the kit (Hackstep, Firewall,
-  Survivalist) is refused with kits on.
+  Survivalist) is refused with kits on. (Hackstep's fight since this ADR, the other two since 2026-12-30.)
 - **Shots** fire `shot`, `hit`, `headshot`, `body_hit` and kill events. There's no event for a shot that misses.
 
 So three of the four repairs can't happen in a fight as fights are modelled now:

@@ -1,8 +1,6 @@
 using System.Collections.Immutable;
-using CharacterPlanner.Core.Builds;
 using CharacterPlanner.Core.Expressions;
 using CharacterPlanner.Core.Packs;
-using static CharacterPlanner.Core.Diagnostics.ReferenceText;
 
 namespace CharacterPlanner.Core.Engine;
 
@@ -13,24 +11,15 @@ public sealed record ResolvedSkillPreviews(ImmutableDictionary<string, SkillPrev
 
 public static class SkillPreviewResolver
 {
-    public static ResolvedSkillPreviews Resolve(CompiledPackExpressions compiled, BuildSnapshot build, SelectedActiveSkills skills, EvaluationScope scope)
+    public static ResolvedSkillPreviews Resolve(CompiledPackExpressions compiled, SelectedActiveSkills skills, EvaluationScope scope)
     {
         var diagnostics = ImmutableArray.CreateBuilder<BuildDiagnostic>();
-        var ranks = new Dictionary<string, long>(StringComparer.Ordinal);
-        foreach (var (slot, upgrade) in build.SkillUpgrades.OrderBy(pair => pair.Key, StringComparer.Ordinal))
-        {
-            if (!skills.Accepted.TryGetValue(slot, out var skill) || skill.Upgrade is null || upgrade.SkillId != skill.ID || upgrade.Rank < 0 || upgrade.Rank > skill.Upgrade.MaxRank)
-            { diagnostics.Add(new("error", "invalid-skill-upgrade", $"Skill upgrade in {Quote(slot)} requires an accepted matching skill and a supported integer rank", slot)); continue; }
-            ranks[slot] = upgrade.Rank;
-        }
-        var mods = SkillModInputSelection.Select(build, skills.Accepted);
-        diagnostics.AddRange(mods.Diagnostics);
+        diagnostics.AddRange(skills.InputDiagnostics);
         var previews = ImmutableDictionary.CreateBuilder<string, SkillPreview>(StringComparer.Ordinal);
         foreach (var slot in compiled.Pack.ActiveSkillSlots)
         {
             if (!skills.Accepted.TryGetValue(slot.ID, out var skill)) { continue; }
-            var stats = scope.Stats.ToImmutableDictionary(StringComparer.Ordinal).SetItem("level", compiled.Pack.Level)
-                .SetItem("skill_upgrade_rank", ranks.GetValueOrDefault(slot.ID)).SetItems(mods.Inputs[slot.ID]);
+            var stats = scope.Stats.ToImmutableDictionary(StringComparer.Ordinal).SetItem("level", compiled.Pack.Level).SetItems(skills.Inputs[slot.ID]);
             var local = scope with { Stats = stats };
             var outputs = ImmutableArray.CreateBuilder<SkillPreviewOutput>();
             foreach (var output in skill.PreviewOutputs)

@@ -101,6 +101,12 @@ public sealed record DummyFightOptions
     /// <summary>The percentage of max armor below which the player uses a kit, while one is left. There is no default.</summary>
     public double? ArmorKitAtPercent { get; init; }
     /// <summary>
+    /// With <see cref="ArmorKits"/>: the kits are used as instant kits (a double press), which repair less, at once, without stopping the weapon
+    /// or waiting for cover, on their own cooldown (ADR 0010 stage 2). False, the default, uses normal kits. A talent whose ability is the kit
+    /// (Hackstep Protocol) uses instant kits either way.
+    /// </summary>
+    public bool InstantKits { get; init; }
+    /// <summary>
     /// The pack's grenade the player throws (ADR 0077), by id, or null for none, the default: no result moves until a fight chooses one. Driven
     /// fights only.
     /// </summary>
@@ -214,6 +220,7 @@ public sealed record DummyFightOptions
         { throw new ArgumentException("Armor kits need the number of kits and the armor percentage together", nameof(ArmorKits)); }
         if (ArmorKits is < MinimumArmorKits or > MaximumArmorKits) { throw new ArgumentOutOfRangeException(nameof(ArmorKits)); }
         if (ArmorKitAtPercent is { } kitPercent && (!double.IsFinite(kitPercent) || kitPercent < MinimumArmorKitPercent || kitPercent > MaximumArmorKitPercent)) { throw new ArgumentOutOfRangeException(nameof(ArmorKitAtPercent)); }
+        if (InstantKits && ArmorKits is null) { throw new ArgumentException("Instant kits need the number of kits", nameof(InstantKits)); }
         if (EnemiesAtOnce is < MinimumEnemiesAtOnce or > MaximumEnemiesAtOnce) { throw new ArgumentOutOfRangeException(nameof(EnemiesAtOnce)); }
         if (FocusSeconds is { } focus && (!double.IsFinite(focus) || focus < MinimumFocusSeconds || focus > MaximumFocusSeconds)) { throw new ArgumentOutOfRangeException(nameof(FocusSeconds)); }
         if (EnemySpacing is { } spacing && (!double.IsFinite(spacing) || spacing < MinimumEnemySpacing || spacing > MaximumEnemySpacing)) { throw new ArgumentOutOfRangeException(nameof(EnemySpacing)); }

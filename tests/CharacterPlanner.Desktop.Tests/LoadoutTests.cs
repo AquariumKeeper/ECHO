@@ -145,4 +145,20 @@ public sealed class LoadoutTests : IDisposable
         var secondary = editor.Slot("secondary_weapon");
         Assert.NotEqual("0", secondary.CoreStats[0].Value);
     }
+
+    /// <summary>Another weapon's figures, still being worked out, never land on the empty slot clicked meanwhile.</summary>
+    [Fact]
+    public async Task AnEmptySlotShowsNoFiguresFromTheSlotBeforeIt()
+    {
+        editor.Slot("secondary_weapon").Equip("secondary_weapon_acr");
+        await editor.Resolution;
+        dispatcher.RunPending();
+
+        Tile("Secondary Weapon").SelectCommand.Execute(null);
+        Tile("Sidearm").SelectCommand.Execute(null);
+        await editor.InspectedResolution;
+        dispatcher.RunPending();
+        Assert.Same(editor.Slot("sidearm"), editor.Inspected);
+        Assert.False(editor.Slot("sidearm").HasCoreStats);
+    }
 }

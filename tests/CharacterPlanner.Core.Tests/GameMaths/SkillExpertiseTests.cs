@@ -17,8 +17,9 @@ namespace CharacterPlanner.Core.Tests.GameMaths;
 public sealed class SkillExpertiseTests
 {
     private static readonly string[] Slots = ["skill_slot_1", "skill_slot_2"];
-    // The Y8S3.3 skills' per-grade values have no reviewed source: the grade can be set, and no output shows or uses it.
-    private static readonly string[] NoExpertiseSource = ["skill_leech_hive", "skill_the_howl", "skill_blackout_seeker", "skill_corrosive_trap", "skill_gas_bomber_drone", "skill_trophy_system_drone"];
+    // Outputs a grade raises that have no tier curve of their own name: two factors of the grade alone, and three durations no tier lengthens.
+    private static readonly string[] Untiered = ["skill_achilles_pulse/zone_damage_factor", "skill_precision_smart_cover/duration_seconds", "skill_restorer_hive/duration_seconds", "skill_fixer_drone/duration_seconds",
+        "skill_defender_drone/damage_reduction_reference_base", "skill_defender_drone/damage_reduction_reference_tier_bonus"];
     private const string RestorerDurationSourceOutput = "restorer_duration_source_seconds";
 
     /// <summary>The committed pack with the chosen active skills' modifiers replaced, as Go's edit of pack.ActiveSkills[i].Modifiers and ValidatePack.</summary>
@@ -55,8 +56,8 @@ public sealed class SkillExpertiseTests
         resolved.Diagnostics.Any(diagnostic => diagnostic.Code == code && diagnostic.Subject == subject);
 
     /// <summary>
-    /// G191: an Expertise grade adds 1% a grade to the reviewed damage channels' tier bonus, shows the grade as a
-    /// reference from grade 1, and leaves other outputs and character stats alone, at Skill Tiers 0, 3 and 6.
+    /// G191: an Expertise grade adds 1% a grade to the tier bonus of the one value the game files name for each skill (skill-formulas.candidate.1
+    /// for 31 of the 49), shows the grade as a reference from grade 1, and leaves other outputs and character stats alone, at Skill Tiers 0, 3 and 6.
     /// </summary>
     [Fact]
     public void G191SkillExpertiseDamageAndReferenceIsolation()
@@ -86,17 +87,25 @@ public sealed class SkillExpertiseTests
                             if (o.Formula.Contains("skill_upgrade_rank", StringComparison.Ordinal))
                             {
                                 if (rank == 0 && slot == "skill_slot_1") { channels++; }
-                                // The Achilles Pulse's zone factor (R163) has no tier bonus.
-                                var curve = $"{skill.ID}_{o.Id}_tiers";
-                                var untiered = o.Id == "zone_damage_factor";
-                                Assert.True(untiered || p.Curves.ContainsKey(curve), $"missing curve {curve}");
-                                var bonus = untiered ? 0 : p.Curves[curve][tier].Y;
-                                expected *= (1 + bonus + (rank * .01)) / (1 + bonus);
+                                Assert.True(!ExpertiseOutputs.TryGetValue(skill.ID, out var named) || o.Id.StartsWith(named, StringComparison.Ordinal), $"{skill.ID}: a grade raises {o.Id}, not {named}");
+                                switch ($"{skill.ID}/{o.Id}")
+                                {
+                                    // Before the tier's meters, and percentage points of maximum armor.
+                                    case "skill_tactician_drone/scan_range_meters": expected += 50 * rank * .01; break;
+                                    case "skill_fortified_smart_cover/bonus_armor_reference_tier_bonus": expected += rank * .01; break;
+                                    case var untiered when Untiered.Contains(untiered): expected *= 1 + (rank * .01); break;
+                                    default:
+                                        var curve = $"{skill.ID}_{o.Id}_tiers";
+                                        Assert.True(p.Curves.ContainsKey(curve), $"missing curve {curve}");
+                                        var bonus = p.Curves[curve][tier].Y;
+                                        expected *= (1 + bonus + (rank * .01)) / (1 + bonus);
+                                        break;
+                                }
                                 Assert.True(graded.Inputs.GetValueOrDefault("skill_upgrade_rank") == rank, $"missing grade input on {skill.ID} {o.Id}");
                             }
                             CloseTo(graded.Value, expected, 1e-6);
                         }
-                        if (rank == 0 || NoExpertiseSource.Contains(skill.ID))
+                        if (rank == 0)
                         {
                             Assert.False(indexed.ContainsKey("expertise_bonus_reference"), $"reference visible on {skill.ID} at grade {rank}");
                         }
@@ -109,13 +118,14 @@ public sealed class SkillExpertiseTests
                     }
                 }
             }
-            Assert.True(channels == 18, $"reviewed damage channels={channels} at tier {tier}");
+            // One a skill, and the Defender's cut in two parts.
+            Assert.True(channels == 50, $"graded outputs={channels} at tier {tier}");
         }
     }
 
     /// <summary>
-    /// G325: the Restorer Hive's grade shows as its Expertise reference (1% of the 180 s base a grade) without
-    /// changing its estimated duration, other outputs, the other skill or player stats.
+    /// G325: the Restorer Hive's grade shows as its Expertise reference and lengthens its duration by 1% of the 180 s base
+    /// (skill-formulas.candidate.1; one grade was read in game), without changing other outputs, the other skill or player stats.
     /// </summary>
     [Fact]
     public void G325RestorerExpertiseSourceReferenceIsolation()
@@ -132,11 +142,8 @@ public sealed class SkillExpertiseTests
                 NoErrors(resolved);
                 var reference = PreviewValue(resolved, slot, "expertise_bonus_reference");
                 CloseTo(reference, rank * .01, 1e-12);
-                // Source reference: one grade is 1% of the 180 s base, or 1.8 s.
-                // The game/source does not establish its aggregation with other duration factors.
-                CloseTo(180 * reference, rank == 30 ? 54 : 1.8, 1e-12);
-                Assert.True(PreviewValue(resolved, slot, "duration_seconds") == PreviewValue(baseline, slot, "duration_seconds"), $"grade {rank} changed estimated duration");
-                foreach (var output in baseline.ActiveSkillPreviews[slot].Outputs.Where(output => output.Id != "expertise_bonus_reference"))
+                CloseTo(PreviewValue(resolved, slot, "duration_seconds"), rank == 30 ? 234 : 181.8, 1e-10);
+                foreach (var output in baseline.ActiveSkillPreviews[slot].Outputs.Where(output => output.Id != "duration_seconds"))
                 {
                     var got = PreviewValue(resolved, slot, output.Id);
                     Assert.True(got == output.Value, $"grade {rank} changed unrelated {output.Id}: {got} != {output.Value}");
@@ -204,10 +211,30 @@ public sealed class SkillExpertiseTests
         }
     }
 
+    /// <summary>The Leech Hive's repair takes Skill Damage as its damage does, and the Blackout Seeker's damage Explosive Damage (skill-formulas.candidate.1), ordinary and overcharged.</summary>
+    [Theory]
+    [InlineData("skill_leech_hive", "repair", "skill_damage", .6)]
+    [InlineData("skill_leech_hive", "overcharge_repair", "skill_damage", .6)]
+    [InlineData("skill_leech_hive", "repair", "total_skill_damage", .2)]
+    [InlineData("skill_leech_hive", "repair", "repair_skills", 0)]
+    [InlineData("skill_blackout_seeker", "damage", "explosive_damage", .35)]
+    [InlineData("skill_blackout_seeker", "overcharge_damage", "explosive_damage", .35)]
+    public void ASkillsValueTakesItsBonus(string skill, string output, string stat, double gain)
+    {
+        var context = Context(("overcharge_damage_preview", "1"), ("overcharge_healing_preview", "1"));
+        double Value(double bonus)
+        {
+            var compiled = WithSkillModifiers(_ => true, ("skill_tier", 6), (stat, bonus));
+            return PreviewValue(BuildResolver.Resolve(compiled, BuildSnapshot.Create(compiled.Pack).WithActiveSkillSelection("skill_slot_1", skill), context), "skill_slot_1", output);
+        }
+        CloseTo(Value(gain > 0 ? gain : .5) / Value(0), 1 + gain, 1e-12);
+        if ((skill, output, stat) == ("skill_leech_hive", "repair", "skill_damage")) { CloseTo(Value(.6), 866_426, 1); }
+    }
+
     /// <summary>
     /// G330: the Restorer duration source comparison, only with its flag, adds the grade to the skill-mod pool (not
-    /// multiplicatively) over the 180 s base with Skill Duration, and changes no ordinary or Overcharge duration,
-    /// other skill or stat.
+    /// multiplicatively) over the 180 s base with Skill Duration, and changes no other skill or stat. Without Nanite the ordinary
+    /// duration is the same; the Overcharge one takes the grade and no mod.
     /// </summary>
     [Fact]
     public void G330RestorerDurationSourcePoolAndVisibility()
@@ -239,9 +266,8 @@ public sealed class SkillExpertiseTests
                 if (rank == 1) { CloseTo(got.Value - gradeZeroSource, 1.8 * 1.3, 1e-10); }
                 Assert.False(rank > 0 && Math.Abs(got.Value - (180 * (1 + .042) * (1 + (rank * .01)) * 1.3)) < 1e-5, $"{label}: appears multiplicative inside the skill-mod pool: {got}");
                 CloseTo(resolved.Calculation.Stats.Of("effective_skill_duration"), .3, 1e-12);
-                Assert.True(PreviewValue(resolved, slot, "duration_seconds") == PreviewValue(baseline, slot, "duration_seconds"), $"{label}: changed ordinary duration");
-                var baselineOvercharge = BuildResolver.Resolve(compiled, modded, Context(("overcharge_lifetime_preview", "1")));
-                Assert.True(PreviewValue(resolved, slot, "overcharge_duration_seconds") == PreviewValue(baselineOvercharge, slot, "overcharge_duration_seconds"), $"{label}: changed Overcharge duration");
+                CloseTo(PreviewValue(resolved, slot, "duration_seconds"), got.Value, 1e-10);
+                CloseTo(PreviewValue(resolved, slot, "overcharge_duration_seconds"), 180 * (1 + (rank * .01)) * 1.3, 1e-10);
                 Assert.True(SkillOutput(resolved, other, RestorerDurationSourceOutput) is null, $"{label}: Restorer comparison leaked to the other skill slot");
                 Assert.True(SameStats(resolved.Calculation.Stats, baseline.Calculation.Stats), $"{label}: Restorer comparison changed player stats");
                 NoErrors(resolved);
@@ -274,7 +300,7 @@ public sealed class SkillExpertiseTests
                 CloseTo(comparison.Calculation.Stats.Of("nanite_duration_reduction"), reduction, 1e-12);
                 CloseTo(comparison.Calculation.Stats.Of("effective_skill_duration"), .08, 1e-12);
                 CloseTo(PreviewValue(comparison, slot, RestorerDurationSourceOutput), 180 * 1.3 * 1.08, 1e-12);
-                CloseTo(PreviewValue(comparison, slot, "duration_seconds"), 180 * 1.08 * (1 - reduction), 1e-10);
+                CloseTo(PreviewValue(comparison, slot, "duration_seconds"), 180 * 1.3 * 1.08 * (1 - reduction), 1e-10);
                 Assert.True(PreviewValue(comparison, slot, "duration_seconds") == PreviewValue(ordinary, slot, "duration_seconds"), $"{label}: comparison context changed ordinary Ortiz duration");
             }
         }

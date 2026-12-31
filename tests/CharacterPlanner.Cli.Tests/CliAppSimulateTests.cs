@@ -153,6 +153,7 @@ public sealed partial class CliAppTests
     [InlineData("""{"armorKits":11,"armorKitAtPercent":50}""", "'armorKits'")]
     [InlineData("""{"armorKits":3,"armorKitAtPercent":101}""", "'armorKitAtPercent'")]
     [InlineData("""{"armorKits":3}""", "'armorKits' and 'armorKitAtPercent' together")]
+    [InlineData("""{"instantKits":true}""", "'instantKits' needs 'armorKits'")]
     [InlineData("""{"enemiesShrink":"yes"}""", "'enemiesShrink'")]
     [InlineData("""{"enemiesAtOnce":11}""", "'enemiesAtOnce'")]
     [InlineData("""{"mode":"\uD800"}""", "not valid Unicode")]
@@ -322,6 +323,10 @@ public sealed partial class CliAppTests
             WriteSimulateOptions("""{"mode":"random","duration":120,"seed":1,"driveSimpleBuffs":true,"includeIncoming":true,"armorKits":3,"armorKitAtPercent":50}"""), "--context", context);
         Assert.Equal(CliApp.Success, run.ExitCode);
         Assert.True(run.Json.GetProperty("result").GetProperty("incoming").GetProperty("armorKitsUsed").GetDouble() > 0);
+        var instant = await RunAsync("build", "simulate", CommittedDivision, build, "--options",
+            WriteSimulateOptions("""{"mode":"random","duration":120,"seed":1,"driveSimpleBuffs":true,"includeIncoming":true,"armorKits":3,"armorKitAtPercent":50,"instantKits":true}"""), "--context", context);
+        Assert.Equal(CliApp.Success, instant.ExitCode);
+        Assert.Contains(instant.Json.GetProperty("result").GetProperty("limitations").EnumerateArray(), note => note.GetString()!.StartsWith("Assumed instant armor kits: 3 carried", StringComparison.Ordinal));
     }
 
     [Fact]

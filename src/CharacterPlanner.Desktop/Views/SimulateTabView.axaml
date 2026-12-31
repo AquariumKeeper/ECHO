@@ -61,7 +61,7 @@
         <TextBlock Grid.Row="16" Text="Armor kits" VerticalAlignment="Center" />
         <TextBox Grid.Row="16" Grid.Column="1" Name="ArmorKitsBox" Text="{Binding ArmorKits}" PlaceholderText="none"
                  AutomationProperties.Name="Armor kits"
-                 ToolTip.Tip="The armor kits you carry, 1 to 10, with no refills. A kit stops your weapon while it's used, and hits make that longer; going down cancels it. Needs incoming fire and talent triggers, and Use a kit below. A build with Survivalist, Firewall or Hackstep Protocol, which replace the kit, is refused" />
+                 ToolTip.Tip="The armor kits you carry, 1 to 10, with no refills. A kit stops your weapon while it's used, and hits make that longer; going down cancels it. Needs incoming fire and talent triggers, and Use a kit below. With Extracellular Matrix Mesh (Firewall) or Distributed Repair (Survivalist) a kit repairs over the seconds after its use. With Hackstep Protocol its ability is the kit, and these are used as instant kits while it cools" />
         <TextBlock Grid.Row="17" Text="Use a kit below (% armor)" VerticalAlignment="Center" />
         <TextBox Grid.Row="17" Grid.Column="1" Name="ArmorKitAtPercentBox" Text="{Binding ArmorKitAtPercent}" PlaceholderText="none"
                  AutomationProperties.Name="Use a kit below (% armor)"
@@ -138,6 +138,8 @@
                 ToolTip.Tip="With a cover cycle: the peek time is spent in the open, shooting, where enemy fire lands at its normal chance and in-cover effects are off; the fight starts behind cover. Gear like Umbra Initiative builds stacks this way" />
       <CheckBox Name="HoldReloadBox" Content="Hold reloads until empty" IsChecked="{Binding HoldReload}"
                 ToolTip.Tip="With a cover cycle: a magazine with rounds left isn't reloaded behind cover, so the weapon reloads only once it's empty. Talents like Frenzy need that, but the reload often falls while you could be shooting, so compare both. Off, every stay behind cover tops it up" />
+      <CheckBox Name="InstantKitsBox" Content="Use instant armor kits" IsChecked="{Binding InstantKits}"
+                ToolTip.Tip="With Armor kits: each is used as an instant kit (a double press). It repairs a quarter of what a normal kit does, but at once, without stopping your weapon or waiting for cover, at most once every 5 seconds. Off, normal kits are used" />
       <CheckBox Name="EnemiesShrinkBox" Content="Enemies run out" IsChecked="{Binding EnemiesShrink}"
                 ToolTip.Tip="With Enemies at once: Targets to clear says how many enemies there are in all. The next joins until none are left, then fire falls with each kill" />
       <CheckBox Name="CaptureEventsBox" Content="Capture first-fight events" IsChecked="{Binding CaptureEvents}" />

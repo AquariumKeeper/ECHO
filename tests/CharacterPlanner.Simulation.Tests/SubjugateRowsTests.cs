@@ -33,7 +33,7 @@ public sealed class SubjugateRowsTests : FightTests
     [Theory]
     [InlineData(Seeker, Howl, "4", "0", 464_734, 558_514, 0.91, 0.90)]
     [InlineData(Seeker, Howl, "6", "0", 554_836, 701_411, 0.91, 0.90)]
-    [InlineData(Leech, Gas, "4", "0", 488_743, 559_692, 0.80, 0.47)]
+    [InlineData(Leech, Gas, "4", "0", 489_123, 559_092, 0.80, 0.47)]
     [InlineData(Howl, Trophy, "4", "0", 454_733, 514_805, 0.70, 0.60)]
     [InlineData(Seeker, Trap, "4", "0", 461_566, 502_586, 0.83, 0.17)]
     // The setting at 1 holds a stack all fight, above the 60% the fight counts.
@@ -99,7 +99,7 @@ public sealed class SubjugateRowsTests : FightTests
     [Theory]
     [InlineData(Howl, Turret, 500_865, 530_829, 0.60)]
     [InlineData(Seeker, Turret, 507_671, 550_743, 0.83)]
-    [InlineData(Gas, Turret, 514_676, 545_984, 0.67)]
+    [InlineData(Gas, Turret, 514_205, 547_304, 0.67)]
     [InlineData(Trophy, Turret, 497_633, 515_057, 0.33)]
     [InlineData(Leech, Turret, 517_698, 533_408, 0.33)]
     [InlineData(Trap, Turret, 498_084, 506_898, 0.17)]

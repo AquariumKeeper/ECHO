@@ -37,8 +37,7 @@ public sealed class PartyEffectTests
     [Fact]
     public void ManualGiverScopeEvaluatesOnlyTheSuppliedStats()
     {
-        var talent = Compiled.Pack.Talents[0];
-        var values = PartyEffectSelection.Evaluate(Compiled, talent, talent.AllyEffects[0], new EvaluationScope { Stats = ImmutableDictionary<string, double>.Empty.Add("armor", 2500) });
+        var values = PartyEffectSelection.Evaluate(Compiled, AllyEffectSource.Of(Compiled.Pack.Talents[0]).First(), new EvaluationScope { Stats = ImmutableDictionary<string, double>.Empty.Add("armor", 2500) });
         Assert.Equal(new[] { new AllyModifier("damage", 3), new AllyModifier("armor", 250) }, values);
     }
 
