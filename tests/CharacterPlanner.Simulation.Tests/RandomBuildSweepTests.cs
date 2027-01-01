@@ -222,15 +222,13 @@ public sealed class RandomBuildSweepTests : FightTests
         Parallel.For(from, from + count, new ParallelOptions { CancellationToken = TestContext.Current.CancellationToken }, seed =>
         {
             var (pack, build, context, options, retarget) = Case(seed, committed, throwing);
-            // The Artillery Turret's bleed runs on between its shells, which is right only while they come faster than it ends.
-            context = context.Remove("artillery_shell_interval_seconds");
             DummyFightResult Fight(double duration) =>
                 DummyWeaponSimulator.RunAgainstTargets(pack, build, context, options with { Duration = duration, Iterations = 1, CaptureFirstFightEvents = true }, retarget);
             DummyFightResult brief, longer;
             try { (brief, longer) = (Fight(options.Duration), Fight(options.Duration * 1.37)); }
             catch (SimulationException) { return; }
             Interlocked.Increment(ref ran);
-            if ((StartsOff(brief, longer, build.ActiveSkillSelections.ContainsValue("skill_artillery_turret")) ?? DoesNotAddUp(brief)) is { } problem) { wrong.Add($"seed {seed}: {problem}"); }
+            if ((StartsOff(brief, longer) ?? DoesNotAddUp(brief)) is { } problem) { wrong.Add($"seed {seed}: {problem}"); }
         });
         Assert.True(wrong.IsEmpty, string.Join(Environment.NewLine, wrong.Take(10)));
         Assert.True(ran > count / 2, $"{ran} of {count} ran");
@@ -239,7 +237,7 @@ public sealed class RandomBuildSweepTests : FightTests
     private static bool Off(double one, double other) => Math.Abs(one - other) > 1e-6 * Math.Max(1, Math.Abs(other));
 
     // Where the longer fight's events part from the shorter one's, or null.
-    private static string? StartsOff(DummyFightResult brief, DummyFightResult longer, bool shells)
+    private static string? StartsOff(DummyFightResult brief, DummyFightResult longer)
     {
         // A tick is cut at the fight's end, so what comes at that moment can differ.
         var end = brief.Duration - 1e-6;
@@ -249,10 +247,9 @@ public sealed class RandomBuildSweepTests : FightTests
             if (brief.TraceTruncated && index == mine.Length) { return null; }
             var (one, other) = (mine.ElementAtOrDefault(index), its.ElementAtOrDefault(index));
             if (one is not null && other is not null && one with { Damage = 0 } == other with { Damage = 0 } && !Off(one.Damage, other.Damage)) { continue; }
-            // No grenade is thrown that wouldn't leave the hand in time; and an enemy arriving after the fight's last shell doesn't bleed, where one
-            // arriving with a shell to come does (2 s apart).
+            // No grenade is thrown that wouldn't leave the hand in time.
             var at = Math.Min(one?.Time ?? end, other?.Time ?? end);
-            if (other?.Kind == DummyEventKind.GrenadeThrown && at > end - 0.76 || shells && at > end - 2) { return null; }
+            if (other?.Kind == DummyEventKind.GrenadeThrown && at > end - 0.76) { return null; }
             return $"event {index} of {brief.Duration} s: {one} against {other} in the longer fight";
         }
         return null;
@@ -289,6 +286,173 @@ public sealed class RandomBuildSweepTests : FightTests
             ("health repaired", Sum(DummyEventKind.HealthRepaired), fight.Incoming?.HealthRepaired)
         ];
         foreach (var (what, events, result) in totals) { if (result is { } value && Off(events, value)) { return $"{what}: {events} from the events, {value} in the result"; } }
+        return null;
+    }
+
+    /// <summary>
+    /// A fight's events come in an order that can happen: nothing is shot, reloaded or thrown while the hands are busy or the player is down, and
+    /// nothing lands on an enemy that's dead.
+    /// </summary>
+    [Fact]
+    public void AFightsEventsComeInAPossibleOrder()
+    {
+        var (from, count) = (Setting("RANDOM_SWEEP_FROM", 0), Setting("RANDOM_SWEEP_COUNT", 500));
+        var (committed, throwing) = (CommittedPack(), SweepGrenadePack());
+        var wrong = new ConcurrentBag<string>();
+        var ran = 0;
+        Parallel.For(from, from + count, new ParallelOptions { CancellationToken = TestContext.Current.CancellationToken }, seed =>
+        {
+            var (pack, build, context, options, retarget) = Case(seed, committed, throwing);
+            DummyFightResult fight;
+            try { fight = DummyWeaponSimulator.RunAgainstTargets(pack, build, context, options with { Iterations = 1, CaptureFirstFightEvents = true }, retarget); }
+            catch (SimulationException) { return; }
+            Interlocked.Increment(ref ran);
+            if (OutOfOrder(fight, options) is { } problem) { wrong.Add($"seed {seed}: {problem}"); }
+        });
+        Assert.True(wrong.IsEmpty, string.Join(Environment.NewLine, wrong.Take(10)));
+        Assert.True(ran > count / 2, $"{ran} of {count} ran");
+    }
+
+    // Stretches from one event to the next that ends it, or to the trace's end.
+    private static List<(double From, double To, string What)> Stretches(DummyFightResult fight, string what, DummyEventKind starts, params DummyEventKind[] ends)
+    {
+        var stretches = new List<(double From, double To, string What)>();
+        double? start = null;
+        foreach (var entry in fight.FirstFightEvents)
+        {
+            if (start is { } began && ends.Contains(entry.Kind)) { stretches.Add((began, entry.Time, what)); start = null; }
+            else if (entry.Kind == starts) { start ??= entry.Time; }
+        }
+        if (start is { } open) { stretches.Add((open, fight.Duration, what)); }
+        return stretches;
+    }
+
+    // The first event inside a stretch that rules it out, or null. Events at a stretch's own ends can come in either order.
+    private static string? OutOfOrder(DummyFightResult fight, DummyFightOptions options)
+    {
+        const double Slack = 1e-6;
+        var reloads = Stretches(fight, "a reload", DummyEventKind.ReloadStarted, DummyEventKind.ReloadCompleted, DummyEventKind.Downed);
+        var swaps = Stretches(fight, "a swap", DummyEventKind.SwapStarted, DummyEventKind.SwapCompleted, DummyEventKind.Downed);
+        var kits = Stretches(fight, "a kit's use", DummyEventKind.ArmorKitStarted, DummyEventKind.ArmorKitUsed, DummyEventKind.KitAbilityUsed, DummyEventKind.Downed);
+        var downs = Stretches(fight, "a down", DummyEventKind.Downed, DummyEventKind.Revived);
+        // A shield is down until it's first raised, and from each break to the next raise.
+        var broken = Stretches(fight, "a stretch with no shield up", DummyEventKind.ShieldBreak, DummyEventKind.ShieldRaised);
+        if (fight.FirstFightEvents.FirstOrDefault(entry => entry.Kind == DummyEventKind.ShieldRaised) is { } raised) { broken.Add((-1, raised.Time, "the time before the shield is raised")); }
+        // Armor that broke is gone until something repairs it.
+        double? bare = null;
+        foreach (var entry in fight.FirstFightEvents)
+        {
+            if (entry.Kind == DummyEventKind.ArmorBreak)
+            {
+                if (bare is { } since) { return $"{entry} with nothing repaired since the break at {since} s"; }
+                bare = entry.Time;
+            }
+            else if (entry.Kind is DummyEventKind.ArmorRepaired or DummyEventKind.SkillRepair or DummyEventKind.ArmorKitUsed or DummyEventKind.Revived) { bare = null; }
+        }
+        // A down no revive follows ends the fight.
+        if (fight.Incoming?.DownedFraction == 1 && fight.FirstFightEvents.Last(entry => entry.Kind is DummyEventKind.Downed or DummyEventKind.Died).Time is var last &&
+            fight.FirstFightEvents.FirstOrDefault(entry => entry.Time > last + Slack) is { } after) { return $"{after} after the fight ended at {last} s"; }
+        var gaps = options.EnemiesAtOnce is null ? Stretches(fight, "a gap with no enemy", DummyEventKind.Kill, DummyEventKind.TargetArrived) : [];
+        string? Inside(IEnumerable<(double From, double To, string What)> stretches, params DummyEventKind[] kinds)
+        {
+            foreach (var (from, to, what) in stretches)
+            {
+                if (fight.FirstFightEvents.FirstOrDefault(entry => kinds.Contains(entry.Kind) && entry.Time > from + Slack && entry.Time < to - Slack) is { } entry)
+                { return $"{entry} in {what} from {from} to {to} s"; }
+            }
+            return null;
+        }
+        return Inside([.. reloads, .. swaps, .. kits], DummyEventKind.Shot, DummyEventKind.ReloadStarted, DummyEventKind.SwapStarted, DummyEventKind.GrenadeThrown)
+            ?? Inside([.. reloads, .. swaps], DummyEventKind.ArmorKitStarted)
+            ?? Inside(broken, DummyEventKind.ShieldHit, DummyEventKind.ShieldBreak, DummyEventKind.ShieldDrained)
+            ?? Inside(downs, DummyEventKind.Shot, DummyEventKind.ReloadStarted, DummyEventKind.ReloadCompleted, DummyEventKind.SwapStarted, DummyEventKind.SwapCompleted, DummyEventKind.ArmorKitStarted,
+                DummyEventKind.ArmorKitUsed, DummyEventKind.GrenadeThrown, DummyEventKind.ShieldHit, DummyEventKind.ArmorBreak, DummyEventKind.ArmorRepaired, DummyEventKind.SkillRepair)
+            ?? Inside(gaps, DummyEventKind.Shot, DummyEventKind.SkillImpact, DummyEventKind.SkillTick, DummyEventKind.BurnTick, DummyEventKind.BleedTick, DummyEventKind.PoisonTick, DummyEventKind.TalentTick,
+                DummyEventKind.Kill, DummyEventKind.EnemyMarked, DummyEventKind.OutrightKill);
+    }
+
+    /// <summary>
+    /// Two ways to set the same fight give the same fight: a sequence of the one target, distances that are all the fight's own, each skill used when
+    /// ready, a grenade due after the end, or a weapon that's never drawn left out.
+    /// </summary>
+    [Fact]
+    public void SettingsThatMeanTheSameGiveTheSameFight()
+    {
+        var (from, count) = (Setting("RANDOM_SWEEP_FROM", 0), Setting("RANDOM_SWEEP_COUNT", 200));
+        var (committed, throwing) = (CommittedPack(), SweepGrenadePack());
+        var wrong = new ConcurrentBag<string>();
+        var compared = new ConcurrentBag<string>();
+        Parallel.For(from, from + count, new ParallelOptions { CancellationToken = TestContext.Current.CancellationToken }, seed =>
+        {
+            var (pack, build, context, options, retarget) = Case(seed, committed, throwing);
+            options = options with { CaptureFirstFightEvents = true };
+            DummyFightResult? Fight(BuildSnapshot built, DummyFightOptions chosen)
+            {
+                try { return DummyWeaponSimulator.RunAgainstTargets(pack, built, context, chosen, retarget); }
+                catch (SimulationException) { return null; }
+            }
+            if (Fight(build, options) is not { } plain) { return; }
+            foreach (var (what, built, chosen) in SameFights(pack.Pack, build, context, options))
+            {
+                // A sequence's fire has no one schedule, so damage over time isn't cut at its shots.
+                if (!chosen.TargetSequence.SequenceEqual(options.TargetSequence) && plain.FirstFightEvents.Any(entry => entry.Kind == DummyEventKind.SkillTick)) { continue; }
+                if (Fight(built, chosen) is not { } other) { continue; }
+                compared.Add(what);
+                if (Differs(plain, other) is { } problem) { wrong.Add($"seed {seed}, {what}: {problem}"); }
+            }
+        });
+        Assert.True(wrong.IsEmpty, string.Join(Environment.NewLine, wrong.Order(StringComparer.Ordinal).Take(10)));
+        // Each way was compared in a good share of them.
+        var counts = compared.CountBy(what => what).ToDictionary();
+        foreach (var what in Ways) { Assert.True(counts.GetValueOrDefault(what) > count / 10, $"{what}: {counts.GetValueOrDefault(what)} of {count} compared"); }
+    }
+
+    private static readonly string[] Ways = ["targets to clear", "a weapon never drawn left out", "one target in sequence", "its distance as every target's", "skills used when ready", "a grenade after the end"];
+
+    // Talents that carry a bonus from the holstered weapon to the one in hand, by the user's setting.
+    private static readonly string[] Carried = ["weapon_talent_back_and_forth", "weapon_talent_perfect_back_and_forth", "weapon_talent_finisher", "weapon_talent_perfect_finisher", "weapon_talent_busy_little_bee"];
+
+    // Other ways to set this fight, each with what it is.
+    private static IEnumerable<(string What, BuildSnapshot Build, DummyFightOptions Options)> SameFights(GamePack game, BuildSnapshot build,
+        ImmutableDictionary<string, string> context, DummyFightOptions options)
+    {
+        if (options.ClearKills is null) { yield return (Ways[0], build, options with { ClearKills = 7 }); }
+        if (options.Rotation is null)
+        {
+            var hand = context.GetValueOrDefault(GamePack.WeaponSlotSelector, "primary_weapon");
+            var idle = new[] { "primary_weapon", "secondary_weapon", "sidearm" }.FirstOrDefault(slot => slot != hand && build.Equipment.GetValueOrDefault(slot, "").Length > 0 &&
+                build.TalentSelections.GetValueOrDefault(slot)?.Values.Any(Carried.Contains) != true);
+            if (idle is not null) { yield return (Ways[1], build.WithEquipment(idle, ""), options); }
+        }
+        if (!options.DriveSimpleBuffs) { yield break; }
+        if (options.TargetSequence.IsEmpty && int.TryParse(context.GetValueOrDefault(DummyFightOptions.TargetProfileInput), out var profile) && profile > 0)
+        { yield return (Ways[2], build, options with { TargetSequence = [profile, profile] }); }
+        if (options.TargetDistances.IsEmpty && options.Distance is { } metres) { yield return (Ways[3], build, options with { TargetDistances = [metres, metres] }); }
+        if (options.IncludeSkills && options.SkillUse.IsEmpty && !build.ActiveSkillSelections.IsEmpty)
+        { yield return (Ways[4], build, options with { SkillUse = build.ActiveSkillSelections.Keys.ToImmutableDictionary(slot => slot, _ => new SkillUseCondition()) }); }
+        if (options.Grenade is null && !options.IncludeShield)
+        {
+            yield return (Ways[5], build, options with
+            { Grenade = game.Simulation.Grenades[0].Id, GrenadeUse = new() { When = SkillUseCondition.AfterSeconds, Seconds = options.Duration + 1 } });
+        }
+    }
+
+    // Where two fights' events or totals part, or null.
+    private static string? Differs(DummyFightResult one, DummyFightResult other)
+    {
+        for (var index = 0; index < Math.Max(one.FirstFightEvents.Length, other.FirstFightEvents.Length); index++)
+        {
+            var (mine, its) = (one.FirstFightEvents.ElementAtOrDefault(index), other.FirstFightEvents.ElementAtOrDefault(index));
+            if (mine is null || its is null || Math.Abs(mine.Time - its.Time) > 1e-6 || mine.Kind != its.Kind || Off(mine.Damage, its.Damage)) { return $"event {index}: {mine} against {its}"; }
+        }
+        foreach (var (what, mine, its) in new (string, double?, double?)[]
+        {
+            ("total DPS", (one.TotalDps ?? one.WeaponDps).Mean, (other.TotalDps ?? other.WeaponDps).Mean), ("skill DPS", one.SkillDps?.Total.Mean ?? 0, other.SkillDps?.Total.Mean ?? 0),
+            ("status DPS", one.StatusDps?.Mean ?? 0, other.StatusDps?.Mean ?? 0), ("kills", one.Kills, other.Kills), ("shots", one.ShotsFired, other.ShotsFired),
+            ("damage taken", one.Incoming?.DamageTaken, other.Incoming?.DamageTaken), ("downs", one.Incoming?.DownedFraction, other.Incoming?.DownedFraction)
+        }) { if (mine is null != its is null || mine is { } first && its is { } second && Off(first, second)) { return $"{what}: {mine} against {its}"; } }
+        foreach (var (key, uptime) in one.TimedTriggerUptime)
+        { if (!other.TimedTriggerUptime.TryGetValue(key, out var its) || Off(uptime.Seconds, its.Seconds)) { return $"{key}: {uptime} against {other.TimedTriggerUptime.GetValueOrDefault(key)}"; } }
         return null;
     }
 

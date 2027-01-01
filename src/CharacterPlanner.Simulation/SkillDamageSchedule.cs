@@ -196,6 +196,12 @@ public sealed class SkillDamageSchedule
         /// <summary>The share of an impact an enemy this far from where it lands takes: its area's share within the radius, none beyond.</summary>
         public double ReachShare(double distance) => distance > Area + 1e-9 ? 0 : AreaShare(distance);
 
+        /// <summary>
+        /// Whether each of a use's impacts puts its own status on (the Artillery Turret's shells): it runs one application from the impact that
+        /// landed, so an enemy arriving between two has none yet, and it lapses between impacts further apart than it lasts.
+        /// </summary>
+        public bool StatusByImpact => StatusRate > 0 && HasImpact && Impacts > 1 && ImpactInterval > 0 && Window <= 0;
+
         /// <summary>The use deployed at this time, in a fight of this length, whose impacts end with it.</summary>
         public SkillUse UseAt(double time, double duration)
         {
@@ -522,7 +528,7 @@ public sealed class SkillDamageSchedule
             yield return new(use.Time + index * use.RepairEvery, 0, use.Slot, SkillDamageKind.RepairCheck, use.Time);
         }
         foreach (var batch in Batches(use, use.WindowEnd, use.Rate, SkillDamageKind.ContinuousWindow, cancellationToken, use.HasRate)) { yield return batch; }
-        foreach (var batch in Batches(use, use.StatusEnd, use.StatusRate, SkillDamageKind.StatusDot, cancellationToken)) { yield return batch; }
+        foreach (var batch in Batches(use, use.StatusEnd, use.StatusRate, SkillDamageKind.StatusDot, cancellationToken, impacts: use.Impacts)) { yield return batch; }
     }
 
     /// <summary>
@@ -546,15 +552,19 @@ public sealed class SkillDamageSchedule
         foreach (var batch in Batches(use with { Time = statusFrom }, statusTo, use.StatusRate, SkillDamageKind.StatusDot, cancellationToken)) { yield return batch; }
     }
 
-    private static IEnumerable<SkillDamageEvent> Batches(SkillUse use, double end, double rate, SkillDamageKind kind, CancellationToken cancellationToken, bool zeroed = false)
+    private static IEnumerable<SkillDamageEvent> Batches(SkillUse use, double end, double rate, SkillDamageKind kind, CancellationToken cancellationToken, bool zeroed = false, double impacts = 1)
     {
         if (rate == 0 && !zeroed) { yield break; }
         var previous = use.Time;
+        var impact = 1d;
         while (previous < end)
         {
             cancellationToken.ThrowIfCancellationRequested();
             // Split at integer boundaries too, keeping each batch inside a timeline bucket.
             var next = Math.Min(end, Math.Min(previous + 0.1, Math.Floor(previous) + 1));
+            // And at each spaced impact, which puts the status on from there.
+            while (impact < impacts && use.Time + impact * use.ImpactInterval <= previous) { impact++; }
+            if (impact < impacts) { next = Math.Min(next, use.Time + impact * use.ImpactInterval); }
             if (next <= previous) { throw new SimulationException("time-not-advancing", "Skill tick cannot advance time"); }
             yield return new(next, rate * (next - previous), use.Slot, kind, previous);
             previous = next;
@@ -584,7 +594,7 @@ public sealed class SkillDamageSchedule
             // A delayed repair is an event of its own beside each impact (ADR 0030).
             var impactEvents = (plan.HasImpact ? plan.Impacts > 1 ? Math.Min(plan.Impacts, Math.Ceiling(duration / plan.ImpactInterval)) : 1 : 0) * (plan.RepairDelay > 0 && plan.ImpactRepair > 0 ? 2 : 1);
             var checks = plan.RepairEvery > 0 ? Math.Ceiling(Math.Min(plan.Window, duration) / plan.RepairEvery) : 0;
-            events += uses * (impactEvents + checks + Math.Ceiling(window * 10) + Math.Ceiling(window)) + boundaries.Length * Math.Ceiling(window / plan.Cycle);
+            events += uses * (impactEvents + checks + Math.Ceiling(window * 10) + Math.Ceiling(window) + (plan.StatusByImpact ? impactEvents : 0)) + boundaries.Length * Math.Ceiling(window / plan.Cycle);
             // A hive's pulses while holstered run on the fight's own grid (ADR 0031 stage 2c).
             if (plan.HolsteredEvery > 0) { events += Math.Ceiling(duration / plan.HolsteredEvery); }
         }

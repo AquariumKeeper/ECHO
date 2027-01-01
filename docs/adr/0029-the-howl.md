@@ -60,7 +60,8 @@ Veteran, Elite, Named) and its health and armor; fights have no Guardians. Skill
    - **Built** (2026-11-21): `simulation.skills` rules take `armorOnly`, `impactDelay`, `farImpactDelay` with `farFrom`, and
      `cooldownAfter` (PACK_SCHEMA_V2.md). An armor-only impact stops at armor on every enemy it reaches. A use's effects all land
      the delay after it, the far delay when the fight's one enemy distance is beyond `farFrom`; the cooldown counts from the use,
-     plus `cooldownAfter`. With per-target distances the near delay holds, and the result says so. Tests run The Howl on test
+     plus `cooldownAfter`. With per-target distances the near delay holds, unless they're all the same
+     (2026-12-31), and the result says so. Tests run The Howl on test
      rows without its shock or kill: nothing on an enemy without armor, 0.5 s later at 20 m than at 10 m, uses 36.2 s apart.
    - **The outright kill, built** (2026-11-21): `simulation.skills` rules take `killChance`, `killProfiles` and `killDelay`
      (PACK_SCHEMA_V2.md). After the hit, each enemy the impact reached whose profile is listed and whose health is below full

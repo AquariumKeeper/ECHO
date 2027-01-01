@@ -26,6 +26,8 @@ public sealed class TargetStatuses
     internal HashSet<string> SkillWaits { get; } = new(StringComparer.Ordinal);
     // How long one application of a skill's own status lasts, for a copy on another enemy (ADR 0015).
     internal Dictionary<string, double> SkillSpans { get; } = new(StringComparer.Ordinal);
+    // When each slot's last impact that puts its own status on landed here, until the stretch that starts from it applies it.
+    internal Dictionary<string, double> SkillImpacts { get; } = new(StringComparer.Ordinal);
     // Which skill put each skill-held status on here (ADR 0047), and until when its own applications hold it: another skill's applying while it's on
     // extend the status but not this, so once the owner's would have lapsed, the next skill applying takes it, as its report would go on.
     internal Dictionary<string, (string Skill, double Until)> SkillOwners { get; } = new(StringComparer.Ordinal);
@@ -506,13 +508,25 @@ public sealed class StatusTriggerState
             return 0;
         }
         newlyOn = !on | held.SkillWaits.Remove(status);
-        // ADR 0075: a use the enemy resists ends its status before its ticks do, and deals none past that.
-        var end = held.Resistances is null ? time : Math.Min(time, held.FromSkills.GetValueOrDefault(status));
+        // A use the enemy resists ends its status before its ticks do (ADR 0075), as one does whose impacts are further apart than it lasts;
+        // it deals none past that.
+        var end = Math.Min(time, held.FromSkills.GetValueOrDefault(status));
         var from = Math.Max(Math.Max(start, talent), held.SkillDealt.GetValueOrDefault(status));
         // A stretch of rounding alone deals nothing; the next one starts where this would have.
         if (end - from < 1e-9) { return 0; }
         held.SkillDealt[status] = end;
         return held.SkillRates[status] * (length?.Invoke(from, end) ?? end - from);
+    }
+
+    /// <summary>A slot's impact landed on the current target, to put its status on there from now.</summary>
+    internal void NoteSkillImpact(string slot, double time) => held.SkillImpacts[slot] = time;
+
+    /// <summary>The impact a stretch from <paramref name="from"/> puts the slot's status on for: the last to land here by then, once; null for none.</summary>
+    internal double? TakeSkillImpact(string slot, double from)
+    {
+        if (!held.SkillImpacts.TryGetValue(slot, out var at) || at > from) { return null; }
+        held.SkillImpacts.Remove(slot);
+        return at;
     }
 
     /// <summary>
@@ -664,6 +678,7 @@ public sealed class StatusTriggerState
         held.SkillDealt.Clear();
         held.SkillWaits.Clear();
         held.SkillSpans.Clear();
+        held.SkillImpacts.Clear();
         held.CopyRates.Clear();
         held.ResistanceCuts.Clear();
         held.StartResists.Clear();

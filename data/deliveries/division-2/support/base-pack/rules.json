@@ -2452,9 +2452,9 @@
     {
       "id": "explosive_delivery_damage",
       "name": "Explosive Delivery Damage",
-      "description": "One Explosive Delivery explosion's damage at its centre: the concussion grenade's damage, 2120 x the status tick skill curve x (1 + grenade damage, Atomize and explosive damage bonuses), x 25% at skill tier 0 rising by 12.5% a tier to 100% at tier 6. About 1,406,880 at tier 6 with no bonuses. Overcharge doesn't raise it past tier 6. Excludes concussion-only grenade bonuses (none in the pack), target resistances and armor routing. Fights with skills and talent triggers read it; static and preview results don't. Fights multiply it by the share each enemy takes: half for Hunters, Rogue Agents and Aaron Keener (enemy_target_explosive_damage_factor, inferred; R286, R288).",
+      "description": "One Explosive Delivery explosion's damage at its centre: the concussion grenade's damage, 2120 x the status tick skill curve x (1 + grenade damage, Atomize and explosive damage bonuses), x 25% at skill tier 0 rising by 12.5% a tier to 100% at tier 6. About 1,406,880 at tier 6 with no bonuses. Half tiers from Prototype cores count (inferred), and so does Overcharge below tier 6. Past tier 6 it stays at 100%: whether the source's mapping stops there isn't in the data (R239). Excludes concussion-only grenade bonuses (none in the pack), target resistances and armor routing. Fights with skills and talent triggers read it; static and preview results don't. Fights multiply it by the share each enemy takes: half for Hunters, Rogue Agents and Aaron Keener (enemy_target_explosive_damage_factor, inferred; R286, R288).",
       "format": "integer",
-      "formula": "2120 * status_tick_skill_curve * max(0, 1 + grenade_damage + augment_atomize + explosive_damage) * (0.25 + 0.125 * min(6, max(0, floor(skill_tier))))"
+      "formula": "2120 * status_tick_skill_curve * max(0, 1 + grenade_damage + augment_atomize + explosive_damage) * (0.25 + 0.125 * min(6, max(0, skill_tier) + max(0, skill_overcharge)))"
     },
     {
       "id": "augment_efficiency",
@@ -53625,7 +53625,7 @@
           "Damage to the player: whether the explosion can hurt its owner isn't in the data (R239 section 6).",
           "Whether the explosion can crit or stagger isn't in the data (R239 sections 5 and 6).",
           "Skills fights don't play yet (the Remote Pulse) count once they do.",
-          "The repeats' lives: fights take Overclock's fixed seconds where a use's window isn't the skill's life (R217), so a trap repeats for its full 60 s or 80 s although its mine ends when it fires (R239 section 4, inference).",
+          "The repeats' lives: the Sniper and Artillery Turrets and the Leech Hive repeat until 2 s after their last charge; the seekers and traps keep Overclock's fixed seconds (R217), so a trap repeats for its full 60 s or 80 s although its mine ends when it fires (R239 section 4, inference).",
           "The PvP values: 2 s, 4 m, 40% to 100%, every 10 s."
         ],
         "evidence": "R239_SOURCE_REVIEW.md (as Explosive Delivery's, and the repeats every 5 s at the skill's position while it runs); R242_HANDOFF.md: simulation.skillExplosions with every 5 (planner ADR 0067, PR #607); R286_SOURCE_REVIEW.md section 5: the explosion is BLAST damage, so Hunters, Rogue Agents and Keener take half (inferred), which fights play from 2026-12-23 (R288)"
@@ -55172,7 +55172,7 @@
         "status": "partial",
         "omits": [
           "the range in fights: your own turrets, hives, Repair Trap, Smart Cover, Remote Pulse, Mender Seeker and following drones are taken as within 5 m of you wherever they are (the owner's decision, R291), and skills that go to the enemy never count",
-          "the agents' lives fights fix (inferences): the Sniper Turret 8 s, the Artillery Turret 6 s and the Leech Hive 4 s at base charges and the assumed intervals",
+          "the agents' lives in fights (inferences): the Sniper and Artillery Turrets and the Leech Hive follow their run, to 2 s after the last charge at the pack's intervals (the Artillery's is assumed)",
           "the agent's start at the use, not after its deploy animation, and the source's check once a second, which can lag by up to 1 s both ways",
           "skills fights don't play, which set no agent there"
         ],
@@ -55213,7 +55213,7 @@
         "status": "partial",
         "omits": [
           "the range in fights: your own turrets, hives, Repair Trap, Smart Cover, Remote Pulse, Mender Seeker and following drones are taken as within 10 m of you wherever they are (the owner's decision, R291), and skills that go to the enemy never count",
-          "the agents' lives fights fix (inferences): the Sniper Turret 8 s, the Artillery Turret 6 s and the Leech Hive 4 s at base charges and the assumed intervals",
+          "the agents' lives in fights (inferences): the Sniper and Artillery Turrets and the Leech Hive follow their run, to 2 s after the last charge at the pack's intervals (the Artillery's is assumed)",
           "the agent's start at the use, not after its deploy animation, and the source's check once a second, which can lag by up to 1 s both ways",
           "skills fights don't play, which set no agent there"
         ],
@@ -55896,7 +55896,7 @@
       "coverage": {
         "status": "partial",
         "omits": [
-          "Riot Foam's ensnare and the Blackout Seeker's blind: fights count them as the player's, where the source wasn't read (the owner's call, inf; IN_GAME_CHECKS R212 item 4)",
+          "Riot Foam's ensnare: its script names no source, so it's read as the player's, who runs the script (inf; TIER_READS_SOURCE_REVIEW.md section 3; IN_GAME_CHECKS R212 item 4), as fights count it",
           "a second application while the bonus runs: the source allows one instance and can't say whether it restarts, refills or is dropped; fights restart the key without refilling the armor (ADR 0020; IN_GAME_CHECKS R212 items 3 and 5)",
           "the early end: the source ends the bonus at the first 0.5 s check that finds the recipient's bonus armor used up; fights hold the key its 10 s, which changes no result as the armor is spent",
           "the range: the source finds friendlies within the range of the enemy the status went on; fights read that enemy's distance from the player, and a fight without distances takes the range as met (IN_GAME_CHECKS R212 item 6)",
@@ -55939,7 +55939,7 @@
       "coverage": {
         "status": "partial",
         "omits": [
-          "Riot Foam's ensnare and the Blackout Seeker's blind: fights count them as the player's, where the source wasn't read (the owner's call, inf; IN_GAME_CHECKS R212 item 4)",
+          "Riot Foam's ensnare: its script names no source, so it's read as the player's, who runs the script (inf; TIER_READS_SOURCE_REVIEW.md section 3; IN_GAME_CHECKS R212 item 4), as fights count it",
           "a second application while the bonus runs: the source allows one instance and can't say whether it restarts, refills or is dropped; fights restart the key without refilling the armor (ADR 0020; IN_GAME_CHECKS R212 items 3 and 5)",
           "the early end: the source ends the bonus at the first 0.5 s check that finds the recipient's bonus armor used up; fights hold the key its 10 s, which changes no result as the armor is spent",
           "the range: the source finds friendlies within the range of the enemy the status went on; fights read that enemy's distance from the player, and a fight without distances takes the range as met (IN_GAME_CHECKS R212 item 6)",
@@ -56045,13 +56045,13 @@
         "status": "partial",
         "omits": [
           "the range: the player is taken as within range of the agent, where the source measures from the agent every 0.5 s; allies (the ally effect serves party results)",
-          "the agents' lives fights fix (inferences): the Sniper Turret 8 s, the Artillery Turret 6 s and the Leech Hive 4 s at base charges and the assumed intervals; the Explosive and Blackout Seekers 3.3 s and the Airburst 2.3 s at 15 m; the fireflies 1.45 s, one target at 15 m; the Cluster Seeker 0.1 s after its release; the traps their base durations (60 s, the Corrosive 80 s), as untriggered mines last; the Bombardier Drone from its first bomb's landing to its death 0.75 s after its last drop, following its run (1 s at its base 3 bombs, 3.25 s at tier 6's 9), the 0.5 s from the use to the first landing and its flight to the run's start left out (R250, R252)",
+          "the agents' lives fights fix (inferences): the Sniper and Artillery Turrets and the Leech Hive follow their run, to 2 s after the last charge at the pack's intervals (the Artillery's is assumed); the Explosive and Blackout Seekers 3.3 s and the Airburst 2.3 s at 15 m; the fireflies 1.45 s, one target at 15 m; the Cluster Seeker 0.1 s after its release; the traps their base durations (60 s, the Corrosive 80 s), as untriggered mines last; the Bombardier Drone from its first bomb's landing to its death 0.75 s after its last drop, following its run (1 s at its base 3 bombs, 3.25 s at tier 6's 9), the 0.5 s from the use to the first landing and its flight to the run's start left out (R250, R252); the Gas Bomber's drone 1 s from its first cloud's start to its death, its flight and first 0.5 s left out",
           "the agent's start at the use, not after its deploy animation (R216 open item 2)",
           "each slot's one agent: several trap mines, or a Cluster Seeker's small seekers, count as one (R216 open items 3 and 4)",
           "the cut's rate: fights take the text's cut once a second; the source's 0.5 s passes may cut twice, and two agents running may each cut (R213, inference)",
           "stocked charges and a broken shield (native), and no cut while the player is down",
-          "thrown grenades and Smart Cover's own listener (R216 open items 5 and 6)",
-          "the Gas Bomber Drone (its drone's life wasn't read), and skills fights don't play, which set no agent there",
+          "whether Smart Cover counts twice, since the source also hears it through a listener of its own (R213, R217); thrown grenades set no skill agent (R271, inference)",
+          "skills fights don't play, which set no agent there",
           "the PvP values (PvP: 2 m, +25%, 0.2 s)"
         ],
         "evidence": "R213_SOURCE_REVIEW.md section 3: each skill agent's 0.5 s pass within P0_radius 7 m gives WeaponReloadTimeMSModBonus +25% for 5 s and ReduceActiveSkillCooldowns 0.2 s; R216_HANDOFF.md section 4 and R207_SKILL_AGENTS.md: which skills set an agent and how long it lasts; simulation.skillAgents (ADR 0056); R250_HANDOFF.md and R252_HANDOFF.md: the Bombardier Drone's run and death"
@@ -56090,13 +56090,13 @@
         "status": "partial",
         "omits": [
           "the range: the player is taken as within range of the agent, where the source measures from the agent every 0.5 s; allies (the ally effect serves party results)",
-          "the agents' lives fights fix (inferences): the Sniper Turret 8 s, the Artillery Turret 6 s and the Leech Hive 4 s at base charges and the assumed intervals; the Explosive and Blackout Seekers 3.3 s and the Airburst 2.3 s at 15 m; the fireflies 1.45 s, one target at 15 m; the Cluster Seeker 0.1 s after its release; the traps their base durations (60 s, the Corrosive 80 s), as untriggered mines last; the Bombardier Drone from its first bomb's landing to its death 0.75 s after its last drop, following its run (1 s at its base 3 bombs, 3.25 s at tier 6's 9), the 0.5 s from the use to the first landing and its flight to the run's start left out (R250, R252)",
+          "the agents' lives fights fix (inferences): the Sniper and Artillery Turrets and the Leech Hive follow their run, to 2 s after the last charge at the pack's intervals (the Artillery's is assumed); the Explosive and Blackout Seekers 3.3 s and the Airburst 2.3 s at 15 m; the fireflies 1.45 s, one target at 15 m; the Cluster Seeker 0.1 s after its release; the traps their base durations (60 s, the Corrosive 80 s), as untriggered mines last; the Bombardier Drone from its first bomb's landing to its death 0.75 s after its last drop, following its run (1 s at its base 3 bombs, 3.25 s at tier 6's 9), the 0.5 s from the use to the first landing and its flight to the run's start left out (R250, R252); the Gas Bomber's drone 1 s from its first cloud's start to its death, its flight and first 0.5 s left out",
           "the agent's start at the use, not after its deploy animation (R216 open item 2)",
           "each slot's one agent: several trap mines, or a Cluster Seeker's small seekers, count as one (R216 open items 3 and 4)",
           "the cut's rate: fights take the text's cut once a second; the source's 0.5 s passes may cut twice, and two agents running may each cut (R213, inference)",
           "stocked charges and a broken shield (native), and no cut while the player is down",
-          "thrown grenades and Smart Cover's own listener (R216 open items 5 and 6)",
-          "the Gas Bomber Drone (its drone's life wasn't read), and skills fights don't play, which set no agent there",
+          "whether Smart Cover counts twice, since the source also hears it through a listener of its own (R213, R217); thrown grenades set no skill agent (R271, inference)",
+          "skills fights don't play, which set no agent there",
           "the PvP values (PvP: 4 m, +30%, 0.6 s)"
         ],
         "evidence": "R213_SOURCE_REVIEW.md section 3: each skill agent's 0.5 s pass within P0_radius 15 m gives WeaponReloadTimeMSModBonus +30% for 5 s and ReduceActiveSkillCooldowns 0.6 s; R216_HANDOFF.md section 4 and R207_SKILL_AGENTS.md: which skills set an agent and how long it lasts; simulation.skillAgents (ADR 0056); R250_HANDOFF.md and R252_HANDOFF.md: the Bombardier Drone's run and death"
@@ -56860,10 +56860,9 @@
       "coverage": {
         "status": "partial",
         "omits": [
-          "the bonus attributes' rounding to a tenth (R184): fights read Status Effects as the pack resolves it",
-          "Bleeding Edge's bleed wasn't traced (R184 section 7); fights take it as the default bleed"
+          "the bonus attributes' rounding to a tenth (R184): fights read Status Effects as the pack resolves it"
         ],
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); R184_SOURCE_REVIEW.md section 7: its bonuses in Bleed Tick Damage, statusDamage's durationBonus and the three skills' bleed brackets"
+        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); R184_SOURCE_REVIEW.md section 7: its bonuses in Bleed Tick Damage, statusDamage's durationBonus and the three skills' bleed brackets; TIER_READS_SOURCE_REVIEW.md section 4: Bleeding Edge's bleed is the default bleed, so both bonuses reach it"
       }
     },
     {
@@ -57174,7 +57173,7 @@
         "omits": [
           "a second and third ally's Bond on you: a party keeps only the strongest of the same bonus, where the source most likely adds each (ARMORED_MARKS_SOURCE_REVIEW.md section 3, inf)",
           "the range in fights: your own turrets, hives, Repair Trap, Smart Cover, Remote Pulse, Mender Seeker and following drones are taken as within 10 m of you wherever they are (the owner's decision, R291), and skills that go to the enemy never count",
-          "the agents' lives fights fix (inferences): the Sniper Turret 8 s, the Artillery Turret 6 s and the Leech Hive 4 s at base charges and the assumed intervals",
+          "the agents' lives in fights (inferences): the Sniper and Artillery Turrets and the Leech Hive follow their run, to 2 s after the last charge at the pack's intervals (the Artillery's is assumed)",
           "the agent's start at the use, not after its deploy animation, and the source's check once a second, which can lag by up to 1 s both ways",
           "skills fights don't play, which set no agent there"
         ],
@@ -57564,7 +57563,7 @@
           "the PvP values (8%, or 14% with Tactical Superiority; 50%, or 80% with the backpack, within 10 m)",
           "two wearers: one instance a member, so they don't stack (inf)",
           "the 100 m range, the UI buff and the repair's radius display",
-          "skills whose damage lacks the bonus in the source: the Gas Bomber Drone's poison, the Leech Hive, the Tech Hive and the Precision Smart Cover's damage (R201 section 2); fights give total skill damage to every skill",
+          "skills whose damage lacks the bonus in the source: the Gas Bomber Drone's poison, the Tech Hive and the Precision Smart Cover's damage (R201 section 2); fights give total skill damage to every skill",
           "fights under enemy fire without talent triggers, and static and preview results: the bonus follows the At full armor setting"
         ],
         "evidence": "R201_SOURCE_REVIEW.md sections 1 to 3: the 0.5 s passes, the full-armor test, the damage listener, the values and the allies' terms; simulation.armorPasses and the built-in full_armor drive the bonus in fights under enemy fire (ADR 0050)"
@@ -58384,12 +58383,12 @@
         {
           "stat": "hive_skill_haste",
           "op": "flat",
-          "value": "0.15 * min(7, min(6, max(0, floor(skill_tier))) + max(0, floor(skill_overcharge)))"
+          "value": "0.15 * min(7, min(6, max(0, skill_tier)) + max(0, skill_overcharge))"
         }
       ],
       "coverage": {
         "status": "partial",
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); R167_HANDOFF.md: 0.15 x SkillPowerHiveFinal, which Overcharge takes to 7, in every hive's cooldown",
+        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); R167_HANDOFF.md: 0.15 x SkillPowerHiveFinal, which Overcharge takes to 7, in every hive's cooldown; TIER_READS_SOURCE_REVIEW.md section 1: SkillPowerHiveFinal holds half tiers (read as 1.5 for a Prototype core, inferred)",
         "omits": [
           "Overcharge from detonating a hive",
           "refreshing skill cooldowns by detonating a hive"
@@ -61420,12 +61419,12 @@
         {
           "stat": "weapon_damage",
           "op": "flat",
-          "value": "0.075 * min(6, max(0, floor(skill_tier + skill_overcharge)))"
+          "value": "0.075 * min(7, min(6, max(0, skill_tier)) + max(0, skill_overcharge))"
         }
       ],
       "coverage": {
         "status": "complete",
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta)"
+        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); TIER_READS_SOURCE_REVIEW.md sections 1 and 2: 0.075 x SkillPowerFinal, which Overcharge takes to 7 and which holds half tiers (read as 1.5 for a Prototype core, inferred)"
       }
     },
     {
@@ -62510,7 +62509,7 @@
             {
               "stat": "skill_efficiency",
               "op": "flat",
-              "value": "0.1 * min(max(skill_tier + skill_overcharge, 0), 6)"
+              "value": "0.1 * min(7, min(6, max(0, skill_tier)) + max(0, skill_overcharge))"
             },
             {
               "stat": "party_bonus_armor",
@@ -62531,10 +62530,9 @@
           "the mark in fights: it needs an ally's damage, and fights model no allies, so they keep your setting (the party list leaves the wearer out, section 2)",
           "the armor kit every 60 s in combat, for you and your allies: fights carry the kits you give them and make none",
           "that the wearer gets none of the bonuses for allies is read from the party list (section 2) and the text; not checked in game (IN_GAME_CHECKS, Y8S4 gear)",
-          "whether Overcharge counts as a Skill Tier for the Skill Efficiency: taken as for Empathic Resolve, up to 6 (inference)",
           "the PvP values (15%; 3%, 75%, 10%)"
         ],
-        "evidence": "Y8S4_GEAR_SOURCE_REVIEW.md sections 1 and 2: the mark is a multiplicative damage-taken modifier on the enemy, any source type, limited to the wearer; the bonuses run on the party list without the wearer"
+        "evidence": "Y8S4_GEAR_SOURCE_REVIEW.md sections 1 and 2: the mark is a multiplicative damage-taken modifier on the enemy, any source type, limited to the wearer; the bonuses run on the party list without the wearer; TIER_READS_SOURCE_REVIEW.md section 2: the Skill Efficiency is 0.1 x SkillPowerFinal, which Overcharge takes to 7"
       }
     },
     {
@@ -75743,7 +75741,8 @@
           "id": "cooldown_seconds",
           "name": "Cooldown",
           "format": "decimal",
-          "formula": "1 + effective_skill_haste > 0 ? 30 / (1 + effective_skill_haste) : 0"
+          "formula": "1 + effective_skill_haste > 0 ? 30 / (1 + effective_skill_haste) : 0",
+          "description": "drone_gas_bomber_cooldown_Final: base 30 s, divided by one plus Skill Haste. It starts when the drone dies, 1.5 s after its first bomb, and fights count from there."
         },
         {
           "id": "damage",

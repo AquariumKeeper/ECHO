@@ -35,16 +35,16 @@ public sealed class ProducerDeliveryTests
     [Fact]
     public void AdoptedDeliveryMatchesItsPinnedManifestAndEveryOutput()
     {
-        Assert.Equal("dc94f0dd228b778daad6f0e14012b9ea8a758fd3e34fccd0ac6f06a48a1b6751", Hash(Path.Combine(Pack, "manifest.json")));
-        Assert.Equal("fde918a9bf1d74c5171237aed34a38e008bfbf29cb2292efffe9cc6de4791a63", Hash(Path.Combine(Delivery, "assembly.json")));
+        Assert.Equal("e45d8140aa72297e25f66af27480956b024a17310120129ebb826ee2f06388a3", Hash(Path.Combine(Pack, "manifest.json")));
+        Assert.Equal("af353882d492a527d15c9a119e8e6a6c08e1d3efd62530f1f1c885729fc9920f", Hash(Path.Combine(Delivery, "assembly.json")));
         using var assembly = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Delivery, "assembly.json")));
         Assert.True(assembly.RootElement.GetProperty("complete_pack_assembled").GetBoolean());
         Assert.False(assembly.RootElement.GetProperty("complete_native_source_derivation").GetBoolean());
         var outputs = assembly.RootElement.GetProperty("outputs").EnumerateObject().ToArray();
-        Assert.Equal(41, outputs.Length);
+        Assert.Equal(35, outputs.Length);
         var evidence = outputs.Where(output => output.Name.StartsWith(Evidence, StringComparison.Ordinal)).ToArray();
-        Assert.Equal(16, evidence.Length);
-        Assert.Equal("2b5d16e296eb88663865ad1c4bbd10014c3269e926f6e6283ce8250465d4ddb9",
+        Assert.Equal(10, evidence.Length);
+        Assert.Equal("b26a0bb84b2a7d06e159a2a2f8ece467bc6f06db538bcba9d32ac681d3ca7f40",
             evidence.Single(output => output.Name == Evidence + "packet.json").Value.GetProperty("sha256").GetString());
         var adopted = outputs.Except(evidence).ToArray();
         foreach (var output in adopted)
@@ -69,12 +69,12 @@ public sealed class ProducerDeliveryTests
         using var report = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Delivery, "reports", "talent-overlay.json")));
         var root = report.RootElement;
         Assert.True(root.GetProperty("ok").GetBoolean());
-        Assert.Equal("dc94f0dd228b778daad6f0e14012b9ea8a758fd3e34fccd0ac6f06a48a1b6751", root.GetProperty("pack_manifest_sha256").GetString());
-        // This sits on the adopted shield-skills.candidate.1.
-        Assert.Equal("ba9428ebb305ed0a323f09aac2bf0959872d89afac97ebe6500f67d4eeaea725", root.GetProperty("base_manifest_sha256").GetString());
+        Assert.Equal("e45d8140aa72297e25f66af27480956b024a17310120129ebb826ee2f06388a3", root.GetProperty("pack_manifest_sha256").GetString());
+        // This sits on the adopted tier-reads.candidate.1.
+        Assert.Equal("24a180ecda6b705e21131f0e3302d8d205401bea1fdfc9257001ddce0af73573", root.GetProperty("base_manifest_sha256").GetString());
         Assert.Equal(Hash(Path.Combine(Delivery, "overlay-plan.json")), root.GetProperty("overlay_plan_sha256").GetString());
-        // When four skills' uses end: three fight rules, seven agent rows, seven talents' notes and the Gas Bomber's cooldown tile.
-        Assert.Equal(18, root.GetProperty("changes").GetArrayLength());
+        // Skills' average DPS on the sheet: three corrected, seven new; and two sets' Increased Threat.
+        Assert.Equal(12, root.GetProperty("changes").GetArrayLength());
         Assert.True(root.GetProperty("assets_sha256_unchanged").GetBoolean());
         Assert.True(root.GetProperty("presentation_and_share_bytes_unchanged").GetBoolean());
         // Every row of these collections that differs from the base or is new is one the plan names, and every one it names does; a row is gone exactly when the

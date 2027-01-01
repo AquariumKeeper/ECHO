@@ -142,7 +142,8 @@ public sealed class SkillViewModelTests : IDisposable
     [Theory]
     [InlineData("skill_assault_turret", "Skill 1 DPS · Assault Turret", "Average DPS over Its Cooldown")]
     [InlineData("skill_bulwark_shield", "Skill 1 · Bulwark Shield", "Shield health")]
-    [InlineData("skill_striker_drone", "Skill 1 DPS · Striker Drone", "Skill timing data pending")]
+    [InlineData("skill_striker_drone", "Skill 1 DPS · Striker Drone", "Average DPS over Its Cooldown")]
+    [InlineData("skill_demolisher_firefly", "Skill 1 DPS · Demolisher Firefly", "Skill timing data pending")]
     [InlineData("skill_scanner_pulse", "Skill 1 DPS · Scanner Pulse", "This skill has no modeled damage")]
     public async Task EachSkillSlotHasAHeadlineTile(string skill, string label, string detail)
     {

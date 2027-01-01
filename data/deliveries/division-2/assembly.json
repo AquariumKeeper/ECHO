@@ -1,108 +1,84 @@
 {
   "format": "shade-tech.planner-v2-assembly",
   "version": 1,
-  "plan_sha256": "99cf4f4e6bebf9e94ac716ae8911853f07916aa2854017adfed9593595b2b96c",
-  "pack_manifest_sha256": "dc94f0dd228b778daad6f0e14012b9ea8a758fd3e34fccd0ac6f06a48a1b6751",
+  "plan_sha256": "35776f65a1ed5ddd655e8fa2a8879707052e3edba8773fc08b473216272846c9",
+  "pack_manifest_sha256": "e45d8140aa72297e25f66af27480956b024a17310120129ebb826ee2f06388a3",
   "complete_pack_assembled": true,
   "complete_native_source_derivation": false,
   "consumer_accepted": false,
   "runtime_verified": false,
   "outputs": {
     "support/base-pack/manifest.json": {
-      "sha256": "ba9428ebb305ed0a323f09aac2bf0959872d89afac97ebe6500f67d4eeaea725",
-      "bytes": 1827
+      "sha256": "24a180ecda6b705e21131f0e3302d8d205401bea1fdfc9257001ddce0af73573",
+      "bytes": 1824
     },
     "support/base-pack/presentation.json": {
       "sha256": "9098eff537e35d3bf8f4817af08c9ad7ddd111741753452938299bd23da65009",
       "bytes": 20220
     },
     "support/base-pack/provenance.md": {
-      "sha256": "dbfd3d01e1e053bdde5ff17f143a3ae90a488b0ec8bafa3792ca9f01b7b20151",
-      "bytes": 384352
+      "sha256": "8c93b6112d2a40fc84116e77a4d609c2d6300910b0a511d5e607d315c486615d",
+      "bytes": 386341
     },
     "support/base-pack/share-codes.json": {
       "sha256": "7ad28718e2f57edbee9512fcbe778df324b3a931ccccf976efaeeb7fa02c4087",
       "bytes": 209
     },
     "support/base-pack/simulation.json": {
-      "sha256": "c25a8acf4712e9b047b963db398dc0181439c2ea28ca73186459873d49c7e9fb",
-      "bytes": 138835
+      "sha256": "e6cb3f8f4294322bf014a98e25d4d3028757af5a909758d11a8f3288d7c2037c",
+      "bytes": 138601
     },
     "support/base-pack/rules.json": {
-      "sha256": "78abb7851f0cc337da9afdc9d0afec44fda7e30ec0771bff36a80832f54223d8",
-      "bytes": 3023677
+      "sha256": "c3dbc32218537ed6b437f022fc87e9c4ae821c46acb5047687406d9e7e757517",
+      "bytes": 3024892
     },
     "support/evidence/packet.json": {
-      "sha256": "2b5d16e296eb88663865ad1c4bbd10014c3269e926f6e6283ce8250465d4ddb9",
-      "bytes": 2438
+      "sha256": "b26a0bb84b2a7d06e159a2a2f8ece467bc6f06db538bcba9d32ac681d3ca7f40",
+      "bytes": 1396
     },
-    "support/evidence/docs/R134_SOURCE_REVIEW.md": {
-      "sha256": "785814e794e4f9d999ef41e9e71c004e7d0cca607735e421c8fe557dffa85679",
-      "bytes": 16677
+    "support/evidence/docs/R131_SOURCE_REVIEW.md": {
+      "sha256": "b8b6630f1afe867975df70ad62186c7de8292ebf3181ec4e63e5b96b8013a370",
+      "bytes": 12783
     },
     "support/evidence/docs/R144_SOURCE_REVIEW.md": {
       "sha256": "a506f01d405a5d84b32c6511164a50807951b1d897bfd51b4db366dd2a223cd5",
       "bytes": 11526
     },
-    "support/evidence/docs/R271_SOURCE_REVIEW.md": {
-      "sha256": "be116be609f1ce1019794ee8b0905b0867112e559f9c3d585373fcbf2d340502",
-      "bytes": 13898
+    "support/evidence/docs/R145_HANDOFF.md": {
+      "sha256": "317290172a332b7a8335dc09e05006f52ecca098d0821960f3b0a1f09d29cba9",
+      "bytes": 3678
+    },
+    "support/evidence/docs/R250_HANDOFF.md": {
+      "sha256": "6a6bb94dacd292459063261b8860a70ca82d05689e45fea1ea0d7d7242f34970",
+      "bytes": 18061
+    },
+    "support/evidence/docs/R66_R69_SOURCE_REVIEW.md": {
+      "sha256": "1f4b05142134335b673c259ce9c7228575768297402859ce2f60eeb82904577a",
+      "bytes": 3188
+    },
+    "support/evidence/docs/SHEET_DPS_SOURCE_REVIEW.md": {
+      "sha256": "0b766da705167f3001b1470a221478622b4f11403dee6849e0699df6a2a09e43",
+      "bytes": 4590
     },
     "support/evidence/docs/SKILL_ENDS_SOURCE_REVIEW.md": {
       "sha256": "e78a499cde5c6dc5b949bb5b07c8a21d26cf19f0d3cf16d47e0717d53b651238",
       "bytes": 3991
     },
-    "support/evidence/docs/SNIPER_TURRET_SOURCE_REVIEW.md": {
-      "sha256": "ad65ce2fae4ba9fdfb20f7c679f95f1217eadf4f2fa0eb184930475389b74424",
-      "bytes": 2252
+    "support/evidence/sources/gear_set_h.mgearset": {
+      "sha256": "698b633a9d19510719fc87a2a8d45f3016d71ba1c4141a9a9f29654aa9c9b627",
+      "bytes": 4649
     },
-    "support/evidence/docs/UPDATE_6691917_SOURCE_REVIEW.md": {
-      "sha256": "c5b7667dd36d8b3aa01dd94f7a6a6f219a5fe1c4ee958e466566c8c7f8994aab",
-      "bytes": 11594
-    },
-    "support/evidence/sources/gas_bomber_drone_grenade_drop.mskillscriptgraph": {
-      "sha256": "f772857d459a32693fb67a4eca8cdf109d27fe6d9408d73f83c929036f2e960b",
-      "bytes": 6496
-    },
-    "support/evidence/sources/npc_drone_gas_bomb_update.mcompoundnode": {
-      "sha256": "04bca8628570e6ab300133c6f5ff4aaeb90b5f0ab5e72978ba27c6232a7ee1b5",
-      "bytes": 12290
-    },
-    "support/evidence/sources/player_drone_gas.mnpc": {
-      "sha256": "7e0b8b3bc6f570591a38b9685f136ef545ac0d996771a1b2c481c489c68a43db",
-      "bytes": 1052
-    },
-    "support/evidence/sources/player_skill_dictionary.mdict": {
-      "sha256": "f338ba01d8cffdf96bb593716dac3a9b9726b7a8674b86e83d3476bbd715f100",
-      "bytes": 594518
-    },
-    "support/evidence/sources/skill_kill_object_or_start_cooldown.mcompoundnode": {
-      "sha256": "59fd34b149ef84a427e75b51da314c3af08fc44aaa35e52eb1d28b4019652da8",
-      "bytes": 5157
-    },
-    "support/evidence/sources/skill_player_drone_bombardier.mskillscriptgraph": {
-      "sha256": "420264ddb28dc781add0e208560cad1aef9e436eb9bdf1cff7aeb1cee6fff6de",
-      "bytes": 39360
-    },
-    "support/evidence/sources/skill_player_hive_deploy.mskillscriptgraph": {
-      "sha256": "224acda16ad203cc6d5acaee457507a430ac75ece586bdcdd005e11fc86c645b",
-      "bytes": 74774
-    },
-    "support/evidence/sources/skill_player_turret_mortar.mskillscriptgraph": {
-      "sha256": "e9761aac91c45be2f6ba37e77b2c31d3527544772ceaefd17eb1a6210686e374",
-      "bytes": 24839
-    },
-    "support/evidence/sources/skill_player_turret_sniper.mskillscriptgraph": {
-      "sha256": "c10d7ef8582fe8c8c0f74000c65029759636952f0e6abf872664b6e3816fdda2",
-      "bytes": 33609
+    "support/evidence/sources/gear_set_s.mgearset": {
+      "sha256": "e293aa3f62dc4a18886ec9f61b1a050e7bce914fe4ed71c61c6d1fe3890a7b8c",
+      "bytes": 3841
     },
     "pack/presentation.json": {
       "sha256": "9098eff537e35d3bf8f4817af08c9ad7ddd111741753452938299bd23da65009",
       "bytes": 20220
     },
     "pack/provenance.md": {
-      "sha256": "c069d18af96ddd9bf0f54dde74b3f017f0d55eaf4aeea50034116bbefa1c76b7",
-      "bytes": 385342
+      "sha256": "d1e362431503f5bbdc235d3c65af805f58f6701d836c483f0011b00e5b8905ce",
+      "bytes": 387340
     },
     "pack/share-codes.json": {
       "sha256": "7ad28718e2f57edbee9512fcbe778df324b3a931ccccf976efaeeb7fa02c4087",
@@ -113,12 +89,12 @@
       "bytes": 138601
     },
     "pack/rules.json": {
-      "sha256": "521b870c076538f52d73d20a564a5135a29176f5e0c56780bf94de3cf7ac35b2",
-      "bytes": 3024389
+      "sha256": "e81e8234d52fb6cd7f5e91768bf0cba5c397b60a557f99c5427f01520ce359fa",
+      "bytes": 3034449
     },
     "pack/manifest.json": {
-      "sha256": "dc94f0dd228b778daad6f0e14012b9ea8a758fd3e34fccd0ac6f06a48a1b6751",
-      "bytes": 1824
+      "sha256": "e45d8140aa72297e25f66af27480956b024a17310120129ebb826ee2f06388a3",
+      "bytes": 1823
     },
     "pack/assets/original-slots/slot_backpack.png": {
       "sha256": "15fb7788e61616847dccd71a085ca69423201a0347f6b250b9cffee77bb621b4",
@@ -153,24 +129,24 @@
       "bytes": 1712
     },
     "overlay-plan.json": {
-      "sha256": "38450455e5a5687deae66cfeb6fb52b8d1ac9a7ae147a478741565be996c959d",
-      "bytes": 101265
+      "sha256": "2315cbd6e0aee04aa16cd5113e75e8375c3e0fa92ef5b2e1e33655357f66fc90",
+      "bytes": 340866
     },
     "support/intermediate-manifest.json": {
-      "sha256": "3828aab310c33513557d6d344753670c08f08413222679356b9c030eab9f37a8",
-      "bytes": 1831
+      "sha256": "79794bdafb457d0a0a089f353e1ea63a2e9e145eba790ce5baeca303efa92424",
+      "bytes": 1828
     },
     "reports/artwork.json": {
-      "sha256": "a37aa121adc68b279f6d37e86def893dda44345160eff462e6295755f7c10484",
+      "sha256": "dad81250666ad2efb0d94a11a12aba18902281bbb2ba813fee200e814a4132dc",
       "bytes": 11813
     },
     "composition-plan.json": {
-      "sha256": "99cf4f4e6bebf9e94ac716ae8911853f07916aa2854017adfed9593595b2b96c",
-      "bytes": 510
+      "sha256": "35776f65a1ed5ddd655e8fa2a8879707052e3edba8773fc08b473216272846c9",
+      "bytes": 509
     },
     "reports/talent-overlay.json": {
-      "sha256": "9385d5c93d37c1ec912fca36352e5ff34321b928f33fd93368903eaa59cbecb3",
-      "bytes": 102211
+      "sha256": "78a80ab81f807294faf485489d752c3c6f06c5789f1f46f46e360cbf30e1c021",
+      "bytes": 341726
     }
   }
 }

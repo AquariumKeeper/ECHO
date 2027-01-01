@@ -53,11 +53,13 @@ public sealed class SkillEndsRowsTests : FightTests
     [InlineData(Sniper, "companion", true, 612_259, 645_222, 421_357, 438_610)]
     [InlineData(Sniper, "bond", true, 608_622, 658_866, 434_691, 487_702)]
     [InlineData(Sniper, "perfect_explosive_delivery", true, 678_173, 749_603, 441_484, 494_777)]
-    [InlineData(Artillery, "tag_team", false, 356_976, 338_841, 232_064, 218_891)]
-    [InlineData(Artillery, "overclock", true, 475_349, 485_120, 304_838, 311_418)]
-    [InlineData(Artillery, "companion", true, 475_958, 496_146, 306_514, 316_989)]
-    [InlineData(Artillery, "bond", true, 525_953, 563_996, 312_244, 331_995)]
-    [InlineData(Artillery, "perfect_explosive_delivery", true, 576_129, 642_547, 313_544, 350_700)]
+    // ShadeTech's figures for it had a shell's bleed on enemies no shell had hit yet: 338,841, 485,120, 496,146, 563,996 and 642,547, and on
+    // Heroic 311,418, 316,989, 331,995 and 350,700.
+    [InlineData(Artillery, "tag_team", false, 356_976, 338_687, 232_064, 218_891)]
+    [InlineData(Artillery, "overclock", true, 475_349, 484_035, 304_838, 311_398)]
+    [InlineData(Artillery, "companion", true, 475_958, 494_918, 306_514, 316_973)]
+    [InlineData(Artillery, "bond", true, 525_953, 562_849, 312_244, 331_969)]
+    [InlineData(Artillery, "perfect_explosive_delivery", true, 576_129, 641_437, 313_544, 350_687)]
     [InlineData(Leech, "overclock", true, 399_855, 402_415, 314_552, 316_709)]
     [InlineData(Leech, "companion", true, 396_304, 400_040, 314_225, 318_694)]
     [InlineData(Leech, "perfect_explosive_delivery", true, 421_158, 426_595, 322_209, 334_570)]

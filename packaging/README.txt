@@ -1,4 +1,4 @@
-Character Planner 0.2.0-beta.15 — tester release
+Character Planner 0.2.0-beta.16 — tester release
 
 To start, double-click CharacterPlanner.Desktop.exe. It opens the build editor; its
 Simulate tab runs combat simulations against targets, with optional enemy fire,
@@ -26,92 +26,67 @@ original slot images by Shade-Tech contributors (MIT); the app draws its own sym
 for talents, skills, specializations and items. release-manifest.json lists every
 file in this archive with its SHA-256.
 
-New since 0.2.0-beta.14. As before, damaging skills in a fight with "Drive talent
-triggers" need "Enemies fire back" too:
-- "Use instant armor kits" on the Simulate tab, with "Armor kits" and "Use a kit below (%
-  armor)": each kit is a double press, which repairs 25% of your armor at once, without
-  stopping your weapon or waiting for cover, at most once every 5 s. It's off by default.
-  With ten kits and light fire it did 23% more damage than normal kits in our tests, but
-  you went down in 74% of the fights, not 29%. With three kits or heavy fire it did less.
-- Fights with armor kits run with Firewall and Survivalist. Extracellular Matrix Mesh
-  repairs over 10 s and Distributed Repair over 5 s, but not with instant kits.
-- Fights without enemy fire run with Vigilance, Unbreakable, their Perfects, Ablative
-  Nano-Plating, Rebalance and Vicious Cycle, which they refused. What needs you to be hit
-  never happens there, and the result says so.
-- The Party tab offers four tactical links: Demolitionist, Sharpshooter, Survivalist and
-  Firewall. Once ticked, a link counts for every hit, whether its condition holds or not,
-  but Demolitionist's only while "Target Out of Cover" on the Assumptions tab is on. Use
-  "Re-read" on members you added before.
-- The Mender Seeker (Payload and Drive) and the Sniper Turret (Targeting) take a Cooldown
-  mod roll.
-- A Prototype Skill Haste roll can be up to 18%, where 15% was the most.
-- "While a talent rule is on", under "Use Skill 1 when" and "Use Skill 2 when" on the
-  Simulate tab, offers only talents the chosen fight can turn on.
-- "Companion: your own skill near" and "Bond: your own skill near" on the Assumptions tab
-  give those bonuses outside fights.
-- Fixed: an empty weapon slot could show another weapon's stats, and the Simulate tab could
-  keep showing a problem you had already solved on the Build tab.
+Changes since 0.2.0-beta.15 that move Build DPS and Build Time to Kill. Fights don't read
+these numbers, so none of this moves a fight:
+- Seven skills have an "Average DPS over Its Cooldown" now. Before, Build DPS and Build Time
+  to Kill counted nothing for them. At Skill Tier 0, and at tier 6, with no other bonuses:
+  - Striker Drone: 205,283 and 451,623
+  - Gas Bomber: 43,820 and 53,932
+  - Bombardier Drone: 42,572 and 62,784
+  - Leech Hive: 31,107 and 155,832
+  - Blackout Seeker: 16,591 and 33,181
+  - Shrapnel Trap: 5,440 and 52,220
+  - Corrosive Trap: 1,397 and 10,059
+  Their tiles said "Skill timing data pending" before. Don't compare Build DPS with numbers
+  you noted in an earlier beta: an ACR with six Aegis pieces and a Striker Drone goes from
+  345,767 to 551,050. The Demolisher Firefly and The Howl still have no average.
+- The Incinerator Turret's average is 27% higher, because it left out the burn after the
+  turret stops. The Stinger Hive's is 42% higher at tier 0 and 15% at tier 6, because it
+  left out its bleed.
+- The Artillery Turret's average is lower if you set "Artillery Shell Interval (s)" on the
+  Assumptions tab above the 7 s its bleed lasts: 9% at 10 s. At the 2 s it starts with,
+  nothing changes unless Status Effects make the bleed outlast the time to the next use.
 
-Changes since 0.2.0-beta.14 that move results. "In fights" means with "Drive talent
-triggers" and "Include damaging skills" on:
-- Expertise raises 31 more skills. Each takes 1% a grade on one value: damage (Corrosive
-  Trap, The Howl), repair (Repair Trap, Mender Seeker), a shield's active regeneration, or
-  a duration, radius or effect. The Corrosive Trap at grade 30 does 30% more damage at
-  Skill Tier 0 and 12% more at tier 6.
-- Nineteen weapons have the current game files' base stats. For one weapon alone:
-  - Froth does 25 to 29% more (base damage and reload) and Sheriff 12 to 13% (reload).
-  - Achilles does 4 to 5% more and Bittersweet 2%, with 80% headshot damage each.
-  - Baker's Dozen does 4 to 5% less (reload), and the Police UMP-45 6% less at 19 m, with
-    16 m optimal range.
-  - Regulus does 2% more, and about 4% more in our tests where its Regicide explosions hit.
-  - Dread Edict, Bluescreen, Sweet Dreams, Busy Little Bee, MP7, Swap Chain, Oxpecker,
-    Ouroboros, Doctor Home and Mantis change by 1% or less. The SPAS-12 and Thorn show
-    another full reload on the Stats tab, but fights count shells.
-- In fights, your own turrets, hives, Smart Covers and some other skills turn on Companion,
-  Perfect Companion and Bond's smaller bonus while they're out. It took a setting before.
-  With one of them out, builds with Companion did 3 to 15% more in our tests. Bond gave up
-  to 2% at Skill Tier 0 and 8 to 26% with a turret at tier 5. The Decoy and the Shock,
-  Shrapnel and Corrosive Traps don't count.
-- In fights, a Sniper or Artillery Turret's cooldown starts once the turret is gone, 2 s
-  after its last shot, and the Gas Bomber's once its drone is:
-  - Tag Team and Skilled can't shorten it while the turret still fires. On Normal, a Sniper
-    Turret at tier 6 does 23% less with Tag Team and 17% less with Skilled. On Heroic it's
-    8% less with Tag Team, and the same with Skilled.
-  - Overclock and Explosive Delivery count both turrets and the Leech Hive for as long as
-    they're out. That's up to 12% more with Perfect Explosive Delivery and 2 to 3% with
-    Overclock or its Perfect at tier 6. Perfect Overclock with a Sniper Turret at tier 0
-    does 5 to 6% less.
-  - The Gas Bomber alone does up to 1% less, also without "Drive talent triggers". With
-    Overclock it does 1 to 2% more, because Overclock now counts its drone.
-- The Defender Drone's cut and the Fortified Smart Cover's bonus armor count their mod
-  rolls and Expertise. In our tests builds did up to 19% more damage, because you live
-  longer. An overcharged Defender stops every bullet from grade 25.
-- The Booster Hive, Artificer Hive and Precision Smart Cover count theirs too, for up to 2%.
-- The Blackout Seeker's damage takes Explosive Damage, and the Leech Hive's repair takes
-  Skill Damage.
-- Two specialization nodes work in fights with "Drive talent triggers" and "Enemies fire
-  back", when your armor breaks: Crisis Response (Demolitionist) refills your weapons, and
-  Fiery Response (Firewall) burns the enemy you shoot within 5 m, or at any range if you
-  set no target distance. The first gave 1 to 2% in our tests, the second 2 to 22%.
-- Hardened Armor Kits, Stimulant Patch and Emergency Cleanse no longer come on for an
-  instant kit. Without "Use instant armor kits" that only touches Hackstep Protocol.
-- A fight you lose for good no longer counts a reload or swap that was about to start.
-- The list from "Capture first-fight events" includes skill damage at the fight's very last
-  moment, and a kill it makes.
+Changes since 0.2.0-beta.15 that move fights:
+- Some talents that grow with your Skill Tier count the half tiers of Prototype Skill Tier
+  cores now, and Overcharge where they didn't. With whole tiers and no Overcharge nothing
+  changes.
+  - Capacitance gives 52.5% weapon damage at tier 6 while overcharged, not 45%, and 11.25%
+    with one Prototype core, not 7.5%. In our tests a Capacitor did 3 to 4% more with
+    Prototype cores, and 1 to 1.5% more at tier 6 with Energize or Acosta's Go-Bag.
+  - Explosive Delivery and its Perfect count half tiers, and Overcharge below tier 6. With
+    Prototype cores and an Assault Turret, Explosive Delivery did 0.2 to 0.3% more in our
+    tests. The Perfect explodes more often, so it should gain more; we didn't test it.
+  - Transference Overclock counts half tiers.
+  - That a talent counts half a tier is our reading of the game files. IN_GAME_CHECKLIST.md
+    has a quick check with the Capacitor.
+- Each Artillery Turret shell puts its bleed on the enemy it hits, for the bleed's own
+  length. Before, an enemy that arrived between two shells bled before any had hit it, and
+  with shells further apart than the bleed lasts, it never stopped between them. In our
+  tests an ACR with the turret did up to 0.4% less at 2 s between shells, and 4.5% less at
+  10 s.
+- The Howl takes 1.2 s, not 0.7 s, to reach enemies beyond 12.5 m when every distance you
+  add under "Target distances (m)" on the Simulate tab is the same. With one "Target
+  distance (m)" it already did.
 
-Most of these come from the game files and haven't been read in game. Other fights give
-the same results as 0.2.0-beta.14's.
+Two pieces of Aegis or Foundry Bulwark also show +150% Increased Threat on the Stats tab. No
+other number, and no fight, uses it.
 
-New in 0.2.0-beta.14, for testers coming from beta.13:
-- Year 8 Season 4's weapons and gear, "Hold reloads until empty", and party effects from
-  full gear sets.
-- Fifteen specialization nodes that did nothing now count, and Adrenaline Rush gives its
-  bonus armor every 5 s.
-- Frenzy and On Empty need a reload from an empty magazine in fights, so with a cover time
-  they do less.
-- Mosquito Song and Sledgehammer multiply damage to armor, Boiling Point's hits in the
-  last part of the magazine are all critical, and thirteen bonuses from exotic and named
-  items raise your bullets only.
+Nothing here has been read in game. Other fights give the same results as
+0.2.0-beta.15's. As before, damaging skills in a fight with "Drive talent triggers" need
+"Enemies fire back" too.
+
+New in 0.2.0-beta.15, for testers coming from beta.14:
+- "Use instant armor kits" on the Simulate tab, four tactical links on the Party tab, and
+  Cooldown mod rolls for the Mender Seeker and the Sniper Turret.
+- Fights run with Firewall and Survivalist's armor kits, and without enemy fire also with
+  Vigilance, Unbreakable, Ablative Nano-Plating, Rebalance and Vicious Cycle.
+- Expertise raises 31 more skills, and nineteen weapons have the current base stats. Froth
+  and Sheriff gain most.
+- In fights, your own turrets, hives and Smart Covers turn on Companion and Bond, and a
+  Sniper or Artillery Turret's cooldown starts once the turret is gone.
+- The Defender Drone and the Fortified Smart Cover count their mod rolls and Expertise.
+- Crisis Response and Fiery Response work in fights, when your armor breaks.
 
 Builds saved with an earlier beta open unchanged.
 

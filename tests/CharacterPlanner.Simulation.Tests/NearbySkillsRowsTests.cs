@@ -50,8 +50,9 @@ public sealed class NearbySkillsRowsTests : FightTests
     [InlineData("skill_restorer_hive", true, 357_239, 408_444, 410_782)]
     [InlineData("skill_incinerator_turret", false, 412_596, 430_720, 452_806)]
     [InlineData("skill_incinerator_turret", true, 439_758, 466_573, 494_857)]
-    [InlineData("skill_artillery_turret", false, 429_387, 442_970, 477_231)]
-    [InlineData("skill_artillery_turret", true, 577_616, 611_905, 630_712)]
+    // ShadeTech's 442,970 and 477,231, and 611,905 and 630,712, had a shell's bleed on enemies no shell had hit yet.
+    [InlineData("skill_artillery_turret", false, 429_387, 442_844, 476_882)]
+    [InlineData("skill_artillery_turret", true, 577_616, 609_780, 629_812)]
     [InlineData("skill_striker_drone", false, 567_550, 567_550, 613_107)]
     [InlineData("skill_striker_drone", true, 803_908, 803_908, 863_621)]
     [InlineData("", false, 357_239, 357_239, 410_782)]

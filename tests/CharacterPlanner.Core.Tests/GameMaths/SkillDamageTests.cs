@@ -332,13 +332,13 @@ public sealed class SkillDamageTests
         CloseTo(Stats(b, Division.Weapon("primary_weapon")).Of("weapon_damage"), @base.Of("weapon_damage"), 1e-12);
     }
 
-    /// <summary>G113: Capacitance gives 7.5% Weapon Damage per whole Skill Tier, 0 to 6, only on its own active weapon.</summary>
+    /// <summary>G113: Capacitance gives 7.5% Weapon Damage per Skill Tier, half tiers included, 0 to 6 and 7 with Overcharge (tier-reads.candidate.1), only on its own active weapon.</summary>
     [Fact]
     public void G113CapacitorTierBoundsAndOwnerScope()
     {
-        foreach (var (tier, bonus) in new[] { (-1.0, 0.0), (0, 0), (1.9, .075), (6, .45), (8, .45) })
+        foreach (var (tier, overcharge, bonus) in new[] { (-1.0, 0.0, 0.0), (0, 0, 0), (1.5, 0, .1125), (1.9, 0, .1425), (6, 0, .45), (8, 0, .45), (3, 1, .3), (6, 1, .525), (8, 2, .525) })
         {
-            var compiled = WithFormulas(new Dictionary<string, double>(StringComparer.Ordinal) { ["skill_tier"] = tier });
+            var compiled = WithFormulas(new Dictionary<string, double>(StringComparer.Ordinal) { ["skill_tier"] = tier, ["skill_overcharge"] = overcharge });
             var b = BuildSnapshot.Create(compiled.Pack, "Capacitor").WithEquipment("primary_weapon", "primary_weapon_capacitor")
                 .WithTalentSelection("primary_weapon", "talent", "weapon_talent_capacitance");
             var r = BuildResolver.Resolve(compiled, b, Division.Weapon("primary_weapon")).Calculation.Stats;

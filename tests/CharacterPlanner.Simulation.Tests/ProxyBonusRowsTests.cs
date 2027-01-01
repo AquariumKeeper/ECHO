@@ -93,7 +93,7 @@ public sealed class ProxyBonusRowsTests : FightTests
         static bool Damages(ActiveSkillPreviewOutputDefinition output) => output.Formula.Contains("skill_damage_multiplier", StringComparison.Ordinal);
         var skills = CommittedPack().Pack.ActiveSkills.Where(skill => skill.PreviewOutputs.Any(Damages)).ToArray();
         Assert.Equal(23, skills.Length);
-        Assert.Equal(37, skills.Sum(skill => skill.PreviewOutputs.Count(output => output.Formula.Contains(Factor, StringComparison.Ordinal))));
+        Assert.Equal(40, skills.Sum(skill => skill.PreviewOutputs.Count(output => output.Formula.Contains(Factor, StringComparison.Ordinal))));
         foreach (var skill in skills)
         {
             var outputs = skill.PreviewOutputs.Where(Damages).Select(output => output.ID).ToHashSet(StringComparer.Ordinal);

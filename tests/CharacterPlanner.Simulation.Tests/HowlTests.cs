@@ -40,7 +40,7 @@ public sealed class HowlTests : FightTests
     }
 
     private static DummyFightResult HowlFight(string target, double? distance = null, double duration = 10, string hitRate = "90",
-        CompiledPackExpressions? pack = null, int? atOnce = null, double? after = null)
+        CompiledPackExpressions? pack = null, int? atOnce = null, double? after = null, double[]? each = null)
     {
         pack ??= HowlPack();
         var build = Equip(pack.Pack, "primary_weapon_acr").WithActiveSkillSelection("skill_slot_1", Howl);
@@ -56,6 +56,7 @@ public sealed class HowlTests : FightTests
                 IncludeSkills = true,
                 CaptureFirstFightEvents = true,
                 Distance = distance,
+                TargetDistances = each is null ? [] : [.. each],
                 EnemiesAtOnce = atOnce,
                 EnemySpacing = atOnce is null ? null : 3,
                 SkillUse = after is { } seconds ? System.Collections.Immutable.ImmutableDictionary<string, SkillUseCondition>.Empty.Add("skill_slot_1",
@@ -96,6 +97,9 @@ public sealed class HowlTests : FightTests
         Assert.Equal(1.2, far[0], 9);
         Assert.Equal(near[0] + 36.2, near[1], 9);
         Assert.Equal(far[0] + 36.2, far[1], 9);
+        // Targets that all stand at one distance are the fight's one distance; at several it's the near delay.
+        double First(params double[] each) => HowlFight("6", 10, each: each).FirstFightEvents.First(entry => entry.Kind == DummyEventKind.SkillImpact).Time;
+        Assert.Equal((far[0], near[0], near[0]), (First(20, 20), First(10, 10), First(20, 25)));
         // Without a distance it's the near delay.
         Assert.Equal(near[0], Hits(null)[0], 9);
         Assert.Contains(HowlFight("6", 20).Limitations, note => note == "The Howl's effects land 0.7 s after its use (1.2 s beyond 12.5 m), by the fight's enemy distance");

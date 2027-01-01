@@ -93,7 +93,8 @@ public sealed class AnomalyRowsTests : FightTests
     [InlineData("skill_assault_turret", 1054409, 82635, 20.9)]
     [InlineData("skill_sniper_turret", 2125746, 118640, 21.3)]
     [InlineData("skill_stinger_hive", 1287927, 84439, 21.0)]
-    [InlineData("skill_artillery_turret", 2172495, 118132, 21.3)]
+    // ShadeTech's 2,172,495 and 118,132 had a shell's bleed on enemies no shell had hit yet.
+    [InlineData("skill_artillery_turret", 2191031, 124097, 21.3)]
     [InlineData("skill_oxidizer_chem_launcher", 308053, 0, 19.2)]
     // ShadeTech's 19.2 s was before a burn stopped the enemy's fire (R276).
     [InlineData("skill_incinerator_turret", 958017, 0, 28.1)]

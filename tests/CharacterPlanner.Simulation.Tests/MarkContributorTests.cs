@@ -133,14 +133,16 @@ public sealed class MarkContributorTests : FightTests
     // SKILL_LISTS_HANDOFF.md: unlisted, 363,882 and 25.9 stacks.
     [InlineData("skill_striker_drone", "1", "1", 372_443, 30.8)]
     // R287, the six skills off the list. On it: 425,153, 336,182, 332,459, 334,431 and 322,821.
-    [InlineData("skill_artillery_turret", "1", "1", 419_374, 22.8)]
+    // ShadeTech's 419,374 had a shell's bleed on enemies no shell had hit yet.
+    [InlineData("skill_artillery_turret", "1", "1", 419_940, 22.8)]
     [InlineData("skill_stinger_hive", "1", "1", 327_425, 24.5)]
     [InlineData("skill_leech_hive", "1", "1", 327_850, 24.5)]
     [InlineData("skill_gas_bomber_drone", "1", "1", 324_258, 24.2)]
     [InlineData("skill_burster_firefly", "1", "1", 322_683, 23.2)]
     [InlineData("skill_demolisher_firefly", "1", "1", 316_206, 23.6)]
     // R287_HANDOFF.md, a Hunter, which takes half of the explosions too (R286).
-    [InlineData("skill_artillery_turret", "6", "1", 521_537, 0.5)]
+    // ShadeTech's 521,537 had a shell's bleed on enemies no shell had hit yet.
+    [InlineData("skill_artillery_turret", "6", "1", 521_507, 0.5)]
     public void TheSkillsCountAsShadeTechFound(string skill, string target, string difficulty, double total, double stacks)
     {
         // Four pieces of Concentrated Company, three enemies 4 m apart.

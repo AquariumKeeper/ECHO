@@ -2180,10 +2180,11 @@ public sealed class CommittedDeliveryTests : FightTests
     }
 
     [Fact]
-    public void CommittedArtilleryBleedsAnEnemyArrivingBetweenItsShells()
+    public void CommittedArtilleryBleedsOnlyWhatItsShellsHit()
     {
-        // The first shell kills a weak enemy, and the next arrives before the second shell, which puts the bleed on it.
-        Assert.Contains(ArtilleryTicks("1", "1"), entry => entry.Time > 2 && entry.Damage > 0);
+        // Each shell kills a weak enemy outright, so none bleeds, the ones arriving between shells included; a tougher enemy is left bleeding.
+        Assert.Empty(ArtilleryTicks("1", "1"));
+        Assert.Contains(ArtilleryTicks("5", "1"), entry => entry.Damage > 0);
     }
 
     [Fact]

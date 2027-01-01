@@ -3,7 +3,7 @@
 The planner's numbers come from sources that sometimes disagree.
 One reading on the item card or stats screen usually
 settles it. Values below are for the bundled pack
-(`y8s4-pve.2026-12-30.skill-ends.candidate.1`).
+(`y8s4-pve.2026-12-31.sheet-dps.candidate.1`).
 
 ## How to report a reading
 
@@ -21,7 +21,7 @@ For each check, send:
 
 This release follows Year 8 Season 4: on Legendary, does a normal enemy have more health and
 armor than on Master (the game files say 2.36 times)? The gear sets and talents below are new to fights
-in this release and the last five, as are Boomerang, First Blood, High Priority Target and Weakest Link
+in this release and the last six, as are Boomerang, First Blood, High Priority Target and Weakest Link
 under "Newly modeled talents". Still open from before, read on the skill screen, with the bonus you used:
 
 - **Transference Overclock and hives:** does each hive's cooldown shorten by 15% a Skill
@@ -648,6 +648,8 @@ Fights follow the source since `r285.candidate.1`.
 - **Skill Expertise:** at Skill Tier 6, read the Corrosive Trap's damage before and after 10 more grades. The planner raises it by 4.2% from grade 0, since a grade adds to the tier's bonus. If it's 10%, a grade is a factor of its own.
 - **Blackout Seeker:** does its card damage rise 15% with one China Light Industries piece?
 - **Leech Hive:** does its card healing rise 10% with a 10% Skill Damage roll, as its damage does? (With other Skill Damage on, a little less.)
+- **Capacitor, half tiers and Overcharge:** with it in hand and no stacks, read its weapon damage with no Skill Tier core, with one ordinary core, then with one Prototype core. The planner adds 7.5% for the first core and 11.25% for the
+  second; 7.5% for both would mean talents round half tiers down. At tier 6, does Energize take the bonus from 45% to 52.5%?
 - **Sniper Turret, a cooldown cut while it's out:** with Tag Team, mark an enemy, hit it with the turret, then with your weapon while the turret still has shots. The planner starts the 20 s cooldown (at no Skill Haste) 2 s after the
   last shot, and nothing cuts it before. Is the wait shorter?
 - **Defender Drone and Fortified Smart Cover, roll and Expertise:** at Skill Tier 0, take the same enemy's shots with the Defender out: without a Damage Reduction mod, with one, then at a higher grade. Then deploy the Fortified

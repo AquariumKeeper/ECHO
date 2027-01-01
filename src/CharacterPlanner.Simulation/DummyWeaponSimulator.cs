@@ -5579,10 +5579,19 @@ public static class DummyWeaponSimulator
                         var from = targeted ? Math.Max(entry.Start, arrival) : entry.Start;
                         // ADR 0075: the enemy's resistance shortens the use's status after its last application, or keeps this application
                         // off; a status already on still deals until it ends.
+                        // Spaced impacts each put it on, for one application from the one that landed on this enemy, so between them it only runs on.
+                        var (until, applyingEnd) = (skills.TakenUntil, skills.TakenWindowEnd);
+                        var applies = from <= applyingEnd;
+                        if (skillPlan.StatusByImpact && from < entry.Time && !(targeted && target.Dead))
+                        {
+                            var landed = skillStatuses!.TakeSkillImpact(entry.Slot, from) ?? double.NegativeInfinity;
+                            applies = from < landed + skillPlan.StatusWindow;
+                            if (applies) { (until, applyingEnd) = (Math.Min(until, landed + skillPlan.StatusWindow), landed); }
+                        }
                         var skillUntil = from < entry.Time && !(targeted && target.Dead)
-                            ? skillStatuses!.SkillUntil(skillPlan.Status, skills.TakenUntil, skills.TakenWindowEnd, skillPlan.StatusWindow, from) : null;
+                            ? skillStatuses!.SkillUntil(skillPlan.Status, until, applyingEnd, skillPlan.StatusWindow, from) : null;
                         rawSkillDamage = from < entry.Time && !(targeted && target.Dead)
-                            ? skillStatuses!.DealSkillStatus(skillPlan.Status, statusRate, from, entry.Time, skillUntil ?? skills.TakenUntil, skillUntil is not null && from <= skills.TakenWindowEnd, out skillStatusApplied,
+                            ? skillStatuses!.DealSkillStatus(skillPlan.Status, statusRate, from, entry.Time, skillUntil ?? until, skillUntil is not null && applies, out skillStatusApplied,
                                 // ADR 0046: the part of the stretch the enemy holds the factor's key takes it.
                                 takenFactors.TryGetValue(skillPlan.Status, out var skillTaken) ? (start, end) => end - start + (skillTaken.Value - 1) * buffs!.OnSpan(skillTaken.Key, start, end) : null,
                                 skillPlan.Skill) : 0;
@@ -5613,6 +5622,7 @@ public static class DummyWeaponSimulator
                     var dealt = targeted ? target.Apply(rawSkillDamage, skillArmorFactor, entry.Kind == SkillDamageKind.Impact && skillPlan.ArmorOnly ? 0 : 1) : rawSkillDamage;
                     // ADR 0052: the skill's damage reached the enemy being shot.
                     if (targeted && dealt > 0) { target.SkillsReached[skillPlan.Skill] = entry.Time; }
+                    if (entry.Kind == SkillDamageKind.Impact && skillPlan.StatusByImpact && !(targeted && target.Dead)) { skillStatuses!.NoteSkillImpact(entry.Slot, entry.Time); }
                     // ADR 0066: a status's ticks aren't hits, so they repair nothing (the owner's call).
                     if (entry.Kind != SkillDamageKind.StatusDot)
                     {
@@ -7119,8 +7129,10 @@ public static class DummyWeaponSimulator
 
     private static string SkillName(GamePack pack, string skill) => pack.ActiveSkills.FirstOrDefault(entry => entry.ID == skill)?.Name ?? skill;
 
-    // The fight's one enemy distance, for a skill whose effects reach farther enemies later (ADR 0029); none with per-target distances.
-    private static double? FightDistance(DummyFightOptions options) => options.TargetDistances.IsDefaultOrEmpty ? options.Distance : null;
+    // The fight's one enemy distance, for a skill whose effects reach farther enemies later (ADR 0029); none with per-target distances
+    // that differ.
+    private static double? FightDistance(DummyFightOptions options) => options.TargetDistances.IsDefaultOrEmpty ? options.Distance
+        : options.TargetDistances.All(metres => metres == options.TargetDistances[0]) ? options.TargetDistances[0] : null;
 
     // The notes for skills that step aside: those the pack lists as playing no part in fights (ADR 0022), and those whose gate the
     // settings don't hold (ADR 0027), each with the use conditions dropped from their slots.

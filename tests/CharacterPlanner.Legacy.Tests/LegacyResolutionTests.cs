@@ -145,6 +145,8 @@ public sealed class LegacyResolutionTests
     {
         [("foundry-shield", "makeshift_repairs_duration")] = (5, 3),
         [("foundry-shield", "makeshift_repairs_share")] = (0.35, 0.5),
+        // Two pieces give +150% Increased Threat (sheet-dps.candidate.1, 2027-01-01).
+        [("foundry-shield", "increased_threat")] = (0, 1.5),
         // The Scorpio's Starlight Receptors (critical hit chance 10% to 15%) raise its average body shot, and what follows from it.
         [("hard-wired-skills", "primary_weapon/equipped_weapon_average_bodyshot_damage")] = (503973.424, 509860.964),
         [("hard-wired-skills", "primary_weapon/equipped_weapon_bodyshot_dps")] = (1091942.4186666666, 1104698.7553333333),
@@ -552,6 +554,12 @@ public sealed class LegacyResolutionTests
                     };
                     Assert.Equal(want, moved.Select(contribution => contribution.Source.Id));
                     actualContributions = [.. actualContributions, .. moved];
+                }
+                // Foundry Bulwark's two pieces give Increased Threat since sheet-dps.candidate.1 (2027-01-01). No frozen build had any.
+                if (stat == "increased_threat" && Fixture(id) == "foundry-shield")
+                {
+                    Assert.Equal("gear_set_foundry_bulwark", Assert.Single(actualContributions).Source.Id);
+                    actualContributions = [];
                 }
                 Assert.Equal(contributions.Length, actualContributions.Length);
                 for (var index = 0; index < contributions.Length; index++)

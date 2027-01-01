@@ -2452,9 +2452,9 @@
     {
       "id": "explosive_delivery_damage",
       "name": "Explosive Delivery Damage",
-      "description": "One Explosive Delivery explosion's damage at its centre: the concussion grenade's damage, 2120 x the status tick skill curve x (1 + grenade damage, Atomize and explosive damage bonuses), x 25% at skill tier 0 rising by 12.5% a tier to 100% at tier 6. About 1,406,880 at tier 6 with no bonuses. Overcharge doesn't raise it past tier 6. Excludes concussion-only grenade bonuses (none in the pack), target resistances and armor routing. Fights with skills and talent triggers read it; static and preview results don't. Fights multiply it by the share each enemy takes: half for Hunters, Rogue Agents and Aaron Keener (enemy_target_explosive_damage_factor, inferred; R286, R288).",
+      "description": "One Explosive Delivery explosion's damage at its centre: the concussion grenade's damage, 2120 x the status tick skill curve x (1 + grenade damage, Atomize and explosive damage bonuses), x 25% at skill tier 0 rising by 12.5% a tier to 100% at tier 6. About 1,406,880 at tier 6 with no bonuses. Half tiers from Prototype cores count (inferred), and so does Overcharge below tier 6. Past tier 6 it stays at 100%: whether the source's mapping stops there isn't in the data (R239). Excludes concussion-only grenade bonuses (none in the pack), target resistances and armor routing. Fights with skills and talent triggers read it; static and preview results don't. Fights multiply it by the share each enemy takes: half for Hunters, Rogue Agents and Aaron Keener (enemy_target_explosive_damage_factor, inferred; R286, R288).",
       "format": "integer",
-      "formula": "2120 * status_tick_skill_curve * max(0, 1 + grenade_damage + augment_atomize + explosive_damage) * (0.25 + 0.125 * min(6, max(0, floor(skill_tier))))"
+      "formula": "2120 * status_tick_skill_curve * max(0, 1 + grenade_damage + augment_atomize + explosive_damage) * (0.25 + 0.125 * min(6, max(0, skill_tier) + max(0, skill_overcharge)))"
     },
     {
       "id": "augment_efficiency",
@@ -55896,7 +55896,7 @@
       "coverage": {
         "status": "partial",
         "omits": [
-          "Riot Foam's ensnare and the Blackout Seeker's blind: fights count them as the player's, where the source wasn't read (the owner's call, inf; IN_GAME_CHECKS R212 item 4)",
+          "Riot Foam's ensnare: its script names no source, so it's read as the player's, who runs the script (inf; TIER_READS_SOURCE_REVIEW.md section 3; IN_GAME_CHECKS R212 item 4), as fights count it",
           "a second application while the bonus runs: the source allows one instance and can't say whether it restarts, refills or is dropped; fights restart the key without refilling the armor (ADR 0020; IN_GAME_CHECKS R212 items 3 and 5)",
           "the early end: the source ends the bonus at the first 0.5 s check that finds the recipient's bonus armor used up; fights hold the key its 10 s, which changes no result as the armor is spent",
           "the range: the source finds friendlies within the range of the enemy the status went on; fights read that enemy's distance from the player, and a fight without distances takes the range as met (IN_GAME_CHECKS R212 item 6)",
@@ -55939,7 +55939,7 @@
       "coverage": {
         "status": "partial",
         "omits": [
-          "Riot Foam's ensnare and the Blackout Seeker's blind: fights count them as the player's, where the source wasn't read (the owner's call, inf; IN_GAME_CHECKS R212 item 4)",
+          "Riot Foam's ensnare: its script names no source, so it's read as the player's, who runs the script (inf; TIER_READS_SOURCE_REVIEW.md section 3; IN_GAME_CHECKS R212 item 4), as fights count it",
           "a second application while the bonus runs: the source allows one instance and can't say whether it restarts, refills or is dropped; fights restart the key without refilling the armor (ADR 0020; IN_GAME_CHECKS R212 items 3 and 5)",
           "the early end: the source ends the bonus at the first 0.5 s check that finds the recipient's bonus armor used up; fights hold the key its 10 s, which changes no result as the armor is spent",
           "the range: the source finds friendlies within the range of the enemy the status went on; fights read that enemy's distance from the player, and a fight without distances takes the range as met (IN_GAME_CHECKS R212 item 6)",
@@ -56860,10 +56860,9 @@
       "coverage": {
         "status": "partial",
         "omits": [
-          "the bonus attributes' rounding to a tenth (R184): fights read Status Effects as the pack resolves it",
-          "Bleeding Edge's bleed wasn't traced (R184 section 7); fights take it as the default bleed"
+          "the bonus attributes' rounding to a tenth (R184): fights read Status Effects as the pack resolves it"
         ],
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); R184_SOURCE_REVIEW.md section 7: its bonuses in Bleed Tick Damage, statusDamage's durationBonus and the three skills' bleed brackets"
+        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); R184_SOURCE_REVIEW.md section 7: its bonuses in Bleed Tick Damage, statusDamage's durationBonus and the three skills' bleed brackets; TIER_READS_SOURCE_REVIEW.md section 4: Bleeding Edge's bleed is the default bleed, so both bonuses reach it"
       }
     },
     {
@@ -58384,12 +58383,12 @@
         {
           "stat": "hive_skill_haste",
           "op": "flat",
-          "value": "0.15 * min(7, min(6, max(0, floor(skill_tier))) + max(0, floor(skill_overcharge)))"
+          "value": "0.15 * min(7, min(6, max(0, skill_tier)) + max(0, skill_overcharge))"
         }
       ],
       "coverage": {
         "status": "partial",
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); R167_HANDOFF.md: 0.15 x SkillPowerHiveFinal, which Overcharge takes to 7, in every hive's cooldown",
+        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); R167_HANDOFF.md: 0.15 x SkillPowerHiveFinal, which Overcharge takes to 7, in every hive's cooldown; TIER_READS_SOURCE_REVIEW.md section 1: SkillPowerHiveFinal holds half tiers (read as 1.5 for a Prototype core, inferred)",
         "omits": [
           "Overcharge from detonating a hive",
           "refreshing skill cooldowns by detonating a hive"
@@ -61420,12 +61419,12 @@
         {
           "stat": "weapon_damage",
           "op": "flat",
-          "value": "0.075 * min(6, max(0, floor(skill_tier + skill_overcharge)))"
+          "value": "0.075 * min(7, min(6, max(0, skill_tier)) + max(0, skill_overcharge))"
         }
       ],
       "coverage": {
         "status": "complete",
-        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta)"
+        "evidence": "R35_PRIORITY3_REVIEW.md (talent-parameter comparison against the R32/R33 talent bundle); every source parameter appears in the pack (or as a matching delta); TIER_READS_SOURCE_REVIEW.md sections 1 and 2: 0.075 x SkillPowerFinal, which Overcharge takes to 7 and which holds half tiers (read as 1.5 for a Prototype core, inferred)"
       }
     },
     {
@@ -62510,7 +62509,7 @@
             {
               "stat": "skill_efficiency",
               "op": "flat",
-              "value": "0.1 * min(max(skill_tier + skill_overcharge, 0), 6)"
+              "value": "0.1 * min(7, min(6, max(0, skill_tier)) + max(0, skill_overcharge))"
             },
             {
               "stat": "party_bonus_armor",
@@ -62531,10 +62530,9 @@
           "the mark in fights: it needs an ally's damage, and fights model no allies, so they keep your setting (the party list leaves the wearer out, section 2)",
           "the armor kit every 60 s in combat, for you and your allies: fights carry the kits you give them and make none",
           "that the wearer gets none of the bonuses for allies is read from the party list (section 2) and the text; not checked in game (IN_GAME_CHECKS, Y8S4 gear)",
-          "whether Overcharge counts as a Skill Tier for the Skill Efficiency: taken as for Empathic Resolve, up to 6 (inference)",
           "the PvP values (15%; 3%, 75%, 10%)"
         ],
-        "evidence": "Y8S4_GEAR_SOURCE_REVIEW.md sections 1 and 2: the mark is a multiplicative damage-taken modifier on the enemy, any source type, limited to the wearer; the bonuses run on the party list without the wearer"
+        "evidence": "Y8S4_GEAR_SOURCE_REVIEW.md sections 1 and 2: the mark is a multiplicative damage-taken modifier on the enemy, any source type, limited to the wearer; the bonuses run on the party list without the wearer; TIER_READS_SOURCE_REVIEW.md section 2: the Skill Efficiency is 0.1 x SkillPowerFinal, which Overcharge takes to 7"
       }
     },
     {
@@ -64622,6 +64620,11 @@
               "stat": "health_percent",
               "op": "flat",
               "value": 1.0
+            },
+            {
+              "stat": "increased_threat",
+              "op": "flat",
+              "value": 1.5
             }
           ]
         },
@@ -65024,6 +65027,11 @@
               "stat": "total_armor",
               "op": "flat",
               "value": 0.1
+            },
+            {
+              "stat": "increased_threat",
+              "op": "flat",
+              "value": 1.5
             }
           ]
         },
@@ -68553,6 +68561,15 @@
           "description": "The share of this skill's explosive hits the selected enemy takes: 50% for Hunters, Rogue Agents and Aaron Keener, 100% for the rest. Fights multiply the hits by it; the damage shown here doesn't include it.",
           "format": "percent",
           "formula": "enemy_target_explosive_damage_factor"
+        },
+        {
+          "id": "assumed_cycle_dps",
+          "name": "Average DPS over Its Cooldown",
+          "description": "Damage per use averaged over the time between uses: the mines stuck to one target, divided by the trap's duration, 2 s to its end, and the cooldown. With one enemy the trap isn't used up, so it stays out its duration, as in fights. Excludes deployment time and mines walked onto.",
+          "format": "decimal",
+          "formula": "((60 * (1 + skill_mod_duration) * max(0, 1 + effective_skill_duration)) + 2 + (1 + effective_skill_haste > 0 ? 60 / (1 + effective_skill_haste) : 0)) > 0 ? ((663623 * (1 + curve('skill_shrapnel_trap_damage_tiers', overcharged_skill_tier) + skill_upgrade_rank * 0.01 + rigger_skill_bonus) * max(0, 1 + effective_skill_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier * max(0, 1 + explosive_damage)) * (max(1, overcharged_skill_tier))) / ((60 * (1 + skill_mod_duration) * max(0, 1 + effective_skill_duration)) + 2 + (1 + effective_skill_haste > 0 ? 60 / (1 + effective_skill_haste) : 0)) : 0",
+          "kind": "rate",
+          "headline": true
         }
       ],
       "modSlots": [
@@ -69784,9 +69801,9 @@
         {
           "id": "assumed_cycle_dps",
           "name": "Average DPS over Its Cooldown",
-          "description": "Damage per use averaged over the skill's cooldown cycle: impact damage plus its rate for its window, divided by the time between uses (the cooldown, or the window plus the cooldown when it starts at the end). One target; excludes deployment time and charges.",
+          "description": "Damage per use averaged over the time between uses: its burn for the turret's duration and the burn's length after it stops, divided by the duration and the cooldown. One target; excludes deployment time.",
           "format": "decimal",
-          "formula": "((15 * (1 + curve('skill_incinerator_turret_duration_seconds_tiers', overcharged_skill_tier) + skill_mod_duration) * max(0, 1 + effective_skill_duration)) + ((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 30 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0)) > 0 ? (0 + ((53090 * (1 + curve('skill_incinerator_turret_burn_damage_tiers', overcharged_skill_tier) + skill_mod_burn_damage) * max(0, 1 + effective_skill_damage + effective_status_effects + burn_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier * own_agent_skill_factor * max(0, combustion_burn_damage_factor)) / context_value('tick_dps_interval_seconds')) * min((15 * (1 + curve('skill_incinerator_turret_duration_seconds_tiers', overcharged_skill_tier) + skill_mod_duration) * max(0, 1 + effective_skill_duration)), ((15 * (1 + curve('skill_incinerator_turret_duration_seconds_tiers', overcharged_skill_tier) + skill_mod_duration) * max(0, 1 + effective_skill_duration)) + ((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 30 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0)))) / ((15 * (1 + curve('skill_incinerator_turret_duration_seconds_tiers', overcharged_skill_tier) + skill_mod_duration) * max(0, 1 + effective_skill_duration)) + ((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 30 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0)) : ((53090 * (1 + curve('skill_incinerator_turret_burn_damage_tiers', overcharged_skill_tier) + skill_mod_burn_damage) * max(0, 1 + effective_skill_damage + effective_status_effects + burn_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier * own_agent_skill_factor * max(0, combustion_burn_damage_factor)) / context_value('tick_dps_interval_seconds'))",
+          "formula": "((15 * (1 + curve('skill_incinerator_turret_duration_seconds_tiers', overcharged_skill_tier) + skill_mod_duration) * max(0, 1 + effective_skill_duration)) + ((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 30 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0)) > 0 ? ((53090 * (1 + curve('skill_incinerator_turret_burn_damage_tiers', overcharged_skill_tier) + skill_mod_burn_damage) * max(0, 1 + effective_skill_damage + effective_status_effects + burn_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier * own_agent_skill_factor * max(0, combustion_burn_damage_factor)) / context_value('tick_dps_interval_seconds')) * ((15 * (1 + curve('skill_incinerator_turret_duration_seconds_tiers', overcharged_skill_tier) + skill_mod_duration) * max(0, 1 + effective_skill_duration)) + min((4 * (1 + curve('skill_incinerator_turret_burn_damage_tiers', overcharged_skill_tier)) * max(0, 1 + effective_status_effects + burn_duration + status_effect_duration)), ((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 30 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0))) / ((15 * (1 + curve('skill_incinerator_turret_duration_seconds_tiers', overcharged_skill_tier) + skill_mod_duration) * max(0, 1 + effective_skill_duration)) + ((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 30 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0)) : ((53090 * (1 + curve('skill_incinerator_turret_burn_damage_tiers', overcharged_skill_tier) + skill_mod_burn_damage) * max(0, 1 + effective_skill_damage + effective_status_effects + burn_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier * own_agent_skill_factor * max(0, combustion_burn_damage_factor)) / context_value('tick_dps_interval_seconds'))",
           "kind": "rate",
           "headline": true
         }
@@ -70180,9 +70197,9 @@
         {
           "id": "assumed_cycle_dps",
           "name": "Average DPS over Its Cooldown",
-          "description": "Damage per use averaged over the time between uses: every shell, its bleed from the first shell to the bleed window after the last, the shells at the assumed interval, 2 s to the end, and the cooldown. A ceiling, since the player fires each shell. One target; excludes deployment time.",
+          "description": "Damage per use averaged over the time between uses: every shell, each shell's bleed until it ends or the next shell lands, the shells at the assumed interval, 2 s to the end, and the cooldown. A ceiling, since the player fires each shell. One target; excludes deployment time.",
           "format": "decimal",
-          "formula": "((max(0, max(0, floor(3 + curve('skill_artillery_turret_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity)) - 1) * context_value('artillery_shell_interval_seconds')) + (2 + ((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 20 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0))) > 0 ? ((729985 * (1 + curve('skill_artillery_turret_damage_tiers', overcharged_skill_tier) + artificer_skill_bonus + skill_mod_damage + skill_upgrade_rank * 0.01 + rigger_skill_bonus) * max(0, 1 + effective_skill_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier * max(0, 1 + explosive_damage)) * (max(0, floor(3 + curve('skill_artillery_turret_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity))) + ((29863 * (1 + curve('skill_artillery_turret_bleed_damage_tiers', overcharged_skill_tier)) * max(0, 1 + effective_skill_damage + effective_status_effects + artificer_skill_bonus + skill_mod_damage + trauma_bleed_damage_bonus + rigger_skill_bonus) * max(0, 1 + total_skill_damage) * skill_damage_multiplier) / context_value('tick_dps_interval_seconds')) * ((7 * 1 * max(0, 1 + effective_status_effects + status_effect_duration) * max(0, 1 + trauma_bleed_duration_bonus)) + (max(0, max(0, floor(3 + curve('skill_artillery_turret_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity)) - 1) * context_value('artillery_shell_interval_seconds')))) / ((max(0, max(0, floor(3 + curve('skill_artillery_turret_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity)) - 1) * context_value('artillery_shell_interval_seconds')) + (2 + ((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 20 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0))) : 0",
+          "formula": "(max(0, (max(0, floor(3 + curve('skill_artillery_turret_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity))) - 1) * (context_value('artillery_shell_interval_seconds')) + (2 + ((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 20 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0))) > 0 ? ((729985 * (1 + curve('skill_artillery_turret_damage_tiers', overcharged_skill_tier) + artificer_skill_bonus + skill_mod_damage + skill_upgrade_rank * 0.01 + rigger_skill_bonus) * max(0, 1 + effective_skill_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier * max(0, 1 + explosive_damage)) * (max(0, floor(3 + curve('skill_artillery_turret_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity))) + ((29863 * (1 + curve('skill_artillery_turret_bleed_damage_tiers', overcharged_skill_tier)) * max(0, 1 + effective_skill_damage + effective_status_effects + artificer_skill_bonus + skill_mod_damage + trauma_bleed_damage_bonus + rigger_skill_bonus) * max(0, 1 + total_skill_damage) * skill_damage_multiplier) / context_value('tick_dps_interval_seconds')) * (min((7 * 1 * max(0, 1 + effective_status_effects + status_effect_duration) * max(0, 1 + trauma_bleed_duration_bonus)), (2 + ((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 20 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0))) + max(0, (max(0, floor(3 + curve('skill_artillery_turret_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity))) - 1) * min((context_value('artillery_shell_interval_seconds')), (7 * 1 * max(0, 1 + effective_status_effects + status_effect_duration) * max(0, 1 + trauma_bleed_duration_bonus))))) / (max(0, (max(0, floor(3 + curve('skill_artillery_turret_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity))) - 1) * (context_value('artillery_shell_interval_seconds')) + (2 + ((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 20 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0))) : 0",
           "kind": "rate",
           "headline": true
         },
@@ -70639,9 +70656,9 @@
         {
           "id": "assumed_cycle_dps",
           "name": "Average DPS over Its Cooldown",
-          "description": "Damage per use averaged over the skill's cooldown cycle: impact damage plus its rate for its window, divided by the time between uses (the cooldown, or the window plus the cooldown when it starts at the end). One target; excludes deployment time. The window is what a full hive's charges give.",
+          "description": "Damage per use averaged over the time between uses: its stings for the time a full hive's charges give, and its bleed from the first sting to the bleed's length after the last, divided by that stinging time and the full refill. One target; excludes deployment time.",
           "format": "decimal",
-          "formula": "(min(180 * (1 + skill_mod_duration) * max(0, 1 + effective_skill_duration), max(0, floor(8 + curve('skill_stinger_hive_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity)) * context_value('stinger_repeat_seconds')) + ((1 + curve('skill_stinger_hive_cooldown_seconds_tiers', overcharged_skill_tier) + hive_skill_haste) * (1 + effective_skill_haste) > 0 ? max(3, 80 / ((1 + curve('skill_stinger_hive_cooldown_seconds_tiers', overcharged_skill_tier) + hive_skill_haste) * (1 + effective_skill_haste))) : 0)) > 0 ? ((265449 * (1 + curve('skill_stinger_hive_damage_tiers', overcharged_skill_tier) + artificer_skill_bonus + skill_mod_damage + skill_upgrade_rank * 0.01 + rigger_skill_bonus) * max(0, 1 + effective_skill_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier) / context_value('stinger_repeat_seconds')) * (min(180 * (1 + skill_mod_duration) * max(0, 1 + effective_skill_duration), max(0, floor(8 + curve('skill_stinger_hive_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity)) * context_value('stinger_repeat_seconds'))) / (min(180 * (1 + skill_mod_duration) * max(0, 1 + effective_skill_duration), max(0, floor(8 + curve('skill_stinger_hive_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity)) * context_value('stinger_repeat_seconds')) + ((1 + curve('skill_stinger_hive_cooldown_seconds_tiers', overcharged_skill_tier) + hive_skill_haste) * (1 + effective_skill_haste) > 0 ? max(3, 80 / ((1 + curve('skill_stinger_hive_cooldown_seconds_tiers', overcharged_skill_tier) + hive_skill_haste) * (1 + effective_skill_haste))) : 0)) : ((265449 * (1 + curve('skill_stinger_hive_damage_tiers', overcharged_skill_tier) + artificer_skill_bonus + skill_mod_damage + skill_upgrade_rank * 0.01 + rigger_skill_bonus) * max(0, 1 + effective_skill_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier) / context_value('stinger_repeat_seconds'))",
+          "formula": "((min(180 * (1 + skill_mod_duration) * max(0, 1 + effective_skill_duration), max(0, floor(8 + curve('skill_stinger_hive_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity)) * context_value('stinger_repeat_seconds'))) + ((1 + curve('skill_stinger_hive_cooldown_seconds_tiers', overcharged_skill_tier) + hive_skill_haste) * (1 + effective_skill_haste) > 0 ? max(3, 80 / ((1 + curve('skill_stinger_hive_cooldown_seconds_tiers', overcharged_skill_tier) + hive_skill_haste) * (1 + effective_skill_haste))) : 0)) > 0 ? (((265449 * (1 + curve('skill_stinger_hive_damage_tiers', overcharged_skill_tier) + artificer_skill_bonus + skill_mod_damage + skill_upgrade_rank * 0.01 + rigger_skill_bonus) * max(0, 1 + effective_skill_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier) / context_value('stinger_repeat_seconds')) * (min(180 * (1 + skill_mod_duration) * max(0, 1 + effective_skill_duration), max(0, floor(8 + curve('skill_stinger_hive_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity)) * context_value('stinger_repeat_seconds'))) + ((29863 * (1 + curve('skill_stinger_hive_bleed_damage_tiers', overcharged_skill_tier)) * max(0, 1 + effective_skill_damage + effective_status_effects + trauma_bleed_damage_bonus) * max(0, 1 + total_skill_damage) * skill_damage_multiplier) / context_value('tick_dps_interval_seconds')) * ((min(180 * (1 + skill_mod_duration) * max(0, 1 + effective_skill_duration), max(0, floor(8 + curve('skill_stinger_hive_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity)) * context_value('stinger_repeat_seconds'))) + min((7 * 1 * max(0, 1 + effective_status_effects + status_effect_duration) * max(0, 1 + trauma_bleed_duration_bonus)), ((1 + curve('skill_stinger_hive_cooldown_seconds_tiers', overcharged_skill_tier) + hive_skill_haste) * (1 + effective_skill_haste) > 0 ? max(3, 80 / ((1 + curve('skill_stinger_hive_cooldown_seconds_tiers', overcharged_skill_tier) + hive_skill_haste) * (1 + effective_skill_haste))) : 0)))) / ((min(180 * (1 + skill_mod_duration) * max(0, 1 + effective_skill_duration), max(0, floor(8 + curve('skill_stinger_hive_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity)) * context_value('stinger_repeat_seconds'))) + ((1 + curve('skill_stinger_hive_cooldown_seconds_tiers', overcharged_skill_tier) + hive_skill_haste) * (1 + effective_skill_haste) > 0 ? max(3, 80 / ((1 + curve('skill_stinger_hive_cooldown_seconds_tiers', overcharged_skill_tier) + hive_skill_haste) * (1 + effective_skill_haste))) : 0)) : ((265449 * (1 + curve('skill_stinger_hive_damage_tiers', overcharged_skill_tier) + artificer_skill_bonus + skill_mod_damage + skill_upgrade_rank * 0.01 + rigger_skill_bonus) * max(0, 1 + effective_skill_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier) / context_value('stinger_repeat_seconds')) + ((29863 * (1 + curve('skill_stinger_hive_bleed_damage_tiers', overcharged_skill_tier)) * max(0, 1 + effective_skill_damage + effective_status_effects + trauma_bleed_damage_bonus) * max(0, 1 + total_skill_damage) * skill_damage_multiplier) / context_value('tick_dps_interval_seconds'))",
           "kind": "rate",
           "headline": true
         },
@@ -73647,6 +73664,15 @@
           "format": "decimal",
           "formula": "(16591 * (1 + curve('skill_striker_drone_damage_tiers', overcharged_skill_tier) + artificer_skill_bonus + skill_mod_damage + skill_upgrade_rank * 0.01 + rigger_skill_bonus) * max(0, 1 + effective_skill_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier * own_agent_skill_factor) * 950 / 60 * 0.89",
           "kind": "rate"
+        },
+        {
+          "id": "assumed_cycle_dps",
+          "name": "Average DPS over Its Cooldown",
+          "description": "Damage per use averaged over the time between uses: its assumed firing DPS for its duration, divided by the duration and the cooldown. One target; excludes deployment time.",
+          "format": "decimal",
+          "formula": "((180 * (1 + skill_mod_duration) * max(0, 1 + effective_skill_duration)) + (1 + effective_skill_haste > 0 ? 25 / (1 + effective_skill_haste) : 0)) > 0 ? (((16591 * (1 + curve('skill_striker_drone_damage_tiers', overcharged_skill_tier) + artificer_skill_bonus + skill_mod_damage + skill_upgrade_rank * 0.01 + rigger_skill_bonus) * max(0, 1 + effective_skill_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier * own_agent_skill_factor) * 950 / 60 * 0.89) * (180 * (1 + skill_mod_duration) * max(0, 1 + effective_skill_duration))) / ((180 * (1 + skill_mod_duration) * max(0, 1 + effective_skill_duration)) + (1 + effective_skill_haste > 0 ? 25 / (1 + effective_skill_haste) : 0)) : 0",
+          "kind": "rate",
+          "headline": true
         }
       ],
       "modSlots": [
@@ -73990,6 +74016,15 @@
           "description": "The share of this skill's explosive hits the selected enemy takes: 50% for Hunters, Rogue Agents and Aaron Keener, 100% for the rest. Fights multiply the hits by it; the damage shown here doesn't include it.",
           "format": "percent",
           "formula": "enemy_target_explosive_damage_factor"
+        },
+        {
+          "id": "assumed_cycle_dps",
+          "name": "Average DPS over Its Cooldown",
+          "description": "Damage per use averaged over the time between uses: two bombs' worth on one target, one on it and half of each beside it, which fall 4.5 m away at the edge of their blast. The time is the run, 0.75 s to its end, and the cooldown. Excludes deployment time.",
+          "format": "decimal",
+          "formula": "(max(0, (max(0, floor(3 + curve('skill_bombardier_drone_deployable_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity))) - 1) * (0.375) + 0.75 + (1 + effective_skill_haste > 0 ? 25 / (1 + effective_skill_haste) : 0)) > 0 ? ((564079 * (1 + curve('skill_bombardier_drone_explosion_damage_tiers', overcharged_skill_tier) + artificer_skill_bonus + skill_mod_damage + skill_upgrade_rank * 0.01 + rigger_skill_bonus) * max(0, 1 + effective_skill_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier * own_agent_skill_factor * max(0, 1 + explosive_damage)) * 2) / (max(0, (max(0, floor(3 + curve('skill_bombardier_drone_deployable_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity))) - 1) * (0.375) + 0.75 + (1 + effective_skill_haste > 0 ? 25 / (1 + effective_skill_haste) : 0)) : 0",
+          "kind": "rate",
+          "headline": true
         }
       ],
       "modSlots": [
@@ -75145,6 +75180,15 @@
           "format": "percent",
           "formula": "skill_upgrade_rank * 0.01",
           "when": "skill_upgrade_rank > 0"
+        },
+        {
+          "id": "assumed_cycle_dps",
+          "name": "Average DPS over Its Cooldown",
+          "description": "Damage per use averaged over the time between uses: every charge on one target, divided by the time to spend them, 2 s to the hive's end, and the cooldown. Excludes deployment time.",
+          "format": "decimal",
+          "formula": "(max(0, (max(0, floor(5 + curve('skill_leech_hive_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity))) - 1) * (0.5) + 2 + ((1 + hive_skill_haste) * (1 + effective_skill_haste) > 0 ? max(3, 60 / ((1 + hive_skill_haste) * (1 + effective_skill_haste))) : 0)) > 0 ? ((398174 * (1 + curve('skill_leech_hive_damage_tiers', overcharged_skill_tier)) * max(0, 1 + effective_skill_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier) * (max(0, floor(5 + curve('skill_leech_hive_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity)))) / (max(0, (max(0, floor(5 + curve('skill_leech_hive_charge_capacity_tiers', overcharged_skill_tier) + skill_mod_capacity))) - 1) * (0.5) + 2 + ((1 + hive_skill_haste) * (1 + effective_skill_haste) > 0 ? max(3, 60 / ((1 + hive_skill_haste) * (1 + effective_skill_haste))) : 0)) : 0",
+          "kind": "rate",
+          "headline": true
         }
       ],
       "modSlots": [
@@ -75464,6 +75508,15 @@
           "format": "percent",
           "formula": "skill_upgrade_rank * 0.01",
           "when": "skill_upgrade_rank > 0"
+        },
+        {
+          "id": "assumed_cycle_dps",
+          "name": "Average DPS over Its Cooldown",
+          "description": "Damage per use averaged over the time between uses: one blast at full damage on one target, divided by the cooldown. Excludes travel.",
+          "format": "decimal",
+          "formula": "(((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 24 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0)) > 0 ? ((398174 * (1 + curve('skill_blackout_seeker_damage_tiers', overcharged_skill_tier) + artificer_skill_bonus + skill_mod_damage + rigger_skill_bonus) * max(0, 1 + effective_skill_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier * max(0, 1 + explosive_damage) * own_agent_skill_factor)) / (((1 + skill_mod_cooldown) * (1 + effective_skill_haste) > 0 ? 24 / ((1 + skill_mod_cooldown) * (1 + effective_skill_haste)) : 0)) : 0",
+          "kind": "rate",
+          "headline": true
         }
       ],
       "modSlots": [
@@ -75669,6 +75722,15 @@
           "format": "percent",
           "formula": "skill_upgrade_rank * 0.01",
           "when": "skill_upgrade_rank > 0"
+        },
+        {
+          "id": "assumed_cycle_dps",
+          "name": "Average DPS over Its Cooldown",
+          "description": "Damage per use averaged over the time between uses: the cloud's ticks on one target, divided by the trap's duration, 2 s to its end, and the cooldown, as fights time it. Excludes deployment time.",
+          "format": "decimal",
+          "formula": "((80 * (1 + skill_mod_duration) * max(0, 1 + effective_skill_duration)) + 2 + (1 + effective_skill_haste > 0 ? 70 / (1 + effective_skill_haste) : 0)) > 0 ? ((53090 * (1 + curve('skill_corrosive_trap_damage_tiers', overcharged_skill_tier) + rigger_skill_bonus + skill_upgrade_rank * 0.01) * max(0, 1 + effective_skill_damage) * max(0, 1 + total_skill_damage) * skill_damage_multiplier) * (ceil((8 * (1 + curve('skill_corrosive_trap_cloud_duration_seconds_tiers', overcharged_skill_tier))) / 2))) / ((80 * (1 + skill_mod_duration) * max(0, 1 + effective_skill_duration)) + 2 + (1 + effective_skill_haste > 0 ? 70 / (1 + effective_skill_haste) : 0)) : 0",
+          "kind": "rate",
+          "headline": true
         }
       ],
       "modSlots": [
@@ -75823,6 +75885,15 @@
           "format": "percent",
           "formula": "skill_upgrade_rank * 0.01",
           "when": "skill_upgrade_rank > 0"
+        },
+        {
+          "id": "assumed_cycle_dps",
+          "name": "Average DPS over Its Cooldown",
+          "description": "Damage per use averaged over the time between uses: its poison on one target for the cloud's time and the poison's own after it, divided by the cooldown and the 1.5 s before it starts. Excludes deployment time.",
+          "format": "decimal",
+          "formula": "((1 + effective_skill_haste > 0 ? 30 / (1 + effective_skill_haste) : 0) + 1.5) > 0 ? ((gas_bomber_poison_tick_damage * skill_damage_multiplier / 0.5) * min((8 * (1 + skill_mod_duration)) + (5 * (1 + curve('skill_gas_bomber_drone_poison_duration_seconds_tiers', overcharged_skill_tier) + skill_upgrade_rank * 0.01) * max(0, 1 + effective_status_effects + status_effect_duration)), (1 + effective_skill_haste > 0 ? 30 / (1 + effective_skill_haste) : 0) + 1.5)) / ((1 + effective_skill_haste > 0 ? 30 / (1 + effective_skill_haste) : 0) + 1.5) : 0",
+          "kind": "rate",
+          "headline": true
         }
       ],
       "modSlots": [

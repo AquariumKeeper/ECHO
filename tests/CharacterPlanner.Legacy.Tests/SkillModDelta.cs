@@ -26,15 +26,15 @@ internal static class SkillModDelta
     /// the frozen value can't be scaled to it; CommittedCycleDpsAtTierZero has ShadeTech's figure.</summary>
     public static bool Moved(string skill, string output) => skill == "skill_artillery_turret" && output == "assumed_cycle_dps";
 
-    // R66 to R69, R166 (the Reviver Hive) and R251 (the Striker Drone) added these outputs after the freeze, and R286 and fire-damage their own; the
+    // R66 to R69, R166 (the Reviver Hive) and R251 (the Striker Drone) added these outputs after the freeze, and R286, fire-damage and sheet-dps (the Striker Drone's average) their own; the
     // frozen ones are still compared in their places.
     private static readonly ImmutableHashSet<(string Skill, string Output)> Added = [("skill_sniper_turret", "reload_seconds"),
         ("skill_artillery_turret", "assumed_shell_interval_seconds"), ("skill_artillery_turret", "use_end_cooldown_seconds"),
         ("skill_cluster_seeker_mine", "assumed_mine_interval_seconds"), ("skill_incinerator_turret", "burn_duration_seconds"),
         ("skill_reviver_hive", "cooldown_seconds"), ("skill_reviver_hive", "revive_armor_share"), ("skill_reviver_hive", "revive_seconds"),
-        ("skill_striker_drone", "assumed_firing_share"), ("skill_striker_drone", "assumed_firing_dps")];
+        ("skill_striker_drone", "assumed_firing_share"), ("skill_striker_drone", "assumed_firing_dps"), ("skill_striker_drone", "assumed_cycle_dps")];
 
-    /// <summary>Whether an output came after the freeze (R66 to R69, R166, R251, R286, fire-damage).</summary>
+    /// <summary>Whether an output came after the freeze (R66 to R69, R166, R251, R286, fire-damage, sheet-dps).</summary>
     public static bool IsAdded(string skill, string output) => output is "explosive_damage_taken_factor" or "fire_damage_taken_factor" || Added.Contains((skill, output));
 
     /// <summary>A formula with the tier read as it was frozen: R64's tier formula is in every ordinary output, and nothing else in it may differ.</summary>
@@ -55,11 +55,12 @@ internal static class SkillModDelta
         return frozen;
     }
 
-    /// <summary>How far the moved cycle DPS shifts a frozen build's total, which adds it up. Anything else moving the total still fails. Time to kill goes unchecked only when this isn't zero.</summary>
+    /// <summary>How far the Artillery Turret's moved cycle DPS and the Striker Drone's new one shift a frozen build's total, which adds them up. Anything else moving the total still fails. Time to kill goes unchecked only when this isn't zero.</summary>
     public static double BuildDpsShift(JsonElement frozenPreviews, ImmutableDictionary<string, SkillPreview> previews) =>
         previews.Where(pair => pair.Value.SkillId == "skill_artillery_turret").Sum(pair =>
             pair.Value.Outputs.Single(output => output.Id == "assumed_cycle_dps").Value -
-            frozenPreviews.GetProperty(pair.Key).GetProperty("outputs").EnumerateArray().Single(output => output.GetProperty("id").GetString() == "assumed_cycle_dps").GetProperty("value").GetDouble());
+            frozenPreviews.GetProperty(pair.Key).GetProperty("outputs").EnumerateArray().Single(output => output.GetProperty("id").GetString() == "assumed_cycle_dps").GetProperty("value").GetDouble()) +
+        previews.Where(pair => pair.Value.SkillId == "skill_striker_drone").Sum(pair => pair.Value.Outputs.Single(output => output.Id == "assumed_cycle_dps").Value);
 
     public static bool Reworded(string skill) => Skills.Contains(skill) || Worded.Contains(skill);
 
