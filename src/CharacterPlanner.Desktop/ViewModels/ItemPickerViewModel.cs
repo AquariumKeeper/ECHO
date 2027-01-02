@@ -181,9 +181,8 @@ public sealed class ItemPickerViewModel : ViewModelBase, IDisposable
         ImmutableDictionary<string, double>? current, StatDefinition? sortStat, double? delta)
     {
         var item = entry.Item;
-        var talent = item.TalentSlots.Where(talentSlot => talentSlot.Choices.Length == 1)
-            .Select(talentSlot => editor.Talents.GetValueOrDefault(talentSlot.Choices[0])).OfType<TalentDefinition>().FirstOrDefault();
-        var caption = string.Join(" · ", new[] { entry.Rarity?.Name, talent?.Name }.OfType<string>().Where(text => text.Length > 0));
+        var talents = item.TalentSlots.Where(talentSlot => talentSlot.Choices.Length == 1).Select(talentSlot => editor.Talents.GetValueOrDefault(talentSlot.Choices[0])?.Name);
+        var caption = string.Join(" · ", talents.Prepend(entry.Rarity?.Name).OfType<string>().Where(text => text.Length > 0));
         var candidate = comparison?.Candidates.GetValueOrDefault(item.ID)?.Calculation.Stats;
         var stats = slot.CompareStats.Select(stat => candidate is null || current is null
             ? new CompareValue(Label(stat), "–", 0)

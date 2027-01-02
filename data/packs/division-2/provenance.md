@@ -5064,3 +5064,31 @@ Whole-row preconditions and source evidence are captured in this assembly. This 
 Seed manifest SHA-256: `79794bdafb457d0a0a089f353e1ea63a2e9e145eba790ce5baeca303efa92424`. Assets digest: `5d935a3700a533d6cd8549b93fd9045ecb34ee0937fb50f9b73353459203ef3d`.
 
 Registered artwork copied unchanged. Source attribution, licenses and preparation notes remain verbatim in presentation.json; hashes do not establish artwork rights.
+
+
+## Weapons' mod sockets, and The Sleigher's stats
+
+Base manifest `e45d8140aa72297e25f66af27480956b024a17310120129ebb826ee2f06388a3`; overlay plan `3b90f181a06886853217495d40bc52b64515de2b253fc31f0f78c73bd018d0f4`; evidence packet `973d801e28b7604118e92c060c58d545e01dca3a05873aa67919761cca399688`.
+
+Whole-row preconditions and source evidence are captured in this assembly. This is a reviewed authored-model proposal, not runtime verification or consumer adoption. Unresolved behavior is explicitly excluded in overlay-plan.json. Artwork, share codes and all unselected model rows are preserved. Source archive defaults are not applied.
+
+
+## Verified artwork packaging
+
+Seed manifest SHA-256: `1b6fc61b4243d66bcbd07961c496eaece09e0d18fc01f84bdcd93813f49dd631`. Assets digest: `5d935a3700a533d6cd8549b93fd9045ecb34ee0937fb50f9b73353459203ef3d`.
+
+Registered artwork copied unchanged. Source attribution, licenses and preparation notes remain verbatim in presentation.json; hashes do not establish artwork rights.
+
+
+## Seven missing items, and corrections to gear and named weapons
+
+Base manifest `effcdba9e249db4dd80f6b49c9255ae4ac56e76a4559ec5e0ebb17df774b622b`; overlay plan `42282582bc386bc880bf5ada895f9207844628bb96a989ba787e343201ae0d50`; evidence packet `d0c841b786891a727e2d54faf1e14979c075298fabe9a5fa2bb197cfc5e18787`.
+
+Whole-row preconditions and source evidence are captured in this assembly. This is a reviewed authored-model proposal, not runtime verification or consumer adoption. Unresolved behavior is explicitly excluded in overlay-plan.json. Artwork, share codes and all unselected model rows are preserved. Source archive defaults are not applied.
+
+
+## Verified artwork packaging
+
+Seed manifest SHA-256: `42ffc4d1ecc933a5451cb30af74554d7fc0354451e9ff0651e5e5c6ab65ddd34`. Assets digest: `5d935a3700a533d6cd8549b93fd9045ecb34ee0937fb50f9b73353459203ef3d`.
+
+Registered artwork copied unchanged. Source attribution, licenses and preparation notes remain verbatim in presentation.json; hashes do not establish artwork rights.

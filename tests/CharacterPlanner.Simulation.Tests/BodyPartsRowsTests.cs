@@ -83,7 +83,7 @@ public sealed class BodyPartsRowsTests : FightTests
         string[] locations = ["headshot", "body_hit", "torso_hit", "arm_hit", "leg_hit"];
         Assert.Equal(
             ["breadbasket_stacks", "breadbasket_stacks", "chameleon_bodyshot_count", "chameleon_headshot_count", "chameleon_legshot_count",
-                "full_stop_stacks", "rifleman_stacks", "rifleman_stacks", "shakedown_stacks"],
+                "full_stop_stacks", "rifleman_stacks", "rifleman_stacks", "run_and_gun_stacks", "shakedown_stacks"],
             triggers.Where(rule => rule.PerPellet).Select(rule => rule.Key).Order(StringComparer.Ordinal));
         Assert.All(triggers.Where(rule => rule.Kind == "stacks" && (locations.Contains(rule.On) || rule.Also.Any(also => locations.Contains(also.On)))), rule => Assert.True(rule.PerPellet, rule.Key));
         var body = triggers.Single(rule => rule.Key == "chameleon_bodyshot_count");

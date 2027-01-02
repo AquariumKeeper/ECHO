@@ -94,7 +94,10 @@ per operation with `operation`, `kind`, `set` and `cleared` document paths).
 Extract `result.document` and `result.context` separately to reuse them with
 resolve or apply. Inputs are never overwritten. Cleared assumptions disappear
 from context; defaults are not synthesized. An empty batch returns the input
-build and explicit context with an empty changes array.
+build and explicit context with an empty changes array. Clearing an
+attribute, a mod or a talent also works on a slot the item no longer has, when a saved
+build still holds one there (`unknown-attribute-slot`, `unknown-mod-slot`,
+`unknown-talent-slot`).
 
 ```powershell
 $reply = .\CharacterPlanner.Cli.exe build apply .\packs\division-2 .\build.json .\operations.json | ConvertFrom-Json

@@ -199,6 +199,7 @@ public sealed class SlotViewModel : ViewModelBase, IItemSummary
                 : null;
             PrototypeEligible = item is not null && PrototypeRules.Eligible(editor.Pack, item, Id);
         }
+        if (item is not null) { ListStale(build, item); }
         foreach (var attribute in Attributes) { attribute.Refresh(build); }
         foreach (var mod in Mods) { mod.Refresh(build); }
         foreach (var talent in Talents) { talent.Refresh(build); }
@@ -206,6 +207,41 @@ public sealed class SlotViewModel : ViewModelBase, IItemSummary
         Upgrade?.Refresh(installed is not null && installed.ItemId == id ? installed.Rank : 0);
         RefreshPrototype(build, id);
     }
+
+    /// <summary>Lists the attribute, mod and talent slots a saved build fills that the item doesn't have (an update can take one away), each until it's cleared.</summary>
+    private void ListStale(BuildSnapshot build, ItemDefinition item)
+    {
+        var rolls = Stale(build.AttributeRolls.GetValueOrDefault(Id)?.Keys, item.AttributeSlots.Select(slot => slot.ID));
+        if (!Attributes.Where(attribute => attribute.IsStale).Select(attribute => attribute.Id).SequenceEqual(rolls))
+        {
+            ImmutableArray<AttributeViewModel> gone = [.. rolls.Select(slot => new AttributeViewModel(editor, Id, item,
+                new() { ID = slot, Name = StaleName(slot, entry => entry.AttributeSlots.FirstOrDefault(other => other.ID == slot)?.Name) }, stale: true))];
+            Attributes = [.. Attributes.Where(attribute => !attribute.IsStale), .. gone];
+            OtherAttributes = [.. OtherAttributes.Where(attribute => !attribute.IsStale), .. gone];
+            foreach (var name in new[] { nameof(OtherAttributes), nameof(HasOtherAttributes), nameof(CanRank) }) { OnPropertyChanged(name); }
+        }
+        var mods = Stale((build.ModSelections.GetValueOrDefault(Id)?.Keys ?? []).Concat(build.ModRolls.GetValueOrDefault(Id)?.Keys ?? []), item.ModSlots.Select(slot => slot.ID));
+        if (!Mods.Where(mod => mod.IsStale).Select(mod => mod.Id).SequenceEqual(mods))
+        {
+            Mods = [.. Mods.Where(mod => !mod.IsStale), .. mods.Select(slot => new ModViewModel(editor, Id,
+                new() { ID = slot, Name = StaleName(slot, entry => entry.ModSlots.FirstOrDefault(other => other.ID == slot)?.Name) }, stale: true))];
+            foreach (var name in new[] { nameof(HasMods), nameof(CanRank) }) { OnPropertyChanged(name); }
+        }
+        var talents = Stale(build.TalentSelections.GetValueOrDefault(Id)?.Keys, item.TalentSlots.Select(slot => slot.ID));
+        if (!Talents.Where(talent => talent.IsStale).Select(talent => talent.Id).SequenceEqual(talents))
+        {
+            Talents = [.. Talents.Where(talent => !talent.IsStale), .. talents.Select(slot => new TalentViewModel(editor, Id,
+                new() { ID = slot, Name = StaleName(slot, entry => entry.TalentSlots.FirstOrDefault(other => other.ID == slot)?.Name) }, stale: true))];
+            foreach (var name in new[] { nameof(HasTalents), nameof(CanRank) }) { OnPropertyChanged(name); }
+        }
+    }
+
+    private static ImmutableArray<string> Stale(IEnumerable<string>? held, IEnumerable<string> slots) =>
+        [.. (held ?? []).Distinct(StringComparer.Ordinal).Except(slots, StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
+    /// <summary>The name other items give the slot, or its id.</summary>
+    private string StaleName(string slot, Func<ItemDefinition, string?> nameOn) =>
+        $"{editor.Pack.Items.Select(nameOn).FirstOrDefault(name => name is not null) ?? slot} (not on this item: choose None to remove it)";
 
     private void RefreshPrototype(BuildSnapshot build, string id)
     {
@@ -313,14 +349,17 @@ public sealed class AttributeViewModel : RollViewModel
     private readonly ImmutableArray<Choice> allowed;
     private Choice selected = Choice.None;
 
-    internal AttributeViewModel(EditorViewModel editor, string slotId, ItemDefinition item, ItemAttributeSlotDefinition definition) : base(editor)
+    internal AttributeViewModel(EditorViewModel editor, string slotId, ItemDefinition item, ItemAttributeSlotDefinition definition, bool stale = false) : base(editor)
     {
+        IsStale = stale;
         (this.slotId, this.item, this.definition) = (slotId, item, definition);
         (Id, Name) = (definition.ID, definition.Name);
         allowed = [Choice.None, .. definition.Choices.Select(choice => new Choice(choice.AttributeID, editor.Attributes.GetValueOrDefault(choice.AttributeID)?.Name ?? choice.AttributeID))];
         Choices = allowed;
     }
 
+    /// <summary>The item has no such slot any more: the saved attribute is shown so it can be removed.</summary>
+    internal bool IsStale { get; }
     /// <summary>The attribute slot's id within its item (core_1, minor_1, ...).</summary>
     public string Id { get; }
     public string Name { get; }
@@ -353,12 +392,12 @@ public sealed class AttributeViewModel : RollViewModel
         // An item's rolled attributes are distinct (R40): the item's other slots' attributes aren't offered here.
         // The slot's own roll stays listed, even when another slot repeats it (a saved build) or the pack lacks it.
         var taken = rolls?.Where(pair => pair.Key != definition.ID).Select(pair => pair.Value.AttributeId).ToHashSet(StringComparer.Ordinal) ?? [];
-        var current = Choice.Of(allowed, roll?.AttributeId ?? "");
+        var attribute = roll is null ? null : Editor.Attributes.GetValueOrDefault(roll.AttributeId);
+        var current = attribute is not null && allowed.All(choice => choice.Id != attribute.ID) ? Choice.Misfit(attribute.ID, attribute.Name) : Choice.Of(allowed, roll?.AttributeId ?? "");
         ImmutableArray<Choice> offered = [.. allowed.Where(choice => choice == current || !taken.Contains(choice.Id))];
         if (!offered.Contains(current)) { offered = offered.Add(current); }
         if (!offered.SequenceEqual(Choices)) { Choices = offered; }
         Selected = current;
-        var attribute = roll is null ? null : Editor.Attributes.GetValueOrDefault(roll.AttributeId);
         var choice = roll is null ? null : definition.Choices.FirstOrDefault(choice => choice.AttributeID == roll.AttributeId);
         var bounds = attribute is null || choice is null ? (AttributeRollBounds?)null
             : PrototypeRules.RollBounds(attribute, choice, PrototypeRules.IsPrototype(Editor.Pack, build, slotId, item));
@@ -373,14 +412,17 @@ public sealed class ModViewModel : RollViewModel
     private readonly ItemModSlotDefinition definition;
     private Choice selected = Choice.None;
 
-    internal ModViewModel(EditorViewModel editor, string slotId, ItemModSlotDefinition definition) : base(editor)
+    internal ModViewModel(EditorViewModel editor, string slotId, ItemModSlotDefinition definition, bool stale = false) : base(editor)
     {
+        IsStale = stale;
         (this.slotId, this.definition) = (slotId, definition);
         (Id, Name) = (definition.ID, definition.Name);
         Choices = [Choice.None, .. definition.Choices.Select(id => new Choice(id, editor.Mods.GetValueOrDefault(id) is { } mod ? Label(editor, mod) : id))];
         RollName = $"{definition.Name} roll";
     }
 
+    /// <summary>The item has no such slot any more: the saved mod is shown so it can be removed.</summary>
+    internal bool IsStale { get; }
     /// <summary>The roll row's name, as Go's ("Mod 1 roll").</summary>
     public string RollName { get; }
     /// <summary>The selected mod's description, or "".</summary>
@@ -431,12 +473,13 @@ public sealed class ModViewModel : RollViewModel
     internal void Refresh(BuildSnapshot build)
     {
         var id = build.ModSelections.GetValueOrDefault(slotId)?.GetValueOrDefault(definition.ID) ?? "";
-        Selected = Listed(Choices, id, list => Choices = list);
         var mod = Editor.Mods.GetValueOrDefault(id);
+        if (mod is not null && Choices.All(choice => choice.Id != id)) { Choices = Choices.Add(Choice.Misfit(id, Label(Editor, mod))); }
+        Selected = Listed(Choices, id, list => Choices = list);
         Description = mod?.Description ?? "";
         OnPropertyChanged(nameof(Description));
         OnPropertyChanged(nameof(HasDescription));
-        var attribute = mod is null ? null : Editor.Attributes.GetValueOrDefault(mod.RollAttributeID);
+        var attribute = mod is null || IsStale ? null : Editor.Attributes.GetValueOrDefault(mod.RollAttributeID);
         double? value = build.ModRolls.GetValueOrDefault(slotId)?.TryGetValue(definition.ID, out var roll) == true ? roll : null;
         ShowRoll(attribute is null ? null : new AttributeRollBounds(attribute.Min, attribute.Max, attribute.Step), attribute?.Format ?? StatFormats.Decimal, value);
     }
@@ -450,13 +493,18 @@ public sealed class TalentViewModel : ViewModelBase
     private readonly ItemTalentSlotDefinition definition;
     private Choice selected = Choice.None;
 
-    internal TalentViewModel(EditorViewModel editor, string slotId, ItemTalentSlotDefinition definition)
+    internal TalentViewModel(EditorViewModel editor, string slotId, ItemTalentSlotDefinition definition, bool stale = false)
     {
+        IsStale = stale;
         (this.editor, this.slotId, this.definition) = (editor, slotId, definition);
         (Id, Name) = (definition.ID, definition.Name);
         Choices = [Choice.None, .. definition.Choices.Select(id => new Choice(id, editor.Talents.GetValueOrDefault(id)?.Name ?? id))];
     }
 
+    /// <summary>The item has no such slot any more: the saved talent is shown so it can be removed.</summary>
+    internal bool IsStale { get; }
+    /// <summary>There are talents to compare (a slot the item no longer has offers none).</summary>
+    public bool CanCompare => !IsStale;
     /// <summary>Opens Compare talents for this talent slot.</summary>
     public IRelayCommand CompareCommand => compare ??= new RelayCommand(() => editor.CompareTalents(slotId, definition.ID));
     private IRelayCommand? compare;
@@ -492,8 +540,9 @@ public sealed class TalentViewModel : ViewModelBase
     internal void Refresh(BuildSnapshot build)
     {
         var id = build.TalentSelections.GetValueOrDefault(slotId)?.GetValueOrDefault(definition.ID) ?? "";
-        Selected = Listed(Choices, id, list => Choices = list);
         var talent = editor.Talents.GetValueOrDefault(id);
+        if (talent is not null && Choices.All(choice => choice.Id != id)) { Choices = Choices.Add(Choice.Misfit(id, talent.Name)); }
+        Selected = Listed(Choices, id, list => Choices = list);
         var notes = new List<string>();
         if (talent is { Description.Length: > 0 }) { notes.Add(talent.Description); }
         if (talent is { SetPieceCredit: > 0 }) { notes.Add($"Adds {talent.SetPieceCredit} piece credit to each equipped set automatically."); }

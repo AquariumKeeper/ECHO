@@ -44,6 +44,43 @@ public sealed class OperationApplierTests
         Assert.Empty(outcome.Changes);
     }
 
+    /// <summary>An update can take a mod slot away from an item. What a saved build holds there can be cleared, and only that.</summary>
+    [Fact]
+    public void AModInASlotTheItemNoLongerHasCanBeCleared()
+    {
+        var geared = Geared();
+        var fits = geared.WithModSelection("mask", "mod_1", "critical_hit_chance_gear_mod").WithModRoll("mask", "mod_1", 0.06);
+        var stale = fits.WithModSelection("mask", "optics", "critical_hit_chance_gear_mod").WithModRoll("mask", "optics", 0.06);
+        var outcome = Apply(State(stale), ModOperation.Cleared("mask", "optics"));
+        Assert.True(outcome.Succeeded);
+        Assert.Equal(["mod_1"], outcome.State.Build.ModSelections["mask"].Keys);
+        Assert.Equal(["mod_1"], outcome.State.Build.ModRolls["mask"].Keys);
+        // A roll left there on its own goes too.
+        Assert.False(Apply(State(geared.WithModRoll("mask", "optics", 0.06)), ModOperation.Cleared("mask", "optics")).State.Build.ModRolls.GetValueOrDefault("mask")?.ContainsKey("optics") ?? false);
+        Assert.Equal(Codes.UnknownModSlot, Rejected(State(fits), ModOperation.Cleared("mask", "optics")).Code);
+        Assert.Equal(Codes.UnknownModSlot, Rejected(State(stale), new ModOperation("mask", "optics", "critical_hit_chance_gear_mod")).Code);
+        Assert.Equal(Codes.UnknownModSlot, Rejected(State(stale), new ModRollOperation("mask", "optics", 0.05)).Code);
+    }
+
+    /// <summary>The same for an attribute and a talent.</summary>
+    [Fact]
+    public void AnAttributeOrTalentInASlotTheItemNoLongerHasCanBeCleared()
+    {
+        var fits = Geared().WithAttributeRoll("mask", "minor_1", new("critical_hit_chance_gear_minor", 0.06));
+        var stale = fits.WithAttributeRoll("mask", "minor_9", new("critical_hit_damage_gear_minor", 0.12)).WithTalentSelection("mask", "talent_9", "gear_talent_obliterate");
+        var attribute = Apply(State(stale), AttributeOperation.Cleared("mask", "minor_9"));
+        Assert.True(attribute.Succeeded);
+        Assert.Equal(fits.AttributeRolls["mask"].Order(), attribute.State.Build.AttributeRolls["mask"].Order());
+        Assert.Equal("gear_talent_obliterate", attribute.State.Build.TalentSelections["mask"]["talent_9"]);
+        var talent = Apply(attribute.State, TalentOperation.Cleared("mask", "talent_9"));
+        Assert.True(talent.Succeeded);
+        Assert.False(talent.State.Build.TalentSelections.ContainsKey("mask"));
+        Assert.Equal(Codes.UnknownAttributeSlot, Rejected(State(fits), AttributeOperation.Cleared("mask", "minor_9")).Code);
+        Assert.Equal(Codes.UnknownAttributeSlot, Rejected(State(stale), new AttributeOperation("mask", "minor_9", "critical_hit_damage_gear_minor")).Code);
+        Assert.Equal(Codes.UnknownTalentSlot, Rejected(State(fits), TalentOperation.Cleared("mask", "talent_9")).Code);
+        Assert.Equal(Codes.UnknownTalentSlot, Rejected(State(stale), new TalentOperation("mask", "talent_9", "gear_talent_obliterate")).Code);
+    }
+
     public static TheoryData<string, BuildOperation> Rejections => new()
     {
         { Codes.UnknownSlot, new EquipmentOperation("hat", "mask_striker_s_battlegear_mask") },

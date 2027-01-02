@@ -6,8 +6,9 @@ public sealed class WeaponBasesRowsTests : FightTests
     [Theory]
     [InlineData("primary_weapon_froth", 10, "4", 259_200)]
     [InlineData("primary_weapon_froth", 10, "6", 279_400)]
-    [InlineData("primary_weapon_sheriff", 10, "4", 475_723)]
-    [InlineData("primary_weapon_sheriff", 10, "6", 607_789)]
+    // 475,723 and 607,789 in ShadeTech's table, before Sheriff had its locked muzzle (weapon-sockets.candidate.1).
+    [InlineData("primary_weapon_sheriff", 10, "4", 488_047)]
+    [InlineData("primary_weapon_sheriff", 10, "6", 629_376)]
     [InlineData("primary_weapon_achilles", 10, "4", 290_800)]
     [InlineData("primary_weapon_achilles", 10, "6", 333_003)]
     [InlineData("primary_weapon_bittersweet", 10, "4", 433_460)]

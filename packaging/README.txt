@@ -1,4 +1,4 @@
-Character Planner 0.2.0-beta.16 — tester release
+Character Planner 0.2.0-beta.17 — tester release
 
 To start, double-click CharacterPlanner.Desktop.exe. It opens the build editor; its
 Simulate tab runs combat simulations against targets, with optional enemy fire,
@@ -26,69 +26,72 @@ original slot images by Shade-Tech contributors (MIT); the app draws its own sym
 for talents, skills, specializations and items. release-manifest.json lists every
 file in this archive with its SHA-256.
 
-Changes since 0.2.0-beta.15 that move Build DPS and Build Time to Kill. Fights don't read
-these numbers, so none of this moves a fight:
-- Seven skills have an "Average DPS over Its Cooldown" now. Before, Build DPS and Build Time
-  to Kill counted nothing for them. At Skill Tier 0, and at tier 6, with no other bonuses:
-  - Striker Drone: 205,283 and 451,623
-  - Gas Bomber: 43,820 and 53,932
-  - Bombardier Drone: 42,572 and 62,784
-  - Leech Hive: 31,107 and 155,832
-  - Blackout Seeker: 16,591 and 33,181
-  - Shrapnel Trap: 5,440 and 52,220
-  - Corrosive Trap: 1,397 and 10,059
-  Their tiles said "Skill timing data pending" before. Don't compare Build DPS with numbers
-  you noted in an earlier beta: an ACR with six Aegis pieces and a Striker Drone goes from
-  345,767 to 551,050. The Demolisher Firefly and The Howl still have no average.
-- The Incinerator Turret's average is 27% higher, because it left out the burn after the
-  turret stops. The Stinger Hive's is 42% higher at tier 0 and 15% at tier 6, because it
-  left out its bleed.
-- The Artillery Turret's average is lower if you set "Artillery Shell Interval (s)" on the
-  Assumptions tab above the 7 s its bleed lasts: 9% at 10 s. At the 2 s it starts with,
-  nothing changes unless Status Effects make the bleed outlast the time to the next use.
+Some saved builds need a change first. Items lost what the game files say they can't have.
+A build that still has one of these can't run fights or be compared until you remove or
+change it, and its Build DPS and stats leave that part out. An "Error:" line says which:
+- The Bulldog holster. Bulldog is a backpack. The slot shows "Unknown (holster_bulldog)";
+  use "Change item".
+- Mods: any on Ember Engine's gloves, holster or kneepads; a muzzle on the Honey Badger or
+  Savage Wolverine; the Short Grip, Tactical Short Grip or Handstop on the Clockwork; iron
+  sights on the Clockwork or Police UMP-45.
+- Attributes: the third one on the TDI "Kard" Custom, and both on Diceros Special.
+- Talents: Back and Forth on any pistol but the sawed-off shotguns, The Harvest and the TDI
+  "Kard" Custom included; and any talent chosen on Oh Carol.
+Click the item on the Build tab. What has no slot any more is listed as "(not on this item:
+choose None to remove it)", and what its slot no longer takes as "(doesn't fit)". You can
+also unequip the item and equip it again, which clears its other choices too. Every other
+saved build opens unchanged.
 
-Changes since 0.2.0-beta.15 that move fights:
-- Some talents that grow with your Skill Tier count the half tiers of Prototype Skill Tier
-  cores now, and Overcharge where they didn't. With whole tiers and no Overcharge nothing
-  changes.
-  - Capacitance gives 52.5% weapon damage at tier 6 while overcharged, not 45%, and 11.25%
-    with one Prototype core, not 7.5%. In our tests a Capacitor did 3 to 4% more with
-    Prototype cores, and 1 to 1.5% more at tier 6 with Energize or Acosta's Go-Bag.
-  - Explosive Delivery and its Perfect count half tiers, and Overcharge below tier 6. With
-    Prototype cores and an Assault Turret, Explosive Delivery did 0.2 to 0.3% more in our
-    tests. The Perfect explodes more often, so it should gain more; we didn't test it.
-  - Transference Overclock counts half tiers.
-  - That a talent counts half a tier is our reading of the game files. IN_GAME_CHECKLIST.md
-    has a quick check with the Capacitor.
-- Each Artillery Turret shell puts its bleed on the enemy it hits, for the bleed's own
-  length. Before, an enemy that arrived between two shells bled before any had hit it, and
-  with shells further apart than the bleed lasts, it never stopped between them. In our
-  tests an ACR with the turret did up to 0.4% less at 2 s between shells, and 4.5% less at
-  10 s.
-- The Howl takes 1.2 s, not 0.7 s, to reach enemies beyond 12.5 m when every distance you
-  add under "Target distances (m)" on the Simulate tab is the same. With one "Target
-  distance (m)" it already did.
+New items:
+- Lichtenberg, a Classic M1A with Run and Gun. Each headshot gives 15 stacks, and moving 5 a
+  second. At 100 the next shot deals +200% damage and shocks for 2 s. Fights with "Drive
+  talent triggers" count the headshots; they have no movement, so turn on "Moving, for Run
+  and Gun" on the Assumptions tab if you never stop moving. Against a Classic M1A it did 6%
+  more at 25% headshots and 12% at 50% in our tests, and 11% and 17% moving. Fights give the
+  bonus one hit late, which costs up to 6 points of that.
+- Ruthless and Lullaby: the Merciless and Sweet Dreams under their other names.
+- The Crooked Strap, an Officer's M9 A1 with Perfect Flatline.
+- Inconspicuous, a SASG-12 with Perfect Preservation.
+- The Quartermaster, a rifle on the FAL.
+- Specter's Gloves, from Walker, Harris & Co., with 8% Damage to Armor.
 
-Two pieces of Aegis or Foundry Bulwark also show +150% Increased Threat on the Stats tab. No
-other number, and no fight, uses it.
+Changes since 0.2.0-beta.16 that move results:
+- The Sleigher had another weapon's stats, Grown Great's. It fires at 250 rpm, not 900, for
+  92,990 base damage, not 50,627. In our tests it did 30 to 37% less.
+- Big Alejandro and Sheriff have the muzzle they come with: +15% critical hit chance, 2 to
+  4% more damage. Saved builds get it once you choose the muzzle or equip the weapon again.
+- The Send-Off has a second talent, Perfectly Rooted: in cover, +30% skill damage and repair
+  for 15 s, once every 60 s. Fights with "Drive talent triggers" run it when "In cover" on
+  the Assumptions tab is on, while you hold the weapon. With an Assault Turret and a Striker
+  Drone, skills did 7% more in our tests, 2% in total. Saved builds get it once you choose
+  it or equip the weapon again.
+- Cloak's and Turmoil's Weapon Damage cores count as weapon cores, for Memento, Clutch, its
+  Perfect and Core Strength. With Memento's short buff on, Build DPS went up 3% with either.
+  Their core can be Armor or Skill Tier too.
+- Three critical hit mods on Ember Engine's gloves, holster and kneepads had added 9% to
+  Build DPS. Those pieces have no mod slots.
+- The TDI "Kard" Custom has two attributes, not three, and Diceros Special's are fixed:
+  11.6% Pistol Damage and 9.3% Stability. Each had 2 to 3% more Build DPS before.
+- The Vector SBR .45 ACP, Honey Badger and Savage Wolverine have an underbarrel slot.
+  Incendia and Blizzard also take the Short Grip, Tactical Short Grip and Handstop.
+- Oh Carol has its own talent, Twinkling Lights, which changes no number.
 
-Nothing here has been read in game. Other fights give the same results as
-0.2.0-beta.15's. As before, damaging skills in a fight with "Drive talent triggers" need
-"Enemies fire back" too.
+This comes from the game files, and almost none of it has been read in game.
+IN_GAME_CHECKLIST.md lists what's worth a look. Other fights give the same results as
+0.2.0-beta.16's, but an Artillery Turret's bleed can tick up to 0.1 s earlier or later
+around a kill, for the same damage. As before, damaging skills in a fight with "Drive
+talent triggers" need "Enemies fire back" too.
 
-New in 0.2.0-beta.15, for testers coming from beta.14:
-- "Use instant armor kits" on the Simulate tab, four tactical links on the Party tab, and
-  Cooldown mod rolls for the Mender Seeker and the Sniper Turret.
-- Fights run with Firewall and Survivalist's armor kits, and without enemy fire also with
-  Vigilance, Unbreakable, Ablative Nano-Plating, Rebalance and Vicious Cycle.
-- Expertise raises 31 more skills, and nineteen weapons have the current base stats. Froth
-  and Sheriff gain most.
-- In fights, your own turrets, hives and Smart Covers turn on Companion and Bond, and a
-  Sniper or Artillery Turret's cooldown starts once the turret is gone.
-- The Defender Drone and the Fortified Smart Cover count their mod rolls and Expertise.
-- Crisis Response and Fiery Response work in fights, when your armor breaks.
-
-Builds saved with an earlier beta open unchanged.
+New in 0.2.0-beta.16, for testers coming from beta.15:
+- Build DPS and Build Time to Kill count seven more skills: the Striker and Bombardier
+  Drones, Gas Bomber, Leech Hive, Blackout Seeker, Shrapnel Trap and Corrosive Trap. The
+  Incinerator Turret and Stinger Hive count for more. Don't compare Build DPS with numbers
+  you noted in an earlier beta.
+- Capacitance, Explosive Delivery and Transference Overclock count the half tiers of
+  Prototype Skill Tier cores, and the first two count Overcharge.
+- Each Artillery Turret shell puts its bleed on the enemy it hits, so the turret can do a
+  little less in fights.
+- The Howl takes longer to reach enemies beyond 12.5 m when several share one distance.
 
 Also in this folder:
 - ATTRIBUTION.md: where the game data comes from, its license and what the planner

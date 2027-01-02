@@ -83,6 +83,98 @@ public sealed class EditorViewModelTests : IDisposable
             attribute => Assert.Equal(("weapon_handling_gear_minor", false), (attribute.Selected.Id, attribute.Selected.IsUnknown)));
     }
 
+    /// <summary>A build saved before an update took a mod slot away, or a mod off a slot's list, shows what it holds and can let it go.</summary>
+    [Fact]
+    public async Task ASavedModThatNoLongerFitsCanBeRemoved()
+    {
+        var saved = BuildSnapshot.Create(Division.Pack).WithEquipment("mask", "mask_n_5_11_tactical_mask").WithEquipment("primary_weapon", "primary_weapon_acr")
+            .WithAttributeRoll("mask", "core_1", new("armor_gear_core", 170000))
+            .WithModSelection("mask", "muzzle", "critical_hit_chance_gear_mod").WithModRoll("mask", "muzzle", 0.06)
+            .WithModSelection("primary_weapon", "muzzle", "critical_hit_chance_gear_mod");
+        var loaded = new PlannerSession(Division, PlannerState.Of(saved), new OperationApplier(Division));
+        using var opened = new EditorViewModel(loaded, new FileBuildLibrary(folder), dispatcher);
+        async Task<string[]> Errors()
+        {
+            await opened.Resolution;
+            dispatcher.RunPending();
+            return [.. BuildResolver.Resolve(Division, loaded.Snapshot.State.Build).Diagnostics.Where(entry => entry.Severity == "error").Select(entry => entry.Code)];
+        }
+        Assert.Equal(["mod-not-allowed", "unknown-mod-slot"], (await Errors()).Order(StringComparer.Ordinal));
+
+        var mask = opened.Slot("mask");
+        Assert.Equal(["mod_1", "muzzle"], mask.Mods.Select(mod => mod.Id));
+        var gone = mask.Mods[1];
+        Assert.Equal("Muzzle (not on this item: choose None to remove it)", gone.Name);
+        Assert.StartsWith("Critical Hit Chance", gone.Selected.Name, StringComparison.Ordinal);
+        Assert.EndsWith("(doesn't fit)", gone.Selected.Name, StringComparison.Ordinal);
+        Assert.Equal((true, false, 2), (gone.Selected.IsUnknown, gone.HasRoll, gone.Choices.Length));
+        // The row stays through other edits, and choosing None removes the mod, its roll and the row. Nothing else on the item moves.
+        mask.Mods[0].Selected = Pick(mask.Mods[0].Choices, "critical_hit_damage_gear_mod");
+        Assert.Same(gone, mask.Mods[1]);
+        gone.Selected = Choice.None;
+        var build = loaded.Snapshot.State.Build;
+        Assert.Equal(["mod_1"], build.ModSelections["mask"].Keys);
+        Assert.Equal(["mod_1"], build.ModRolls["mask"].Keys);
+        Assert.Equal(170000, build.AttributeRolls["mask"]["core_1"].Value);
+        Assert.Equal(["mod_1"], mask.Mods.Select(mod => mod.Id));
+        opened.UndoCommand.Execute(null);
+        Assert.Equal(["mod_1", "muzzle"], mask.Mods.Select(mod => mod.Id));
+        opened.RedoCommand.Execute(null);
+
+        // A slot that's still there shows the mod that left its list, and takes another.
+        var muzzle = opened.Slot("primary_weapon").Mods.Single(mod => mod.Id == "muzzle");
+        Assert.True(muzzle.Selected.IsUnknown);
+        muzzle.Selected = Choice.None;
+        Assert.Empty(await Errors());
+    }
+
+    /// <summary>The same for attributes and talents.</summary>
+    [Fact]
+    public async Task ASavedAttributeOrTalentThatNoLongerFitsCanBeRemoved()
+    {
+        var saved = BuildSnapshot.Create(Division.Pack).WithEquipment("mask", "mask_n_5_11_tactical_mask").WithEquipment("primary_weapon", "primary_weapon_acr")
+            .WithAttributeRoll("mask", "minor_1", new("critical_hit_chance_gear_minor", 0.06)).WithAttributeRoll("mask", "minor_3", new("critical_hit_damage_gear_minor", 0.12))
+            .WithTalentSelection("mask", "talent", "gear_talent_obliterate")
+            .WithAttributeRoll("primary_weapon", "minor_1", new("critical_hit_damage_gear_minor", 0.12)).WithTalentSelection("primary_weapon", "talent", "gear_talent_obliterate");
+        var loaded = new PlannerSession(Division, PlannerState.Of(saved), new OperationApplier(Division));
+        using var opened = new EditorViewModel(loaded, new FileBuildLibrary(folder), dispatcher);
+        async Task<string[]> Errors()
+        {
+            await opened.Resolution;
+            dispatcher.RunPending();
+            return [.. BuildResolver.Resolve(Division, loaded.Snapshot.State.Build).Diagnostics.Where(entry => entry.Severity == "error").Select(entry => entry.Code).Order(StringComparer.Ordinal)];
+        }
+        Assert.Equal(["attribute-not-allowed", "talent-not-allowed", "unknown-attribute-slot", "unknown-talent-slot"], await Errors());
+
+        var mask = opened.Slot("mask");
+        Assert.Equal(["minor_1", "minor_2", "minor_3"], mask.OtherAttributes.Select(attribute => attribute.Id));
+        var (roll, talent) = (mask.OtherAttributes[2], Assert.Single(mask.Talents));
+        Assert.Equal(("Minor 3 (not on this item: choose None to remove it)", "Critical Hit Damage (Offensive) (doesn't fit)"), (roll.Name, roll.Selected.Name));
+        Assert.Equal((true, false, 2), (roll.Selected.IsUnknown, roll.HasRoll, roll.Choices.Length));
+        Assert.Equal(("Talent (not on this item: choose None to remove it)", "Obliterate (doesn't fit)"), (talent.Name, talent.Selected.Name));
+        Assert.Equal((true, false, true), (talent.Selected.IsUnknown, talent.CanCompare, mask.HasTalents));
+        // The rows stay through other edits; None removes each, and nothing else on the item moves.
+        mask.OtherAttributes[1].Selected = Pick(mask.OtherAttributes[1].Choices, "weapon_handling_gear_minor");
+        Assert.Same(roll, mask.OtherAttributes[2]);
+        roll.Selected = Choice.None;
+        talent.Selected = Choice.None;
+        Assert.Equal(["minor_1", "minor_2"], loaded.Snapshot.State.Build.AttributeRolls["mask"].Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["minor_1", "minor_2"], mask.OtherAttributes.Select(attribute => attribute.Id));
+        Assert.Equal((3, false), (mask.Attributes.Length, mask.HasTalents));
+        opened.UndoCommand.Execute(null);
+        Assert.Equal("Obliterate (doesn't fit)", Assert.Single(mask.Talents).Selected.Name);
+        opened.RedoCommand.Execute(null);
+
+        // In a slot that's still there, what left its list shows its name, and another can be chosen.
+        var weapon = opened.Slot("primary_weapon");
+        var (minor, own) = (weapon.Attributes.Single(attribute => attribute.Id == "minor_1"), Assert.Single(weapon.Talents));
+        Assert.Equal(("Critical Hit Damage (Offensive) (doesn't fit)", "Obliterate (doesn't fit)", true), (minor.Selected.Name, own.Selected.Name, own.CanCompare));
+        minor.Selected = minor.Choices.First(choice => choice.Id.Length > 0 && !choice.IsUnknown);
+        own.Selected = own.Choices.First(choice => choice.Id.Length > 0 && !choice.IsUnknown);
+        Assert.DoesNotContain(minor.Choices, choice => choice.IsUnknown);
+        Assert.Empty(await Errors());
+    }
+
     [Fact]
     public async Task EquippingRollingAndStatsUpdateThroughTheSession()
     {

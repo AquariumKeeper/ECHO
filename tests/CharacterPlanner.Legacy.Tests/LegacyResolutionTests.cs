@@ -137,7 +137,9 @@ public sealed class LegacyResolutionTests
         // Whether Companion's and Bond's settings for an ally are on (R291, 2026-12-30); the bonus for your own skill gives way to them.
         "companion_setting_on", "bond_setting_on",
         // A party member's Survivalist and Firewall links (R292, 2026-12-30), which the two damage multipliers start from.
-        "party_survivalist_link", "party_firewall_link"];
+        "party_survivalist_link", "party_firewall_link",
+        // Run and Gun's stacks from both its counts (missing-items.candidate.1, 2027-01-01); 0 without Lichtenberg.
+        "run_and_gun_total_stacks"];
     // Build 6644249 (Y8S4, adopted 2026-11-26 as update-6644249.candidate.2) changes these frozen values on purpose (FEATURE_LEDGER.md): Foundry Bulwark's Makeshift
     // Repairs with both its talents (35% to 50% with Process Refinery, 5 s to 3 s with Improved Materials), and the Scorpio's Starlight Receptors. Each is the frozen value,
     // checked, and the new one; a weapon's stat is named by its slot.

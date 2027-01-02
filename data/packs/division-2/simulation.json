@@ -3518,6 +3518,82 @@
       "duration": 7,
       "every": 10,
       "within": 5
+    },
+    {
+      "talent": "weapon_talent_run_and_gun",
+      "key": "run_and_gun_stacks",
+      "kind": "stacks",
+      "max": 100,
+      "on": "headshot",
+      "gain": 15,
+      "perPellet": true
+    },
+    {
+      "talent": "weapon_talent_run_and_gun",
+      "key": "run_and_gun_moving_stacks",
+      "kind": "stacks",
+      "max": 100,
+      "on": "second",
+      "gain": 5,
+      "gainWhileHolstered": 0.2,
+      "weaponTags": [
+        "weapon_m1a"
+      ],
+      "requires": {
+        "run_and_gun_moving": "true"
+      }
+    },
+    {
+      "talent": "weapon_talent_run_and_gun",
+      "key": "run_and_gun_full",
+      "on": "hit",
+      "kind": "buff",
+      "whileStatAtLeast": {
+        "stat": "run_and_gun_total_stacks",
+        "value": 100
+      },
+      "consumeOn": "hit",
+      "every": 0.1,
+      "cooldownFromEnd": true,
+      "clearsOnConsume": "run_and_gun_stacks"
+    },
+    {
+      "talent": "weapon_talent_run_and_gun",
+      "key": "run_and_gun_full_moving",
+      "on": "hit",
+      "kind": "buff",
+      "whileStatAtLeast": {
+        "stat": "run_and_gun_total_stacks",
+        "value": 100
+      },
+      "consumeOn": "hit",
+      "every": 0.1,
+      "cooldownFromEnd": true,
+      "clearsOnConsume": "run_and_gun_moving_stacks",
+      "requires": {
+        "run_and_gun_moving": "true"
+      }
+    },
+    {
+      "talent": "weapon_talent_run_and_gun",
+      "key": "target_shocked",
+      "on": "hit",
+      "kind": "status",
+      "status": "shocked",
+      "duration": 2,
+      "applyOnHit": true,
+      "whileKey": "run_and_gun_full"
+    },
+    {
+      "talent": "weapon_talent_perfectly_rooted",
+      "key": "perfectly_rooted_active",
+      "on": "second",
+      "kind": "buff",
+      "duration": 15,
+      "every": 60,
+      "requires": {
+        "in_cover": "true"
+      }
     }
   ],
   "skills": [

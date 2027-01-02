@@ -395,7 +395,7 @@ public sealed class RandomBuildSweepTests : FightTests
             foreach (var (what, built, chosen) in SameFights(pack.Pack, build, context, options))
             {
                 // A sequence's fire has no one schedule, so damage over time isn't cut at its shots.
-                if (!chosen.TargetSequence.SequenceEqual(options.TargetSequence) && plain.FirstFightEvents.Any(entry => entry.Kind == DummyEventKind.SkillTick)) { continue; }
+                if (!chosen.TargetSequence.SequenceEqual(options.TargetSequence) && plain.SkillDps?.ContinuousWindow.Mean > 0) { continue; }
                 if (Fight(built, chosen) is not { } other) { continue; }
                 compared.Add(what);
                 if (Differs(plain, other) is { } problem) { wrong.Add($"seed {seed}, {what}: {problem}"); }

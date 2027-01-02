@@ -2890,6 +2890,13 @@
       "format": "percent",
       "formula": "0",
       "description": "Damage a party member's Firewall link adds to an enemy within 10 m of them: 10% while ticked. Weapon Damage Multiplier and Skill Damage Multiplier multiply by 1 plus it."
+    },
+    {
+      "id": "run_and_gun_total_stacks",
+      "name": "Run and Gun Total Stacks",
+      "format": "integer",
+      "formula": "0",
+      "description": "Run and Gun's stacks from headshots and from moving, up to 100. At 100 the next hit spends them."
     }
   ],
   "curves": {
@@ -12771,6 +12778,42 @@
       ],
       "section": "Talents and gear",
       "description": "One of your own skills is within 10 m, for Bond's smaller bonus. It adds nothing while the Bond proximity bonus is set. Driven fights with skills set it: on while a turret, hive, Repair Trap, Smart Cover, Remote Pulse or Mender Seeker of yours, or a drone that stays with you, is out, with you taken as within range wherever you place it. Skills that go to the enemy don't count. Other results keep your setting."
+    },
+    {
+      "id": "run_and_gun_full",
+      "name": "Run and Gun at 100 stacks",
+      "values": [
+        "true"
+      ],
+      "section": "Talents and gear",
+      "description": "Assume Run and Gun has its 100 stacks, so this shot deals +200% damage and shocks the target. Driven fights with talent triggers set this themselves: a hit at 100 stacks arms it, and the next hit takes the bonus and empties the stacks. Your setting doesn't stand there."
+    },
+    {
+      "id": "run_and_gun_moving",
+      "name": "Moving, for Run and Gun",
+      "values": [
+        "true"
+      ],
+      "section": "Talents and gear",
+      "description": "Assume you never stop moving in driven fights with talent triggers, so Run and Gun gains 5 stacks a second besides its 15 for each headshot. Fights model no movement: without this, only headshots count."
+    },
+    {
+      "id": "run_and_gun_full_moving",
+      "name": "Run and Gun at 100 stacks, moving",
+      "values": [
+        "true"
+      ],
+      "section": "Talents and gear",
+      "description": "The same full stacks, for those from moving. It changes no stat."
+    },
+    {
+      "id": "perfectly_rooted_active",
+      "name": "Perfectly Rooted bonus",
+      "values": [
+        "true"
+      ],
+      "section": "Talents and gear",
+      "description": "Assume Perfectly Rooted's +30% skill damage and repair is active. Driven fights with talent triggers set this themselves while in_cover is on: 15 s in every 60 s. Your setting doesn't stand there."
     }
   ],
   "numericInputs": [
@@ -14019,6 +14062,22 @@
       "min": 1,
       "max": 8,
       "default": 1
+    },
+    {
+      "id": "run_and_gun_stacks",
+      "name": "Run and Gun stacks",
+      "description": "Run and Gun's stacks from headshots (0 to 100), 15 for each. Driven fights with talent triggers count them from 0 at the start. They add to those from moving; at 100 together they're spent on the bonus shot. They last through a weapon swap.",
+      "min": 0,
+      "max": 100,
+      "default": 0
+    },
+    {
+      "id": "run_and_gun_moving_stacks",
+      "name": "Run and Gun stacks from moving",
+      "description": "Run and Gun's stacks from moving (0 to 100), 5 for each second. Driven fights with talent triggers count them only with run_and_gun_moving on, whichever weapon is out. They add to those from headshots.",
+      "min": 0,
+      "max": 100,
+      "default": 0
     }
   ],
   "buildOutputs": [
@@ -15048,7 +15107,8 @@
       "core": true,
       "prototype": {
         "max": 0.225
-      }
+      },
+      "countStat": "weapon_core_count"
     },
     {
       "id": "critical_hit_chance_turmoil",
@@ -15114,7 +15174,8 @@
       "core": true,
       "prototype": {
         "max": 0.225
-      }
+      },
+      "countStat": "weapon_core_count"
     },
     {
       "id": "reduced_threat_cloak",
@@ -15323,6 +15384,33 @@
       "category": "defensive",
       "prototype": {
         "max": 0.439
+      }
+    },
+    {
+      "id": "pistol_damage_diceros_special",
+      "name": "Pistol Damage (Offensive)",
+      "stat": "pistol_damage",
+      "min": 0.11599999999999999,
+      "max": 0.11599999999999999,
+      "step": 0.001,
+      "format": "percent",
+      "category": "offensive",
+      "core": true,
+      "prototype": {
+        "max": 0.174
+      }
+    },
+    {
+      "id": "stability_diceros_special",
+      "name": "Stability (Skill)",
+      "stat": "stability",
+      "min": 0.093,
+      "max": 0.093,
+      "step": 0.001,
+      "format": "percent",
+      "category": "skill",
+      "prototype": {
+        "max": 0.14
       }
     }
   ],
@@ -17222,6 +17310,12 @@
           "choices": [
             {
               "attribute": "weapon_damage_turmoil"
+            },
+            {
+              "attribute": "armor_gear_core"
+            },
+            {
+              "attribute": "skill_tier_gear_core"
             }
           ]
         },
@@ -17387,6 +17481,12 @@
           "choices": [
             {
               "attribute": "weapon_damage_cloak"
+            },
+            {
+              "attribute": "armor_gear_core"
+            },
+            {
+              "attribute": "skill_tier_gear_core"
             }
           ]
         },
@@ -18353,71 +18453,6 @@
           ]
         }
       ],
-      "sidearm_8": [
-        {
-          "id": "core_1",
-          "name": "Core 1",
-          "choices": [
-            {
-              "attribute": "pistol_damage_weapon_core"
-            }
-          ]
-        },
-        {
-          "id": "core_2",
-          "name": "Core 2",
-          "choices": [
-            {
-              "attribute": "skill_tier_tdi_kard_custom"
-            }
-          ]
-        },
-        {
-          "id": "minor_1",
-          "name": "Minor 1",
-          "choices": [
-            {
-              "attribute": "damage_to_armor_weapon_minor"
-            },
-            {
-              "attribute": "critical_hit_chance_weapon_minor"
-            },
-            {
-              "attribute": "health_damage_weapon_minor"
-            },
-            {
-              "attribute": "dtoc_weapon_minor"
-            },
-            {
-              "attribute": "headshot_damage_weapon_minor"
-            },
-            {
-              "attribute": "critical_hit_damage_weapon_minor"
-            },
-            {
-              "attribute": "reload_speed_weapon_minor"
-            },
-            {
-              "attribute": "stability_weapon_minor"
-            },
-            {
-              "attribute": "accuracy_weapon_minor"
-            },
-            {
-              "attribute": "optimal_range_weapon_minor"
-            },
-            {
-              "attribute": "magazine_size_weapon_minor"
-            },
-            {
-              "attribute": "rate_of_fire_weapon_minor"
-            },
-            {
-              "attribute": "swap_speed_weapon_minor"
-            }
-          ]
-        }
-      ],
       "gloves_6": [
         {
           "id": "core_1",
@@ -18550,6 +18585,46 @@
             },
             {
               "attribute": "status_effects_gear_minor"
+            }
+          ]
+        }
+      ],
+      "sidearm_9": [
+        {
+          "id": "core_1",
+          "name": "Core 1",
+          "choices": [
+            {
+              "attribute": "pistol_damage_weapon_core"
+            }
+          ]
+        },
+        {
+          "id": "core_2",
+          "name": "Core 2",
+          "choices": [
+            {
+              "attribute": "skill_tier_tdi_kard_custom"
+            }
+          ]
+        }
+      ],
+      "sidearm_10": [
+        {
+          "id": "core_1",
+          "name": "Core 1",
+          "choices": [
+            {
+              "attribute": "pistol_damage_diceros_special"
+            }
+          ]
+        },
+        {
+          "id": "minor_1",
+          "name": "Minor 1",
+          "choices": [
+            {
+              "attribute": "stability_diceros_special"
             }
           ]
         }
@@ -19083,50 +19158,6 @@
             "weapon_mod_underbarrel_angled_grip",
             "weapon_mod_underbarrel_laser_pointer",
             "weapon_mod_underbarrel_small_laser_pointer"
-          ]
-        }
-      ],
-      "primary_weapon_11": [
-        {
-          "id": "optics",
-          "name": "Optics",
-          "choices": [
-            "weapon_mod_optics_acog_scope_4x",
-            "weapon_mod_optics_n_552_holo_sight",
-            "weapon_mod_optics_c79_scope_3_4x",
-            "weapon_mod_optics_cqbss_scope_8x",
-            "weapon_mod_optics_vx1_scope_12x",
-            "weapon_mod_optics_digital_scope",
-            "weapon_mod_optics_small_rds_scope",
-            "weapon_mod_optics_t2_micro_red_dot_sight",
-            "weapon_mod_optics_russian_red_dot_sight",
-            "weapon_mod_optics_exps3_holo_sight",
-            "weapon_mod_optics_pro_red_dot_sight",
-            "weapon_mod_optics_reflex_sight",
-            "weapon_mod_optics_rugged_mini_reflex_sight"
-          ]
-        },
-        {
-          "id": "magazine",
-          "name": "Magazine",
-          "choices": [
-            "weapon_mod_magazine_tactical_5_56_mag",
-            "weapon_mod_magazine_infantry_5_56_mag",
-            "weapon_mod_magazine_light_extended_5_56_mag",
-            "weapon_mod_magazine_sturdy_extended_5_56_mag",
-            "weapon_mod_magazine_balanced_spring_5_56_mag"
-          ]
-        },
-        {
-          "id": "muzzle",
-          "name": "Muzzle",
-          "choices": [
-            "weapon_mod_muzzle_large_suppressor_5_56",
-            "weapon_mod_muzzle_muzzle_brake_5_56",
-            "weapon_mod_muzzle_flash_hider_5_56",
-            "weapon_mod_muzzle_loud_vent_brake_5_56",
-            "weapon_mod_muzzle_compensator_5_56",
-            "weapon_mod_muzzle_omega_5_56_rifle_suppressor"
           ]
         }
       ],
@@ -20334,53 +20365,6 @@
             "weapon_mod_underbarrel_angled_grip",
             "weapon_mod_underbarrel_laser_pointer",
             "weapon_mod_underbarrel_small_laser_pointer"
-          ]
-        }
-      ],
-      "primary_weapon_42": [
-        {
-          "id": "optics",
-          "name": "Optics",
-          "choices": [
-            "weapon_mod_optics_acog_scope_4x",
-            "weapon_mod_optics_n_552_holo_sight",
-            "weapon_mod_optics_c79_scope_3_4x",
-            "weapon_mod_optics_cqbss_scope_8x",
-            "weapon_mod_optics_vx1_scope_12x",
-            "weapon_mod_optics_digital_scope",
-            "weapon_mod_optics_small_rds_scope",
-            "weapon_mod_optics_t2_micro_red_dot_sight",
-            "weapon_mod_optics_russian_red_dot_sight",
-            "weapon_mod_optics_exps3_holo_sight",
-            "weapon_mod_optics_pro_red_dot_sight",
-            "weapon_mod_optics_reflex_sight",
-            "weapon_mod_optics_rugged_mini_reflex_sight",
-            "weapon_mod_optics_open_iron_sights",
-            "weapon_mod_optics_streamlined_iron_sights",
-            "weapon_mod_optics_weighted_iron_sights"
-          ]
-        },
-        {
-          "id": "magazine",
-          "name": "Magazine",
-          "choices": [
-            "weapon_mod_magazine_force_feed_45_acp_mag",
-            "weapon_mod_magazine_short_spring_45_acp_mag",
-            "weapon_mod_magazine_extended_45_acp_mag",
-            "weapon_mod_magazine_oversized_45_acp_mag",
-            "weapon_mod_magazine_precision_feeding_45_mag"
-          ]
-        },
-        {
-          "id": "muzzle",
-          "name": "Muzzle",
-          "choices": [
-            "weapon_mod_muzzle_small_suppressor_45",
-            "weapon_mod_muzzle_osprey_45_suppressor",
-            "weapon_mod_muzzle_flash_hider_45",
-            "weapon_mod_muzzle_muzzle_brake_45",
-            "weapon_mod_muzzle_loud_vent_brake_45",
-            "weapon_mod_muzzle_compensator_45"
           ]
         }
       ],
@@ -22448,6 +22432,122 @@
           "name": "Underbarrel",
           "choices": [
             "weapon_mod_underbarrel_sentinel_underbarrel"
+          ]
+        }
+      ],
+      "primary_weapon_91": [
+        {
+          "id": "muzzle",
+          "name": "Muzzle",
+          "choices": [
+            "weapon_mod_muzzle_big_alejandro_muzzle"
+          ]
+        }
+      ],
+      "primary_weapon_92": [
+        {
+          "id": "muzzle",
+          "name": "Muzzle",
+          "choices": [
+            "weapon_mod_muzzle_sheriff_muzzle"
+          ]
+        }
+      ],
+      "primary_weapon_93": [
+        {
+          "id": "optics",
+          "name": "Optics",
+          "choices": [
+            "weapon_mod_optics_acog_scope_4x",
+            "weapon_mod_optics_n_552_holo_sight",
+            "weapon_mod_optics_c79_scope_3_4x",
+            "weapon_mod_optics_cqbss_scope_8x",
+            "weapon_mod_optics_vx1_scope_12x",
+            "weapon_mod_optics_digital_scope",
+            "weapon_mod_optics_small_rds_scope",
+            "weapon_mod_optics_t2_micro_red_dot_sight",
+            "weapon_mod_optics_russian_red_dot_sight",
+            "weapon_mod_optics_exps3_holo_sight",
+            "weapon_mod_optics_pro_red_dot_sight",
+            "weapon_mod_optics_reflex_sight",
+            "weapon_mod_optics_rugged_mini_reflex_sight"
+          ]
+        },
+        {
+          "id": "magazine",
+          "name": "Magazine",
+          "choices": [
+            "weapon_mod_magazine_tactical_5_56_mag",
+            "weapon_mod_magazine_infantry_5_56_mag",
+            "weapon_mod_magazine_light_extended_5_56_mag",
+            "weapon_mod_magazine_sturdy_extended_5_56_mag",
+            "weapon_mod_magazine_balanced_spring_5_56_mag"
+          ]
+        },
+        {
+          "id": "underbarrel",
+          "name": "Underbarrel",
+          "choices": [
+            "weapon_mod_underbarrel_short_grip",
+            "weapon_mod_underbarrel_tactical_short_grip",
+            "weapon_mod_underbarrel_handstop",
+            "weapon_mod_underbarrel_vertical_grip",
+            "weapon_mod_underbarrel_angled_grip",
+            "weapon_mod_underbarrel_laser_pointer",
+            "weapon_mod_underbarrel_small_laser_pointer"
+          ]
+        }
+      ],
+      "primary_weapon_94": [
+        {
+          "id": "optics",
+          "name": "Optics",
+          "choices": [
+            "weapon_mod_optics_unid_custom_russian_sight"
+          ]
+        },
+        {
+          "id": "magazine",
+          "name": "Magazine",
+          "choices": [
+            "weapon_mod_magazine_ruthless_magazine"
+          ]
+        },
+        {
+          "id": "muzzle",
+          "name": "Muzzle",
+          "choices": [
+            "weapon_mod_muzzle_mayhem_s_muzzle"
+          ]
+        },
+        {
+          "id": "underbarrel",
+          "name": "Underbarrel",
+          "choices": [
+            "weapon_mod_underbarrel_ruthless_grip"
+          ]
+        }
+      ],
+      "primary_weapon_95": [
+        {
+          "id": "optics",
+          "name": "Optics",
+          "choices": [
+            "weapon_mod_optics_damaged_optics"
+          ]
+        },
+        {
+          "id": "magazine",
+          "name": "Magazine",
+          "choices": [
+            "weapon_mod_magazine_modified_feed_system"
+          ]
+        },
+        {
+          "id": "underbarrel",
+          "name": "Underbarrel",
+          "choices": [
+            "weapon_mod_underbarrel_hardened_grip"
           ]
         }
       ]
@@ -24817,15 +24917,6 @@
           ]
         }
       ],
-      "primary_weapon_95": [
-        {
-          "id": "talent",
-          "name": "Talent",
-          "choices": [
-            "weapon_talent_perfect_distance"
-          ]
-        }
-      ],
       "primary_weapon_96": [
         {
           "id": "talent",
@@ -24932,7 +25023,6 @@
             "weapon_talent_determined",
             "weapon_talent_salvage",
             "weapon_talent_finisher",
-            "weapon_talent_back_and_forth",
             "weapon_talent_head_scratcher",
             "weapon_talent_technophobia"
           ]
@@ -25142,6 +25232,40 @@
           "name": "Talent",
           "choices": [
             "weapon_talent_on_my_mark"
+          ]
+        }
+      ],
+      "primary_weapon_109": [
+        {
+          "id": "talent",
+          "name": "Talent",
+          "choices": [
+            "weapon_talent_run_and_gun"
+          ]
+        }
+      ],
+      "primary_weapon_110": [
+        {
+          "id": "talent",
+          "name": "Talent",
+          "choices": [
+            "weapon_talent_twinkling_lights"
+          ]
+        }
+      ],
+      "primary_weapon_111": [
+        {
+          "id": "talent",
+          "name": "Talent",
+          "choices": [
+            "weapon_talent_perfect_distance"
+          ]
+        },
+        {
+          "id": "talent_2",
+          "name": "Talent 2",
+          "choices": [
+            "weapon_talent_perfectly_rooted"
           ]
         }
       ]
@@ -32151,7 +32275,6 @@
         }
       ],
       "attributeSlots": "mask_2",
-      "modSlots": "mask_1",
       "upgrade": "mask_1"
     },
     {
@@ -33607,7 +33730,6 @@
         }
       ],
       "attributeSlots": "mask_2",
-      "modSlots": "mask_1",
       "upgrade": "holster_1"
     },
     {
@@ -33728,27 +33850,6 @@
         }
       ],
       "attributeSlots": "holster_6",
-      "upgrade": "holster_1"
-    },
-    {
-      "id": "holster_bulldog",
-      "name": "Bulldog",
-      "slot": "holster",
-      "tags": [
-        "gear",
-        "armor",
-        "named",
-        "brand_royal_works"
-      ],
-      "modifiers": [
-        {
-          "stat": "gear_base_armor",
-          "op": "flat",
-          "value": 112000
-        }
-      ],
-      "attributeSlots": "mask_1",
-      "talentSlots": "backpack_52",
       "upgrade": "holster_1"
     },
     {
@@ -35124,7 +35225,6 @@
         }
       ],
       "attributeSlots": "mask_2",
-      "modSlots": "mask_1",
       "upgrade": "knees_1"
     },
     {
@@ -36966,7 +37066,7 @@
         "weapon_falloff_floor": 0.641849
       },
       "attributeSlots": "primary_weapon_1",
-      "modSlots": "primary_weapon_11",
+      "modSlots": "primary_weapon_93",
       "talentSlots": "primary_weapon_1",
       "upgrade": "primary_weapon_1"
     },
@@ -36993,7 +37093,7 @@
         "weapon_falloff_floor": 0.641849
       },
       "attributeSlots": "primary_weapon_1",
-      "modSlots": "primary_weapon_11",
+      "modSlots": "primary_weapon_93",
       "talentSlots": "primary_weapon_1",
       "upgrade": "primary_weapon_1"
     },
@@ -37021,7 +37121,7 @@
         "weapon_falloff_floor": 0.641849
       },
       "attributeSlots": "primary_weapon_1",
-      "modSlots": "primary_weapon_11",
+      "modSlots": "primary_weapon_93",
       "talentSlots": "primary_weapon_15",
       "upgrade": "primary_weapon_1"
     },
@@ -37049,7 +37149,7 @@
         "weapon_falloff_floor": 0.641849
       },
       "attributeSlots": "primary_weapon_1",
-      "modSlots": "primary_weapon_11",
+      "modSlots": "primary_weapon_93",
       "talentSlots": "primary_weapon_15",
       "upgrade": "primary_weapon_1"
     },
@@ -40550,7 +40650,8 @@
       },
       "attributeSlots": "primary_weapon_3",
       "talentSlots": "primary_weapon_48",
-      "upgrade": "primary_weapon_1"
+      "upgrade": "primary_weapon_1",
+      "modSlots": "primary_weapon_91"
     },
     {
       "id": "secondary_weapon_big_alejandro",
@@ -40577,7 +40678,8 @@
       },
       "attributeSlots": "primary_weapon_3",
       "talentSlots": "primary_weapon_48",
-      "upgrade": "primary_weapon_1"
+      "upgrade": "primary_weapon_1",
+      "modSlots": "primary_weapon_91"
     },
     {
       "id": "primary_weapon_converted_smg_9_a2",
@@ -41532,7 +41634,7 @@
         "weapon_falloff_floor": 0.490978
       },
       "attributeSlots": "primary_weapon_4",
-      "modSlots": "primary_weapon_42",
+      "modSlots": "primary_weapon_43",
       "talentSlots": "primary_weapon_49",
       "upgrade": "primary_weapon_1"
     },
@@ -41559,7 +41661,7 @@
         "weapon_falloff_floor": 0.490978
       },
       "attributeSlots": "primary_weapon_4",
-      "modSlots": "primary_weapon_42",
+      "modSlots": "primary_weapon_43",
       "talentSlots": "primary_weapon_49",
       "upgrade": "primary_weapon_1"
     },
@@ -42192,7 +42294,7 @@
         "weapon_falloff_floor": 0.723354
       },
       "attributeSlots": "primary_weapon_4",
-      "modSlots": "primary_weapon_43",
+      "modSlots": "primary_weapon_48",
       "talentSlots": "primary_weapon_49",
       "upgrade": "primary_weapon_1"
     },
@@ -42219,7 +42321,7 @@
         "weapon_falloff_floor": 0.723354
       },
       "attributeSlots": "primary_weapon_4",
-      "modSlots": "primary_weapon_43",
+      "modSlots": "primary_weapon_48",
       "talentSlots": "primary_weapon_49",
       "upgrade": "primary_weapon_1"
     },
@@ -42450,17 +42552,17 @@
         "named"
       ],
       "weapon": {
-        "weapon_base_damage": 50627,
-        "weapon_rpm": 900,
+        "weapon_base_damage": 92989.5,
+        "weapon_rpm": 250,
         "weapon_magazine_size": 50,
-        "weapon_reload_time": 1.54,
-        "weapon_optimal_range": 19,
+        "weapon_reload_time": 2.3,
+        "weapon_optimal_range": 16,
         "weapon_base_headshot_damage": 0.5,
         "weapon_long_range": 42,
         "weapon_max_range": 100,
-        "weapon_tactical_reload_time": 1.24,
+        "weapon_tactical_reload_time": 2,
         "weapon_switch_speed_multiplier": 1,
-        "weapon_falloff_floor": 0.371437
+        "weapon_falloff_floor": 0.758342
       },
       "attributeSlots": "primary_weapon_4",
       "talentSlots": "primary_weapon_57",
@@ -42477,17 +42579,17 @@
         "named"
       ],
       "weapon": {
-        "weapon_base_damage": 50627,
-        "weapon_rpm": 900,
+        "weapon_base_damage": 92989.5,
+        "weapon_rpm": 250,
         "weapon_magazine_size": 50,
-        "weapon_reload_time": 1.54,
-        "weapon_optimal_range": 19,
+        "weapon_reload_time": 2.3,
+        "weapon_optimal_range": 16,
         "weapon_base_headshot_damage": 0.5,
         "weapon_long_range": 42,
         "weapon_max_range": 100,
-        "weapon_tactical_reload_time": 1.24,
+        "weapon_tactical_reload_time": 2,
         "weapon_switch_speed_multiplier": 1,
-        "weapon_falloff_floor": 0.371437
+        "weapon_falloff_floor": 0.758342
       },
       "attributeSlots": "primary_weapon_4",
       "talentSlots": "primary_weapon_57",
@@ -46075,7 +46177,7 @@
         "weapon_falloff_floor": 0.401952
       },
       "attributeSlots": "primary_weapon_6",
-      "modSlots": "primary_weapon_72",
+      "modSlots": "primary_weapon_73",
       "talentSlots": "primary_weapon_67",
       "upgrade": "primary_weapon_1"
     },
@@ -46103,7 +46205,7 @@
         "weapon_falloff_floor": 0.401952
       },
       "attributeSlots": "primary_weapon_6",
-      "modSlots": "primary_weapon_72",
+      "modSlots": "primary_weapon_73",
       "talentSlots": "primary_weapon_67",
       "upgrade": "primary_weapon_1"
     },
@@ -46462,7 +46564,7 @@
       },
       "attributeSlots": "primary_weapon_7",
       "modSlots": "primary_weapon_77",
-      "talentSlots": "primary_weapon_80",
+      "talentSlots": "primary_weapon_110",
       "upgrade": "primary_weapon_1"
     },
     {
@@ -46490,7 +46592,7 @@
       },
       "attributeSlots": "primary_weapon_7",
       "modSlots": "primary_weapon_77",
-      "talentSlots": "primary_weapon_80",
+      "talentSlots": "primary_weapon_110",
       "upgrade": "primary_weapon_1"
     },
     {
@@ -47432,7 +47534,7 @@
       },
       "attributeSlots": "primary_weapon_9",
       "modSlots": "primary_weapon_81",
-      "talentSlots": "primary_weapon_95",
+      "talentSlots": "primary_weapon_111",
       "upgrade": "primary_weapon_1"
     },
     {
@@ -47461,7 +47563,7 @@
       },
       "attributeSlots": "primary_weapon_9",
       "modSlots": "primary_weapon_81",
-      "talentSlots": "primary_weapon_95",
+      "talentSlots": "primary_weapon_111",
       "upgrade": "primary_weapon_1"
     },
     {
@@ -48505,7 +48607,8 @@
       },
       "attributeSlots": "primary_weapon_9",
       "talentSlots": "primary_weapon_102",
-      "upgrade": "primary_weapon_1"
+      "upgrade": "primary_weapon_1",
+      "modSlots": "primary_weapon_92"
     },
     {
       "id": "secondary_weapon_sheriff",
@@ -48532,7 +48635,8 @@
       },
       "attributeSlots": "primary_weapon_9",
       "talentSlots": "primary_weapon_102",
-      "upgrade": "primary_weapon_1"
+      "upgrade": "primary_weapon_1",
+      "modSlots": "primary_weapon_92"
     },
     {
       "id": "primary_weapon_enforcer",
@@ -49454,7 +49558,7 @@
         "weapon_switch_speed_multiplier": 1.55,
         "weapon_falloff_floor": 0.237068
       },
-      "attributeSlots": "sidearm_3",
+      "attributeSlots": "sidearm_10",
       "modSlots": "sidearm_15",
       "talentSlots": "primary_weapon_7",
       "upgrade": "primary_weapon_1"
@@ -49750,7 +49854,7 @@
         "weapon_switch_speed_multiplier": 1.55,
         "weapon_falloff_floor": 0.411421
       },
-      "attributeSlots": "sidearm_8",
+      "attributeSlots": "sidearm_9",
       "modSlots": "sidearm_7",
       "talentSlots": "sidearm_2",
       "upgrade": "primary_weapon_1"
@@ -49974,7 +50078,7 @@
         "weapon_falloff_floor": 0.336106
       },
       "attributeSlots": "primary_weapon_4",
-      "modSlots": "primary_weapon_36",
+      "modSlots": "primary_weapon_37",
       "talentSlots": "primary_weapon_49",
       "upgrade": "primary_weapon_1"
     },
@@ -50002,7 +50106,7 @@
         "weapon_falloff_floor": 0.336106
       },
       "attributeSlots": "primary_weapon_4",
-      "modSlots": "primary_weapon_36",
+      "modSlots": "primary_weapon_37",
       "talentSlots": "primary_weapon_49",
       "upgrade": "primary_weapon_1"
     },
@@ -50530,7 +50634,7 @@
         "weapon_falloff_floor": 0.401952
       },
       "attributeSlots": "primary_weapon_6",
-      "modSlots": "primary_weapon_72",
+      "modSlots": "primary_weapon_73",
       "talentSlots": "primary_weapon_108",
       "upgrade": "primary_weapon_1"
     },
@@ -50558,9 +50662,339 @@
         "weapon_falloff_floor": 0.401952
       },
       "attributeSlots": "primary_weapon_6",
-      "modSlots": "primary_weapon_72",
+      "modSlots": "primary_weapon_73",
       "talentSlots": "primary_weapon_108",
       "upgrade": "primary_weapon_1"
+    },
+    {
+      "id": "primary_weapon_ruthless",
+      "name": "Ruthless",
+      "slot": "primary_weapon",
+      "tags": [
+        "weapon",
+        "weapon_akm",
+        "weapon_type_rifle",
+        "exotic"
+      ],
+      "weapon": {
+        "weapon_base_damage": 102269.5,
+        "weapon_rpm": 400,
+        "weapon_magazine_size": 30,
+        "weapon_reload_time": 2.17,
+        "weapon_optimal_range": 35,
+        "weapon_base_headshot_damage": 0.8,
+        "weapon_long_range": 80,
+        "weapon_max_range": 100,
+        "weapon_tactical_reload_time": 1.87,
+        "weapon_switch_speed_multiplier": 1,
+        "weapon_falloff_floor": 0.528638
+      },
+      "attributeSlots": "primary_weapon_5",
+      "modSlots": "primary_weapon_94",
+      "talentSlots": "primary_weapon_65",
+      "upgrade": "primary_weapon_1"
+    },
+    {
+      "id": "secondary_weapon_ruthless",
+      "name": "Ruthless",
+      "slot": "secondary_weapon",
+      "tags": [
+        "weapon",
+        "weapon_akm",
+        "weapon_type_rifle",
+        "exotic"
+      ],
+      "weapon": {
+        "weapon_base_damage": 102269.5,
+        "weapon_rpm": 400,
+        "weapon_magazine_size": 30,
+        "weapon_reload_time": 2.17,
+        "weapon_optimal_range": 35,
+        "weapon_base_headshot_damage": 0.8,
+        "weapon_long_range": 80,
+        "weapon_max_range": 100,
+        "weapon_tactical_reload_time": 1.87,
+        "weapon_switch_speed_multiplier": 1,
+        "weapon_falloff_floor": 0.528638
+      },
+      "attributeSlots": "primary_weapon_5",
+      "modSlots": "primary_weapon_94",
+      "talentSlots": "primary_weapon_65",
+      "upgrade": "primary_weapon_1"
+    },
+    {
+      "id": "primary_weapon_lullaby",
+      "name": "Lullaby",
+      "slot": "primary_weapon",
+      "tags": [
+        "weapon",
+        "weapon_spas_12",
+        "weapon_type_shotgun",
+        "exotic"
+      ],
+      "weapon": {
+        "weapon_base_damage": 716008,
+        "weapon_rpm": 70,
+        "weapon_magazine_size": 8,
+        "weapon_reload_time": 5.5,
+        "weapon_optimal_range": 10,
+        "weapon_base_headshot_damage": 0.25,
+        "weapon_long_range": 35,
+        "weapon_max_range": 75,
+        "weapon_switch_speed_multiplier": 1,
+        "weapon_reload_first_shell": 0.95,
+        "weapon_reload_per_shell": 0.65,
+        "weapon_falloff_floor": 0.525265
+      },
+      "attributeSlots": "primary_weapon_9",
+      "modSlots": "primary_weapon_95",
+      "talentSlots": "primary_weapon_101",
+      "upgrade": "primary_weapon_1"
+    },
+    {
+      "id": "secondary_weapon_lullaby",
+      "name": "Lullaby",
+      "slot": "secondary_weapon",
+      "tags": [
+        "weapon",
+        "weapon_spas_12",
+        "weapon_type_shotgun",
+        "exotic"
+      ],
+      "weapon": {
+        "weapon_base_damage": 716008,
+        "weapon_rpm": 70,
+        "weapon_magazine_size": 8,
+        "weapon_reload_time": 5.5,
+        "weapon_optimal_range": 10,
+        "weapon_base_headshot_damage": 0.25,
+        "weapon_long_range": 35,
+        "weapon_max_range": 75,
+        "weapon_switch_speed_multiplier": 1,
+        "weapon_reload_first_shell": 0.95,
+        "weapon_reload_per_shell": 0.65,
+        "weapon_falloff_floor": 0.525265
+      },
+      "attributeSlots": "primary_weapon_9",
+      "modSlots": "primary_weapon_95",
+      "talentSlots": "primary_weapon_101",
+      "upgrade": "primary_weapon_1"
+    },
+    {
+      "id": "sidearm_the_crooked_strap",
+      "name": "The Crooked Strap",
+      "slot": "sidearm",
+      "tags": [
+        "weapon",
+        "weapon_m9",
+        "weapon_type_pistol",
+        "named"
+      ],
+      "weapon": {
+        "weapon_base_damage": 95697.5,
+        "weapon_rpm": 350,
+        "weapon_magazine_size": 15,
+        "weapon_reload_time": 1.96,
+        "weapon_optimal_range": 16,
+        "weapon_base_headshot_damage": 1,
+        "weapon_long_range": 50,
+        "weapon_max_range": 75,
+        "weapon_tactical_reload_time": 1.66,
+        "weapon_switch_speed_multiplier": 1.55,
+        "weapon_falloff_floor": 0.491256
+      },
+      "attributeSlots": "sidearm_3",
+      "modSlots": "sidearm_7",
+      "talentSlots": "primary_weapon_27",
+      "upgrade": "primary_weapon_1"
+    },
+    {
+      "id": "primary_weapon_inconspicuous",
+      "name": "Inconspicuous",
+      "slot": "primary_weapon",
+      "tags": [
+        "weapon",
+        "weapon_sasg_12",
+        "weapon_type_shotgun",
+        "named"
+      ],
+      "weapon": {
+        "weapon_base_damage": 349804,
+        "weapon_rpm": 180,
+        "weapon_magazine_size": 7,
+        "weapon_reload_time": 3.05,
+        "weapon_optimal_range": 14,
+        "weapon_base_headshot_damage": 0.45,
+        "weapon_long_range": 30,
+        "weapon_max_range": 75,
+        "weapon_tactical_reload_time": 2.75,
+        "weapon_switch_speed_multiplier": 1,
+        "weapon_falloff_floor": 0.591334
+      },
+      "attributeSlots": "primary_weapon_9",
+      "modSlots": "primary_weapon_80",
+      "talentSlots": "primary_weapon_59",
+      "upgrade": "primary_weapon_1"
+    },
+    {
+      "id": "secondary_weapon_inconspicuous",
+      "name": "Inconspicuous",
+      "slot": "secondary_weapon",
+      "tags": [
+        "weapon",
+        "weapon_sasg_12",
+        "weapon_type_shotgun",
+        "named"
+      ],
+      "weapon": {
+        "weapon_base_damage": 349804,
+        "weapon_rpm": 180,
+        "weapon_magazine_size": 7,
+        "weapon_reload_time": 3.05,
+        "weapon_optimal_range": 14,
+        "weapon_base_headshot_damage": 0.45,
+        "weapon_long_range": 30,
+        "weapon_max_range": 75,
+        "weapon_tactical_reload_time": 2.75,
+        "weapon_switch_speed_multiplier": 1,
+        "weapon_falloff_floor": 0.591334
+      },
+      "attributeSlots": "primary_weapon_9",
+      "modSlots": "primary_weapon_80",
+      "talentSlots": "primary_weapon_59",
+      "upgrade": "primary_weapon_1"
+    },
+    {
+      "id": "primary_weapon_the_quartermaster",
+      "name": "The Quartermaster",
+      "slot": "primary_weapon",
+      "tags": [
+        "weapon",
+        "weapon_fal",
+        "weapon_type_rifle",
+        "named"
+      ],
+      "weapon": {
+        "weapon_base_damage": 157832,
+        "weapon_rpm": 240,
+        "weapon_magazine_size": 30,
+        "weapon_reload_time": 2.14,
+        "weapon_optimal_range": 60,
+        "weapon_base_headshot_damage": 0.8,
+        "weapon_long_range": 80,
+        "weapon_max_range": 100,
+        "weapon_tactical_reload_time": 1.84,
+        "weapon_switch_speed_multiplier": 1,
+        "weapon_falloff_floor": 0.312754
+      },
+      "attributeSlots": "primary_weapon_5",
+      "modSlots": "primary_weapon_3",
+      "talentSlots": "primary_weapon_63",
+      "upgrade": "primary_weapon_1"
+    },
+    {
+      "id": "secondary_weapon_the_quartermaster",
+      "name": "The Quartermaster",
+      "slot": "secondary_weapon",
+      "tags": [
+        "weapon",
+        "weapon_fal",
+        "weapon_type_rifle",
+        "named"
+      ],
+      "weapon": {
+        "weapon_base_damage": 157832,
+        "weapon_rpm": 240,
+        "weapon_magazine_size": 30,
+        "weapon_reload_time": 2.14,
+        "weapon_optimal_range": 60,
+        "weapon_base_headshot_damage": 0.8,
+        "weapon_long_range": 80,
+        "weapon_max_range": 100,
+        "weapon_tactical_reload_time": 1.84,
+        "weapon_switch_speed_multiplier": 1,
+        "weapon_falloff_floor": 0.312754
+      },
+      "attributeSlots": "primary_weapon_5",
+      "modSlots": "primary_weapon_3",
+      "talentSlots": "primary_weapon_63",
+      "upgrade": "primary_weapon_1"
+    },
+    {
+      "id": "primary_weapon_lichtenberg",
+      "name": "Lichtenberg",
+      "slot": "primary_weapon",
+      "tags": [
+        "weapon",
+        "weapon_m1a",
+        "weapon_type_rifle",
+        "named"
+      ],
+      "weapon": {
+        "weapon_base_damage": 231346,
+        "weapon_rpm": 180,
+        "weapon_magazine_size": 10,
+        "weapon_reload_time": 2.6,
+        "weapon_optimal_range": 60,
+        "weapon_base_headshot_damage": 0.8,
+        "weapon_long_range": 80,
+        "weapon_max_range": 100,
+        "weapon_tactical_reload_time": 2.3,
+        "weapon_switch_speed_multiplier": 1,
+        "weapon_falloff_floor": 0.406421
+      },
+      "attributeSlots": "primary_weapon_5",
+      "modSlots": "primary_weapon_56",
+      "talentSlots": "primary_weapon_109",
+      "upgrade": "primary_weapon_1"
+    },
+    {
+      "id": "secondary_weapon_lichtenberg",
+      "name": "Lichtenberg",
+      "slot": "secondary_weapon",
+      "tags": [
+        "weapon",
+        "weapon_m1a",
+        "weapon_type_rifle",
+        "named"
+      ],
+      "weapon": {
+        "weapon_base_damage": 231346,
+        "weapon_rpm": 180,
+        "weapon_magazine_size": 10,
+        "weapon_reload_time": 2.6,
+        "weapon_optimal_range": 60,
+        "weapon_base_headshot_damage": 0.8,
+        "weapon_long_range": 80,
+        "weapon_max_range": 100,
+        "weapon_tactical_reload_time": 2.3,
+        "weapon_switch_speed_multiplier": 1,
+        "weapon_falloff_floor": 0.406421
+      },
+      "attributeSlots": "primary_weapon_5",
+      "modSlots": "primary_weapon_56",
+      "talentSlots": "primary_weapon_109",
+      "upgrade": "primary_weapon_1"
+    },
+    {
+      "id": "gloves_specter_s_gloves",
+      "name": "Specter's Gloves",
+      "slot": "gloves",
+      "tags": [
+        "gear",
+        "armor",
+        "named",
+        "brand_walker_harris_co"
+      ],
+      "modifiers": [
+        {
+          "stat": "gear_base_armor",
+          "op": "flat",
+          "value": 80000
+        }
+      ],
+      "attributeSlots": "gloves_2",
+      "upgrade": "mask_1"
     }
   ],
   "mods": [
@@ -53589,6 +54023,28 @@
           "stat": "critical_hit_damage",
           "op": "flat",
           "value": 0.1
+        }
+      ]
+    },
+    {
+      "id": "weapon_mod_muzzle_big_alejandro_muzzle",
+      "name": "Big Alejandro Muzzle",
+      "modifiers": [
+        {
+          "stat": "critical_hit_chance",
+          "op": "flat",
+          "value": 0.15
+        }
+      ]
+    },
+    {
+      "id": "weapon_mod_muzzle_sheriff_muzzle",
+      "name": "Sheriff Muzzle",
+      "modifiers": [
+        {
+          "stat": "critical_hit_chance",
+          "op": "flat",
+          "value": 0.15
         }
       ]
     }
@@ -62783,6 +63239,77 @@
         ],
         "evidence": "SENTINEL_BLIZZARD_SOURCE_REVIEW.md section 3: skillscript_talent_weapon_on_my_mark: (1 + 0.1 x (marked - 1)) / marked on the hit, dealt again to each other marked enemy"
       }
+    },
+    {
+      "id": "weapon_talent_run_and_gun",
+      "name": "Run and Gun",
+      "description": "While moving, gain 5 stacks per second, up to 100. Headshots with this weapon grant 15 stacks and +20% Movement Speed for 5s. At 100 stacks, your next shot consumes them all, deals +200% bonus damage and Shocks the target for 2s.",
+      "modifiers": [
+        {
+          "stat": "projectile_weapon_damage_multiplier",
+          "op": "mult",
+          "value": 2,
+          "requires": {
+            "run_and_gun_full": "true"
+          }
+        },
+        {
+          "stat": "run_and_gun_total_stacks",
+          "op": "flat",
+          "value": "min(context_value('run_and_gun_stacks') + context_value('run_and_gun_moving_stacks'), 100)"
+        }
+      ],
+      "coverage": {
+        "status": "partial",
+        "omits": [
+          "whether you're moving: it's your setting, run_and_gun_moving, held for the whole fight",
+          "which hit takes the bonus: the source gives it to the first hit at 100 stacks, and fights to the hit after",
+          "moving with another M1A-family rifle in hand while Lichtenberg is holstered, which counts as if nobody moved",
+          "+20% Movement Speed for 5 s on a headshot",
+          "the PvP values (+40% damage, 2 stacks a second, 10 a headshot, a 1 s shock)"
+        ],
+        "evidence": "MISSING_ITEMS_SOURCE_REVIEW.md section 3: skillscript_talent_gimmick_weapon deals 2 x the hit's own dealt damage again when the stacks are at 100; NAMED_WEAPONS_SOURCE_REVIEW.md section 5: the stacks last through a swap"
+      }
+    },
+    {
+      "id": "weapon_talent_twinkling_lights",
+      "name": "Twinkling Lights",
+      "description": "Kills set off fireworks. It changes no stat.",
+      "coverage": {
+        "status": "complete",
+        "evidence": "NAMED_WEAPONS_SOURCE_REVIEW.md section 1: skillscript_event_weapon_oh_carol spawns an effect on a kill and nothing else"
+      }
+    },
+    {
+      "id": "weapon_talent_perfectly_rooted",
+      "name": "Perfectly Rooted",
+      "description": "While equipped and in cover, all skill damage and repair is increased by 30% for 15s. The bonus is lost when leaving cover. Can occur once per 60s.",
+      "modifiers": [
+        {
+          "stat": "skill_damage",
+          "op": "flat",
+          "value": 0.3,
+          "requires": {
+            "perfectly_rooted_active": "true"
+          }
+        },
+        {
+          "stat": "repair_skills",
+          "op": "flat",
+          "value": 0.3,
+          "requires": {
+            "perfectly_rooted_active": "true"
+          }
+        }
+      ],
+      "coverage": {
+        "status": "partial",
+        "omits": [
+          "with The Send-Off holstered: the source keeps it active from the other slot",
+          "leaving cover: in_cover holds for the whole fight"
+        ],
+        "evidence": "NAMED_WEAPONS_SOURCE_REVIEW.md section 2: 0.3, 0.3, 15 s and 60 s, on the attributes Spike and Reformation use"
+      }
     }
   ],
   "sets": [
@@ -64396,7 +64923,6 @@
         "backpack_bulldog",
         "gloves_royal_works_gloves",
         "holster_royal_works_holster",
-        "holster_bulldog",
         "knees_royal_works_kneepads"
       ],
       "bonuses": [
@@ -64443,6 +64969,7 @@
         "backpack_walker_harris_co_backpack",
         "backpack_matador",
         "gloves_walker_harris_co_gloves",
+        "gloves_specter_s_gloves",
         "holster_walker_harris_co_holster",
         "knees_walker_harris_co_kneepads"
       ],

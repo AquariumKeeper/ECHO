@@ -82,6 +82,22 @@ public sealed class HeldImpactStatusTests : FightTests
         }
     }
 
+    /// <summary>A held shell's bleed is cut into the same ticks whether or not the fight has time for another shell. A random sweep found it (seed 931158).</summary>
+    [Fact]
+    public void AHeldShellsTicksAreTheSameHoweverLongTheFight()
+    {
+        var compiled = CommittedPack();
+        var build = Equip(compiled.Pack, ["primary_weapon_acr"]).WithActiveSkillSelection("skill_slot_1", "skill_artillery_turret");
+        (double, double)[] Ticks(double duration, double until) =>
+        [
+            .. DummyWeaponSimulator.RunAgainstTargets(compiled, build,
+                Context.SetItem(GamePack.WeaponSlotSelector, "primary_weapon").Add("enemy_target", "4").Add("enemy_difficulty", "1").Add("enemy_hit_rate", "0"),
+                new() { Duration = duration, Mode = SimulationMode.Random, Iterations = 1, Seed = 1, DriveSimpleBuffs = true, IncludeIncoming = true, IncludeSkills = true, CaptureFirstFightEvents = true },
+                1.5, TestContext.Current.CancellationToken).FirstFightEvents.Where(e => e.Kind == DummyEventKind.SkillTick && e.Time < until - 1e-6).Select(e => (Math.Round(e.Time, 6), Math.Round(e.Damage, 3)))
+        ];
+        for (var duration = 2.5; duration < 40; duration += 0.5) { Assert.Equal(Ticks(60, duration), Ticks(duration, duration)); }
+    }
+
     [Fact]
     public void AHeldBurnIsAnApplicationRulesHear()
     {

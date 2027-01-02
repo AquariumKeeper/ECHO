@@ -28,7 +28,7 @@ public sealed class PerfectValueRowsTests : FightTests
     public void TheirWeaponsDealTheHandoffsFigures(string weapon, double? distance, double veteran, double elite)
     {
         var build = Holding(BuildSnapshot.Create(CommittedPack().Pack), "primary_weapon", weapon);
-        build = build.WithTalentSelection("primary_weapon", "talent", CommittedPack().Pack.Items.Single(entry => entry.ID == "primary_weapon_" + weapon).TalentSlots.Single().Choices.Single());
+        foreach (var place in CommittedPack().Pack.Items.Single(entry => entry.ID == "primary_weapon_" + weapon).TalentSlots) { build = build.WithTalentSelection("primary_weapon", place.ID, place.Choices.Single()); }
         foreach (var (slot, piece) in new[] { ("backpack", "backpack"), ("chest", "chest"), ("gloves", "gloves"), ("holster", "holster"), ("knees", "kneepads"), ("mask", "mask") })
         { build = build.WithEquipment(slot, $"{slot}_gila_guard_{piece}"); }
         double Fight(string target) => Math.Round(DummyWeaponSimulator.RunAgainstTargets(CommittedPack(), build, Context.Add("enemy_target", target).Add("enemy_difficulty", "1"),

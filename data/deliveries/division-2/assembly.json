@@ -1,24 +1,24 @@
 {
   "format": "shade-tech.planner-v2-assembly",
   "version": 1,
-  "plan_sha256": "35776f65a1ed5ddd655e8fa2a8879707052e3edba8773fc08b473216272846c9",
-  "pack_manifest_sha256": "e45d8140aa72297e25f66af27480956b024a17310120129ebb826ee2f06388a3",
+  "plan_sha256": "3e04bfedcd019fb9132f8374fa5c50d87e996d7ddc436a5a2bec7ddd6c13b995",
+  "pack_manifest_sha256": "25c0683e7e6dfa6939c211a2f9228467a80982d6bb2ab4d1a061bf4d9b90716b",
   "complete_pack_assembled": true,
   "complete_native_source_derivation": false,
   "consumer_accepted": false,
   "runtime_verified": false,
   "outputs": {
     "support/base-pack/manifest.json": {
-      "sha256": "24a180ecda6b705e21131f0e3302d8d205401bea1fdfc9257001ddce0af73573",
-      "bytes": 1824
+      "sha256": "effcdba9e249db4dd80f6b49c9255ae4ac56e76a4559ec5e0ebb17df774b622b",
+      "bytes": 1828
     },
     "support/base-pack/presentation.json": {
       "sha256": "9098eff537e35d3bf8f4817af08c9ad7ddd111741753452938299bd23da65009",
       "bytes": 20220
     },
     "support/base-pack/provenance.md": {
-      "sha256": "8c93b6112d2a40fc84116e77a4d609c2d6300910b0a511d5e607d315c486615d",
-      "bytes": 386341
+      "sha256": "0de522d52095a2aefa16356cb57521c578cc1678d2e144ad2fe04546fc0570bc",
+      "bytes": 388353
     },
     "support/base-pack/share-codes.json": {
       "sha256": "7ad28718e2f57edbee9512fcbe778df324b3a931ccccf976efaeeb7fa02c4087",
@@ -29,72 +29,244 @@
       "bytes": 138601
     },
     "support/base-pack/rules.json": {
-      "sha256": "c3dbc32218537ed6b437f022fc87e9c4ae821c46acb5047687406d9e7e757517",
-      "bytes": 3024892
+      "sha256": "a97115fc008d94b6d14dfa453271400acdeed800514a10e25abe90c46b25ab92",
+      "bytes": 3033752
     },
     "support/evidence/packet.json": {
-      "sha256": "b26a0bb84b2a7d06e159a2a2f8ece467bc6f06db538bcba9d32ac681d3ca7f40",
-      "bytes": 1396
+      "sha256": "d0c841b786891a727e2d54faf1e14979c075298fabe9a5fa2bb197cfc5e18787",
+      "bytes": 8628
     },
-    "support/evidence/docs/R131_SOURCE_REVIEW.md": {
-      "sha256": "b8b6630f1afe867975df70ad62186c7de8292ebf3181ec4e63e5b96b8013a370",
-      "bytes": 12783
+    "support/evidence/docs/MISSING_ITEMS_SOURCE_REVIEW.md": {
+      "sha256": "ceb41298d3a9c7707704fbb2187efd778a157b9591231ff3ed1fd49f19ee96ab",
+      "bytes": 8379
     },
-    "support/evidence/docs/R144_SOURCE_REVIEW.md": {
-      "sha256": "a506f01d405a5d84b32c6511164a50807951b1d897bfd51b4db366dd2a223cd5",
-      "bytes": 11526
+    "support/evidence/docs/NAMED_WEAPONS_SOURCE_REVIEW.md": {
+      "sha256": "baed49076bacdb50d4bf78e1892563aa83a293e4804683cdd230dd26a76d34ec",
+      "bytes": 5156
     },
-    "support/evidence/docs/R145_HANDOFF.md": {
-      "sha256": "317290172a332b7a8335dc09e05006f52ecca098d0821960f3b0a1f09d29cba9",
-      "bytes": 3678
+    "support/evidence/sources/attributelist_code1_data24.mitemgenerationattributelists": {
+      "sha256": "3ddc9bcba38edfd71566e56dd93661050bddaa53459ea42bc939d393a8d2897d",
+      "bytes": 66406
     },
-    "support/evidence/docs/R250_HANDOFF.md": {
-      "sha256": "6a6bb94dacd292459063261b8860a70ca82d05689e45fea1ea0d7d7242f34970",
-      "bytes": 18061
+    "support/evidence/sources/blueprint_weapon_exotic_upgrade_preorder_lullaby.mitem": {
+      "sha256": "f512fa53881d05d1b016488ccabf80fe8dcd55a8ae15b8a43eede57ca35f8a44",
+      "bytes": 1935
     },
-    "support/evidence/docs/R66_R69_SOURCE_REVIEW.md": {
-      "sha256": "1f4b05142134335b673c259ce9c7228575768297402859ce2f60eeb82904577a",
-      "bytes": 3188
+    "support/evidence/sources/blueprint_weapon_exotic_upgrade_preorder_ruthless.mitem": {
+      "sha256": "788779a41476677c7f9687696202ea8c8a2499feefbd5f6ca0ca1630724bcb61",
+      "bytes": 1987
     },
-    "support/evidence/docs/SHEET_DPS_SOURCE_REVIEW.md": {
-      "sha256": "0b766da705167f3001b1470a221478622b4f11403dee6849e0699df6a2a09e43",
-      "bytes": 4590
+    "support/evidence/sources/configs_code1_data24.mitemgenerationconfigs": {
+      "sha256": "a8240d7e3f8a231d8d4ddf43db72e8ce05bff163f74890afbd20cdce8445f1a4",
+      "bytes": 516294
     },
-    "support/evidence/docs/SKILL_ENDS_SOURCE_REVIEW.md": {
-      "sha256": "e78a499cde5c6dc5b949bb5b07c8a21d26cf19f0d3cf16d47e0717d53b651238",
-      "bytes": 3991
+    "support/evidence/sources/configs_gear_gloves_code1_data24.mitemgenerationconfigs": {
+      "sha256": "4b1606cf62ccc6cc776626c64647dd54a841f6827bad49a2127c9831af16d36e",
+      "bytes": 271691
     },
-    "support/evidence/sources/gear_set_h.mgearset": {
-      "sha256": "698b633a9d19510719fc87a2a8d45f3016d71ba1c4141a9a9f29654aa9c9b627",
-      "bytes": 4649
+    "support/evidence/sources/configs_gear_kneepads_code1_data24.mitemgenerationconfigs": {
+      "sha256": "ff372949ede259d82035ebd7ed27bc6e6274ad750a46149b9139ddd19070ce71",
+      "bytes": 270979
     },
-    "support/evidence/sources/gear_set_s.mgearset": {
-      "sha256": "e293aa3f62dc4a18886ec9f61b1a050e7bce914fe4ed71c61c6d1fe3890a7b8c",
-      "bytes": 3841
+    "support/evidence/sources/ltdrp_container_equipment_special_dru.mloottable": {
+      "sha256": "0396c00998931504af02543f7912e2591d7e42f9f27db8567f561e15a3c9ba6c",
+      "bytes": 1170
+    },
+    "support/evidence/sources/ltdrp_cul_boss_ca06_tank_heroic.mloottable": {
+      "sha256": "7e43d4e0eab75e36adbeeb14fa4a03f1e98ffe8c41128bce8a9a2cd6df7ea293",
+      "bytes": 4502
+    },
+    "support/evidence/sources/ltdrp_y8s4_winter_gameplay_eventsnamed.mloottable": {
+      "sha256": "2098a11b562d711e9dd705e67833310626d9fe6b9880053ab4444ae13295b3fb",
+      "bytes": 2981
+    },
+    "support/evidence/sources/player_gear_back_i1_named_01.mitem": {
+      "sha256": "7f114384d7cc46a455a1f8ab78fb0461686f6c501e5d937dd4827fbd3773b8a7",
+      "bytes": 2733
+    },
+    "support/evidence/sources/player_gear_chest_i1_named_01.mitem": {
+      "sha256": "8a691607b94d467182ef2eb6fdd48c80f78772046870cb137eb18f5e3a6d157f",
+      "bytes": 2474
+    },
+    "support/evidence/sources/player_gear_gloves_t_01_named.mitem": {
+      "sha256": "96734f51243d5abf7387b6f245405ec3b632aaf190c641e25626e9ff58f09cd8",
+      "bytes": 2322
+    },
+    "support/evidence/sources/player_gear_kneepads_f1_01_named.mitem": {
+      "sha256": "603827111c68d7138e64eeed6e8a4ec6f58f2ceadb6fc33e6061861115a511c1",
+      "bytes": 2473
+    },
+    "support/evidence/sources/player_gear_kneepads_f_named_01.mitem": {
+      "sha256": "dc5d9652091c3d52ad8d469587ef7be85bad1d1765bdd044dd134dcd3ab583c5",
+      "bytes": 2217
+    },
+    "support/evidence/sources/player_gear_kneepads_l_01_named.mitem": {
+      "sha256": "836122b112f41b226d487108ed71c5cf557f650013a39f14a345b7f7839ceafd",
+      "bytes": 2532
+    },
+    "support/evidence/sources/player_gear_set_b1_gloves_01.mitem": {
+      "sha256": "69c2c5ec2c094a4622fff10144c7cd99b9ad16b6e5dfea05622ecc2bedfe4956",
+      "bytes": 2417
+    },
+    "support/evidence/sources/player_gear_set_b1_holster_01.mitem": {
+      "sha256": "a25a9fb9cbd5444b81d7b121c4cd395d1e21e7699542931cd9ce32e1c21545ff",
+      "bytes": 2431
+    },
+    "support/evidence/sources/player_gear_set_b1_kneepads_01.mitem": {
+      "sha256": "114c0c9b9c900f725b0a3ae3574edc4d6be496acd4d1db79adb1d8585292f632",
+      "bytes": 2445
+    },
+    "support/evidence/sources/player_gear_set_b1_mask_01.mitem": {
+      "sha256": "751e83581750b3a070934a1bf3bb882929586ea362cd4a62590f69c15956c546",
+      "bytes": 2562
+    },
+    "support/evidence/sources/player_weapon_marksmanrifle_mosin_nagant_t2_named_v1.mitem": {
+      "sha256": "bfbf5f00ce8cd50c40572363eb410fe3f177f967d7260df6b956d93d62fb1232",
+      "bytes": 2424
+    },
+    "support/evidence/sources/player_weapon_pistol_kriss_kard_t1_v1_named.mitem": {
+      "sha256": "9ddcc4ca50304609cf21cdc9997e0bf5dc92d2d689fee71965c9e17a8d91b4c8",
+      "bytes": 3391
+    },
+    "support/evidence/sources/player_weapon_pistol_m9_t2_v1_named.mitem": {
+      "sha256": "7e1a8b8fe292ae982004dc87722184a1cdf59b1409bb58c9b80d8840356f7747",
+      "bytes": 1568
+    },
+    "support/evidence/sources/player_weapon_pistol_rhino_t3_v1.mitem": {
+      "sha256": "a4c38d4ade56e11011f44e3b283e2dcc7fb1795a16fe3e8411c07cd333fd8e20",
+      "bytes": 2824
+    },
+    "support/evidence/sources/player_weapon_rifle_akm_exotic_t1_v1.mitem": {
+      "sha256": "1f8db1cafcd40922002b5de68bb6fc9d2a2ceb861f4eb343b7344b60c9a5ea9f",
+      "bytes": 3552
+    },
+    "support/evidence/sources/player_weapon_rifle_akm_exotic_t1_v2.mitem": {
+      "sha256": "18548a37ee04ff97597a900abe53606788edc4964674ae1d6abefa8909ad3a8a",
+      "bytes": 852
+    },
+    "support/evidence/sources/player_weapon_rifle_fal_t1_v1_veteran.mitem": {
+      "sha256": "2338407836a97d75a169ed8149b1bd5409371b5a8e427a8aba6e0089e3879253",
+      "bytes": 4474
+    },
+    "support/evidence/sources/player_weapon_rifle_m1a_t1_v1_named_redmoon.mitem": {
+      "sha256": "fa10e8f1d277cc6694c5c3286c61194da977fb0d72cd35751eb8fd94e9a02c93",
+      "bytes": 3514
+    },
+    "support/evidence/sources/player_weapon_shotgun_kel_tec_ksg_t1_v1_named_specializationadventure.mitem": {
+      "sha256": "a271d7c8ab773f6073cbae50177dbee81833f723305734e6964790d213211167",
+      "bytes": 2481
+    },
+    "support/evidence/sources/player_weapon_shotgun_saiga12_t1_v1_named.mitem": {
+      "sha256": "f40be52f48fa4f762d2bd66bb45f097992b36533b0c93444d031232b529bac2c",
+      "bytes": 2570
+    },
+    "support/evidence/sources/player_weapon_shotgun_spas12_exotic_preorder2_v1.mitem": {
+      "sha256": "2c8bae1a3ec2348da073ba47d456d9563dabcb5ea0ec46faf6796e34011ad316",
+      "bytes": 3249
+    },
+    "support/evidence/sources/player_weapon_shotgun_spas12_exotic_preorder_v1.mitem": {
+      "sha256": "70107b43ba8f0f394e74425113ee9b10ef94421f2bfddd74da4e5368dd951eb8",
+      "bytes": 3147
+    },
+    "support/evidence/sources/player_weapon_shotgun_spas12_exotic_preorder_v2.mitem": {
+      "sha256": "f8b04b2552db555c91c95342348d45ed5dc72f6339f12a6c8ba767007c5a82ae",
+      "bytes": 1574
+    },
+    "support/evidence/sources/skillscript_event_weapon_oh_carol.mskillscriptgraph": {
+      "sha256": "7c84c371cafae0258f439feb6a75919e9fb641d8951cdd1a7e7d2db211ba3727",
+      "bytes": 1310
+    },
+    "support/evidence/sources/skillscript_talent_gimmick_weapon.mskillscriptgraph": {
+      "sha256": "5aeebf123261a0a8adcdc6c9a4d74ffb9d829075bb77e1dd57e5b67342f0903c",
+      "bytes": 10270
+    },
+    "support/evidence/sources/skillscript_talent_gimmick_weapon.mskillscriptjuice": {
+      "sha256": "18e1a406b4c5fe3d317faead1b6ebc88afe006bae627d5dd7bf053aa97be735f",
+      "bytes": 468
+    },
+    "support/evidence/sources/talent_event_weapon_oh_carol.mtalent": {
+      "sha256": "a76c99befd33890019f91f1043e6f75f963f4b1375a8cd4527a027213fdf7a9a",
+      "bytes": 1065
+    },
+    "support/evidence/sources/talent_gimmick_weapon.mtalent": {
+      "sha256": "3665fb076e6a94f78905afca96bb0b6870fd0a787a4c1605ac9420bb7cd8dcb5",
+      "bytes": 4084
+    },
+    "support/evidence/sources/talent_slot_equipped_skills_used_from_cover_are_buffed_perfect.mtalent": {
+      "sha256": "c04d4779df766a97f52b60ff737f13b91cf308aae1eefe3d1cb15f28df381911",
+      "bytes": 3302
+    },
+    "support/evidence/sources/talent_weapon_flatline_perfect.mtalent": {
+      "sha256": "8a23740292ca67eeef5cd4794aa91017e4e4dd897d063c54a2a1d85e52fe99e7",
+      "bytes": 1896
+    },
+    "support/evidence/sources/talent_weapon_kills_repair_armor_perfect.mtalent": {
+      "sha256": "f2a1ec24558774ee80e1a41331d02d98e443800fd76e919ad1edc8c245fae9ef",
+      "bytes": 2882
+    },
+    "support/evidence/sources/talentlist_code1_data24.mitemgenerationtalentlists": {
+      "sha256": "7b296cbaa0b90033fdfba2e7c24480cad12f51c7eeeefd034b32dda2d55900ad",
+      "bytes": 76743
+    },
+    "support/evidence/sources/talentrule_slot_equipped_skills_used_from_cover_are_buffed_perfect.mtalentrules": {
+      "sha256": "32571a96fdd274f8a01958eb06497bc8b9071a497df838e9975ad64543bce3a4",
+      "bytes": 2150
+    },
+    "support/evidence/sources/veteran_rewards.txt": {
+      "sha256": "5e7ffb1ff792fdb11cf84215422b236183961f304f25380004ca76ce49e2d824",
+      "bytes": 1855
+    },
+    "support/evidence/sources/w_mod_exo_akm.mitem": {
+      "sha256": "d42c37e6f2c9241e0b57fcee94e7caaff3abe6bf4871724fd5afd8c1609a9ff4",
+      "bytes": 1160
+    },
+    "support/evidence/sources/w_mod_exo_magazine_akm_01.mitem": {
+      "sha256": "39c3d7285d2799e489201f8d261b468a3c313fdedb4fad7ccc5ba992b38271d3",
+      "bytes": 1039
+    },
+    "support/evidence/sources/w_mod_exo_magazine_spas12_01.mitem": {
+      "sha256": "3245b0331e95456850638e807fb826b6e24702d834a629fa8bfb43892c8ed12f",
+      "bytes": 1056
+    },
+    "support/evidence/sources/w_mod_exo_muzzle_akm_02.mitem": {
+      "sha256": "d678327ca73ba2473b09f1bd361e0ccfeadce12c7f76d7d5ca3cf3795f2fcf53",
+      "bytes": 1001
+    },
+    "support/evidence/sources/w_mod_exo_optic_spas12_01.mitem": {
+      "sha256": "0c3d5d2ed99e78c32cdd7be0fa639d62cc3f213d446e2520390d6e67ad3f6643",
+      "bytes": 1025
+    },
+    "support/evidence/sources/w_mod_exo_underbarrel_akm_01.mitem": {
+      "sha256": "25c54324e5e2483362ac0e858dc2466e6d7ebc2947a15a99b0fc68540309aec5",
+      "bytes": 1056
+    },
+    "support/evidence/sources/w_mod_exo_underbarrel_spas12_01.mitem": {
+      "sha256": "b224228d28fe22cf7706003794bdcc24a802dde066d7b51deba2a883c6c35293",
+      "bytes": 1106
     },
     "pack/presentation.json": {
       "sha256": "9098eff537e35d3bf8f4817af08c9ad7ddd111741753452938299bd23da65009",
       "bytes": 20220
     },
     "pack/provenance.md": {
-      "sha256": "d1e362431503f5bbdc235d3c65af805f58f6701d836c483f0011b00e5b8905ce",
-      "bytes": 387340
+      "sha256": "b45f3d346a87fc632d47f87328c20c28210073e9b62b6f156839ba4fc369a69e",
+      "bytes": 389382
     },
     "pack/share-codes.json": {
       "sha256": "7ad28718e2f57edbee9512fcbe778df324b3a931ccccf976efaeeb7fa02c4087",
       "bytes": 209
     },
     "pack/simulation.json": {
-      "sha256": "e6cb3f8f4294322bf014a98e25d4d3028757af5a909758d11a8f3288d7c2037c",
-      "bytes": 138601
+      "sha256": "3a921d77e93614dda06ab6f85d324404e21ef6d414b3df1f12f0ee85867f6248",
+      "bytes": 140413
     },
     "pack/rules.json": {
-      "sha256": "e81e8234d52fb6cd7f5e91768bf0cba5c397b60a557f99c5427f01520ce359fa",
-      "bytes": 3034449
+      "sha256": "82a3dca7da55c138c6583215e06c0c8b5cb87757a7d128fc5bdd3869a931d6aa",
+      "bytes": 3050379
     },
     "pack/manifest.json": {
-      "sha256": "e45d8140aa72297e25f66af27480956b024a17310120129ebb826ee2f06388a3",
-      "bytes": 1823
+      "sha256": "25c0683e7e6dfa6939c211a2f9228467a80982d6bb2ab4d1a061bf4d9b90716b",
+      "bytes": 1827
     },
     "pack/assets/original-slots/slot_backpack.png": {
       "sha256": "15fb7788e61616847dccd71a085ca69423201a0347f6b250b9cffee77bb621b4",
@@ -129,24 +301,24 @@
       "bytes": 1712
     },
     "overlay-plan.json": {
-      "sha256": "2315cbd6e0aee04aa16cd5113e75e8375c3e0fa92ef5b2e1e33655357f66fc90",
-      "bytes": 340866
+      "sha256": "42282582bc386bc880bf5ada895f9207844628bb96a989ba787e343201ae0d50",
+      "bytes": 92726
     },
     "support/intermediate-manifest.json": {
-      "sha256": "79794bdafb457d0a0a089f353e1ea63a2e9e145eba790ce5baeca303efa92424",
-      "bytes": 1828
+      "sha256": "42ffc4d1ecc933a5451cb30af74554d7fc0354451e9ff0651e5e5c6ab65ddd34",
+      "bytes": 1832
     },
     "reports/artwork.json": {
-      "sha256": "dad81250666ad2efb0d94a11a12aba18902281bbb2ba813fee200e814a4132dc",
+      "sha256": "d661617177a8aa0605144a1f108e00ab83db1cfc6d661c58553e5e07190ef9ff",
       "bytes": 11813
     },
     "composition-plan.json": {
-      "sha256": "35776f65a1ed5ddd655e8fa2a8879707052e3edba8773fc08b473216272846c9",
-      "bytes": 509
+      "sha256": "3e04bfedcd019fb9132f8374fa5c50d87e996d7ddc436a5a2bec7ddd6c13b995",
+      "bytes": 513
     },
     "reports/talent-overlay.json": {
-      "sha256": "78a80ab81f807294faf485489d752c3c6f06c5789f1f46f46e360cbf30e1c021",
-      "bytes": 341726
+      "sha256": "2eddd75e17c40efb9b178db5ff3eeb9c379cf5f4df830d884614a2ded4d1a7be",
+      "bytes": 94732
     }
   }
 }

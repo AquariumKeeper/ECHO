@@ -99,6 +99,9 @@ public sealed class ItemPickerViewModelTests : IDisposable
         // A named item's caption names its fixed talent.
         var named = picker.Rows.First(row => row.Caption.StartsWith("Named", StringComparison.Ordinal));
         Assert.Contains(" · ", named.Caption, StringComparison.Ordinal);
+        // The Send-Off has two.
+        var weapons = await Browse("primary_weapon");
+        Assert.Equal("Named · Perfect Distance · Perfectly Rooted", weapons.Rows.Single(row => row.Id == "primary_weapon_the_send_off").Caption);
     }
 
     [Fact]

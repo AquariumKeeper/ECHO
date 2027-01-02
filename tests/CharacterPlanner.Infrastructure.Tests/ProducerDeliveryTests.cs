@@ -35,16 +35,16 @@ public sealed class ProducerDeliveryTests
     [Fact]
     public void AdoptedDeliveryMatchesItsPinnedManifestAndEveryOutput()
     {
-        Assert.Equal("e45d8140aa72297e25f66af27480956b024a17310120129ebb826ee2f06388a3", Hash(Path.Combine(Pack, "manifest.json")));
-        Assert.Equal("af353882d492a527d15c9a119e8e6a6c08e1d3efd62530f1f1c885729fc9920f", Hash(Path.Combine(Delivery, "assembly.json")));
+        Assert.Equal("25c0683e7e6dfa6939c211a2f9228467a80982d6bb2ab4d1a061bf4d9b90716b", Hash(Path.Combine(Pack, "manifest.json")));
+        Assert.Equal("9131d877f88f45fafb90e0fef5ba53e36dd4d277712f7a6ca5f63389c1bbc51e", Hash(Path.Combine(Delivery, "assembly.json")));
         using var assembly = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Delivery, "assembly.json")));
         Assert.True(assembly.RootElement.GetProperty("complete_pack_assembled").GetBoolean());
         Assert.False(assembly.RootElement.GetProperty("complete_native_source_derivation").GetBoolean());
         var outputs = assembly.RootElement.GetProperty("outputs").EnumerateObject().ToArray();
-        Assert.Equal(35, outputs.Length);
+        Assert.Equal(78, outputs.Length);
         var evidence = outputs.Where(output => output.Name.StartsWith(Evidence, StringComparison.Ordinal)).ToArray();
-        Assert.Equal(10, evidence.Length);
-        Assert.Equal("b26a0bb84b2a7d06e159a2a2f8ece467bc6f06db538bcba9d32ac681d3ca7f40",
+        Assert.Equal(53, evidence.Length);
+        Assert.Equal("d0c841b786891a727e2d54faf1e14979c075298fabe9a5fa2bb197cfc5e18787",
             evidence.Single(output => output.Name == Evidence + "packet.json").Value.GetProperty("sha256").GetString());
         var adopted = outputs.Except(evidence).ToArray();
         foreach (var output in adopted)
@@ -69,18 +69,18 @@ public sealed class ProducerDeliveryTests
         using var report = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Delivery, "reports", "talent-overlay.json")));
         var root = report.RootElement;
         Assert.True(root.GetProperty("ok").GetBoolean());
-        Assert.Equal("e45d8140aa72297e25f66af27480956b024a17310120129ebb826ee2f06388a3", root.GetProperty("pack_manifest_sha256").GetString());
-        // This sits on the adopted tier-reads.candidate.1.
-        Assert.Equal("24a180ecda6b705e21131f0e3302d8d205401bea1fdfc9257001ddce0af73573", root.GetProperty("base_manifest_sha256").GetString());
+        Assert.Equal("25c0683e7e6dfa6939c211a2f9228467a80982d6bb2ab4d1a061bf4d9b90716b", root.GetProperty("pack_manifest_sha256").GetString());
+        // This sits on weapon-sockets.candidate.1, adopted with it.
+        Assert.Equal("effcdba9e249db4dd80f6b49c9255ae4ac56e76a4559ec5e0ebb17df774b622b", root.GetProperty("base_manifest_sha256").GetString());
         Assert.Equal(Hash(Path.Combine(Delivery, "overlay-plan.json")), root.GetProperty("overlay_plan_sha256").GetString());
-        // Skills' average DPS on the sheet: three corrected, seven new; and two sets' Increased Threat.
-        Assert.Equal(12, root.GetProperty("changes").GetArrayLength());
+        // Seven new items, Run and Gun's settings and triggers, the Bulldog holster gone, and corrections to five pieces of gear, four named weapons and pistols' talents.
+        Assert.Equal(66, root.GetProperty("changes").GetArrayLength());
         Assert.True(root.GetProperty("assets_sha256_unchanged").GetBoolean());
         Assert.True(root.GetProperty("presentation_and_share_bytes_unchanged").GetBoolean());
         // Every row of these collections that differs from the base or is new is one the plan names, and every one it names does; a row is gone exactly when the
         // plan removes it, and the base's others keep their order. That nothing else in either document moved is ADocumentChangesOnlyByItsOverlayRows's to say.
         var plan = JsonNode.Parse(File.ReadAllBytes(Path.Combine(Delivery, "overlay-plan.json")))!["changes"]!.AsArray();
-        // The report says stats, and talents, are unchanged exactly when the plan names no row of theirs (this one names neither).
+        // The report says stats, and talents, are unchanged exactly when the plan names no row of theirs (this one names both).
         bool Names(string collection) => plan.Any(change => change!["document"]!.GetValue<string>() == "rules.json" && change["collection"]!.GetValue<string>() == collection);
         Assert.Equal(!Names("stats"), root.GetProperty("stats_unchanged").GetBoolean());
         Assert.Equal(!Names("talents"), root.GetProperty("talent_modifiers_unchanged").GetBoolean());
@@ -125,7 +125,8 @@ public sealed class ProducerDeliveryTests
             var name = path[^1];
             var holder = path[..^1].Aggregate(adopted, (node, part) => node[part]!).AsObject();
             var original = path.Aggregate((JsonNode?)before, (node, part) => node?[part]);
-            var collection = holder[name]!;
+            // A template that lost its last row is gone from the pack.
+            var collection = holder[name] ??= new JsonArray();
             // A single object (the armor kit, R127) is replaced whole, matched by nothing; one an overlay created goes.
             if (collection is JsonObject whole && change["match"]!.AsObject().Count == 0)
             {
@@ -144,11 +145,14 @@ public sealed class ProducerDeliveryTests
                 continue;
             }
             var rows = collection.AsArray();
-            // A row an overlay removed goes back where it was.
+            // A row an overlay removed goes back where it was: after the rows that came before it, when those here are all the base's.
             if (change["op"]!.GetValue<string>() == "remove")
             {
                 Assert.DoesNotContain(rows, row => JsonNode.DeepEquals(row, change["before"]));
-                rows.Insert(original!.AsArray().Select((row, at) => (row, at)).Single(entry => JsonNode.DeepEquals(entry.row, change["before"])).at, change["before"]!.DeepClone());
+                var source = original!.AsArray();
+                var at = source.Select((row, at) => (row, at)).Single(entry => JsonNode.DeepEquals(entry.row, change["before"])).at;
+                bool Here(JsonNode? row) => rows.Any(present => JsonNode.DeepEquals(present, row));
+                rows.Insert(rows.All(present => source.Any(row => JsonNode.DeepEquals(row, present))) ? source.Take(at).Count(Here) : at, change["before"]!.DeepClone());
                 continue;
             }
             var index = rows.Select((row, at) => (row, at)).Single(entry => JsonNode.DeepEquals(entry.row, change["after"])).at;
@@ -176,7 +180,8 @@ public sealed class ProducerDeliveryTests
         // y8s4-gear.candidate.1 added Helping Hand's mark and Strike Order's three keys, and y8s4-weapons.candidate.1 Convergent's four and
         // Technophobia's target, and sentinel-blizzard.candidate.1 Subjugate's three.
         // nearby-skills.candidate.1 added Companion's and Bond's own-skill settings (R291).
-        Assert.Equal(190, selectors.Count);
+        // missing-items.candidate.2 added Run and Gun's setting for moving and its two keys, and Perfectly Rooted's key.
+        Assert.Equal(194, selectors.Count);
         using var presentation = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Pack, "presentation.json")));
         var sections = presentation.RootElement.GetProperty("layout").GetProperty("assumptionSections")
             .EnumerateArray().Select(section => section.GetProperty("name").GetString()).ToArray();

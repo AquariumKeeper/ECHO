@@ -15,7 +15,7 @@ public sealed partial class WeaponTalentTests
         ["Eagle's Strike / Tenacity"] = (["primary_weapon_eagle_bearer", "secondary_weapon_eagle_bearer"], ["primary_weapon", "secondary_weapon"], "accuracy"),
         ["Restrained"] = (["sidearm_tempest"], ["sidearm"], "weapon_damage_multiplier"),
         ["Ortiz Assault Interface"] = (["primary_weapon_vindicator", "secondary_weapon_vindicator"], ["primary_weapon", "secondary_weapon"], "projectile_weapon_damage_multiplier"),
-        ["Binary Trigger"] = (["primary_weapon_merciless", "secondary_weapon_merciless"], ["primary_weapon", "secondary_weapon"], "projectile_weapon_damage_multiplier"),
+        ["Binary Trigger"] = (["primary_weapon_merciless", "secondary_weapon_merciless", "primary_weapon_ruthless", "secondary_weapon_ruthless"], ["primary_weapon", "secondary_weapon"], "projectile_weapon_damage_multiplier"),
         ["Startling"] = (["primary_weapon_vertigo", "secondary_weapon_vertigo"], ["primary_weapon", "secondary_weapon"], "dtoc"),
     };
 

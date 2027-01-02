@@ -158,6 +158,8 @@ public sealed class OperationApplier : IOperationApplier
     private BuildSnapshot Attribute(BuildSnapshot build, AttributeOperation operation)
     {
         var (slotId, item) = Equipped(build, operation.Slot);
+        // As with a mod: what a saved build holds in a slot the pack took away can be cleared.
+        if (operation.Clear && build.AttributeRolls.GetValueOrDefault(slotId)?.ContainsKey(operation.Target) == true) { return build.WithAttributeRoll(slotId, operation.Target, null); }
         var slot = item.AttributeSlots.FirstOrDefault(slot => slot.ID == operation.Target)
             ?? throw new Rejection(Codes.UnknownAttributeSlot, $"{Q(item.ID)} has no attribute slot {Q(operation.Target)}");
         if (operation.Clear) { return build.WithAttributeRoll(slotId, slot.ID, null); }
@@ -173,6 +175,9 @@ public sealed class OperationApplier : IOperationApplier
     private BuildSnapshot Mod(BuildSnapshot build, ModOperation operation)
     {
         var (slotId, item) = Equipped(build, operation.Slot);
+        // A build saved before the pack took a mod slot away can still clear what it held there; nothing else can be done with it.
+        if (operation.Clear && (build.ModSelections.GetValueOrDefault(slotId)?.ContainsKey(operation.Target) == true || build.ModRolls.GetValueOrDefault(slotId)?.ContainsKey(operation.Target) == true))
+        { return build.WithModSelection(slotId, operation.Target, ""); }
         var slot = ModSlot(item, operation.Target);
         if (operation.Clear) { return build.WithModSelection(slotId, slot.ID, ""); }
         var mod = mods.GetValueOrDefault(operation.Id) ?? throw new Rejection(Codes.UnknownMod, $"unknown mod {Q(operation.Id)}");
@@ -206,6 +211,7 @@ public sealed class OperationApplier : IOperationApplier
     private BuildSnapshot Talent(BuildSnapshot build, TalentOperation operation)
     {
         var (slotId, item) = Equipped(build, operation.Slot);
+        if (operation.Clear && build.TalentSelections.GetValueOrDefault(slotId)?.ContainsKey(operation.Target) == true) { return build.WithTalentSelection(slotId, operation.Target, ""); }
         var slot = item.TalentSlots.FirstOrDefault(slot => slot.ID == operation.Target)
             ?? throw new Rejection(Codes.UnknownTalentSlot, $"{Q(item.ID)} has no talent slot {Q(operation.Target)}");
         if (operation.Clear) { return build.WithTalentSelection(slotId, slot.ID, ""); }

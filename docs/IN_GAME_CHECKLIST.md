@@ -3,7 +3,7 @@
 The planner's numbers come from sources that sometimes disagree.
 One reading on the item card or stats screen usually
 settles it. Values below are for the bundled pack
-(`y8s4-pve.2026-12-31.sheet-dps.candidate.1`).
+(`y8s4-pve.2027-01-01.missing-items.candidate.2`).
 
 ## How to report a reading
 
@@ -21,7 +21,7 @@ For each check, send:
 
 This release follows Year 8 Season 4: on Legendary, does a normal enemy have more health and
 armor than on Master (the game files say 2.36 times)? The gear sets and talents below are new to fights
-in this release and the last six, as are Boomerang, First Blood, High Priority Target and Weakest Link
+in this release and the last seven, as are Boomerang, First Blood, High Priority Target and Weakest Link
 under "Newly modeled talents". Still open from before, read on the skill screen, with the bonus you used:
 
 - **Transference Overclock and hives:** does each hive's cooldown shorten by 15% a Skill
@@ -648,6 +648,12 @@ Fights follow the source since `r285.candidate.1`.
 - **Skill Expertise:** at Skill Tier 6, read the Corrosive Trap's damage before and after 10 more grades. The planner raises it by 4.2% from grade 0, since a grade adds to the tier's bonus. If it's 10%, a grade is a factor of its own.
 - **Blackout Seeker:** does its card damage rise 15% with one China Light Industries piece?
 - **Leech Hive:** does its card healing rise 10% with a 10% Skill Damage roll, as its damage does? (With other Skill Damage on, a little less.)
+- **Mod slots on a few weapons:** open the mod screen of a Honey Badger, and if you have them a Vector SBR .45 ACP, a Clockwork, Big Alejandro and Sheriff. The planner has an underbarrel and no muzzle on the Honey Badger, an
+  underbarrel on the Vector, no iron sights on the Clockwork, and a fixed muzzle with +15% critical hit chance on the other two.
+- **Ember Engine, Cloak and Lichtenberg:** do Ember Engine's gloves, holster or kneepads have a mod slot? The planner has none. Can Cloak's core be recalibrated? With Lichtenberg at 100 stacks, is the next hit three times an ordinary one?
+  Do its stacks last through a swap to another weapon and back, and grow there while you move? In the planner they do both.
+- **Named pistols, The Send-Off and Oh Carol:** read each card. The planner has two attributes on the TDI "Kard" Custom; 11.6% Pistol Damage and 9.3% Stability on Diceros Special; Perfect Distance and Perfectly Rooted on The Send-Off; and
+  Twinkling Lights on Oh Carol. Does any ordinary pistol of yours have Back and Forth? The planner offers it on none.
 - **Capacitor, half tiers and Overcharge:** with it in hand and no stacks, read its weapon damage with no Skill Tier core, with one ordinary core, then with one Prototype core. The planner adds 7.5% for the first core and 11.25% for the
   second; 7.5% for both would mean talents round half tiers down. At tier 6, does Energize take the bonus from 45% to 52.5%?
 - **Sniper Turret, a cooldown cut while it's out:** with Tag Team, mark an enemy, hit it with the turret, then with your weapon while the turret still has shots. The planner starts the 20 s cooldown (at no Skill Haste) 2 s after the

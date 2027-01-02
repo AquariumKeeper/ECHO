@@ -5539,12 +5539,13 @@ public static class DummyWeaponSimulator
                             // a slot a gap: a series of spaced impacts doesn't pile onto the arrival, its others in the gap dropped as before. Its own
                             // hit group goes with it, so what it hits reacts once. Ticks and statuses due in the gap still land nothing, but the
                             // owner's call (2026-12-06, R214): the held impact brings its use's own status, one application from the arrival,
-                            // where the use stopped applying it in the gap.
+                            // where the use stopped applying it in the gap. A spaced impact always brings its own, whether or not another follows:
+                            // else a fight's end before the next one would move where its ticks are cut.
                             else if (entry.Kind == SkillDamageKind.Impact && double.IsFinite(available) && available < options.Duration && gapImpacts.Add((entry.Slot, available)))
                             {
                                 var slotIndex = skills.IndexOf(entry.Slot);
                                 skills.Schedule(slotIndex, skills.Taken!, skills.TakenUse, entry.Time, [entry with { Time = available, Damage = entry.Damage * skills.TakenScale.Impact }], keepHitGroup: true);
-                                if (skills.Taken!.Status.Length > 0 && skills.Taken.StatusRate > 0 && skills.TakenWindowEnd < available)
+                                if (skills.Taken!.Status.Length > 0 && skills.Taken.StatusRate > 0 && (skills.TakenWindowEnd < available || skills.Taken.StatusByImpact))
                                 { skills.HoldStatus(slotIndex, skills.Taken, available); }
                             }
                             continue;

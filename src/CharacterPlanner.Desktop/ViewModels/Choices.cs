@@ -21,7 +21,10 @@ public sealed record Choice(string Id, string Name)
     /// <summary>A stored id the pack no longer has, shown as itself so it isn't silently replaced, and never applied.</summary>
     public static Choice Unknown(string id) => new(id, $"Unknown ({id})") { IsUnknown = true };
 
-    /// <summary>An id the pack doesn't know: shown so the build isn't misread, never chosen.</summary>
+    /// <summary>A stored id the pack knows that isn't a choice here (an update can take one off a list): shown by its name, and never applied.</summary>
+    public static Choice Misfit(string id, string name) => new(id, $"{name} (doesn't fit)") { IsUnknown = true };
+
+    /// <summary>An id the pack doesn't know or doesn't allow here: shown so the build isn't misread, never chosen.</summary>
     public bool IsUnknown { get; init; }
 
     /// <summary>The choice a stored id stands for: None for "", the listed choice, or an Unknown one.</summary>
